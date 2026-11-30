@@ -54,6 +54,16 @@ export interface Stats {
   rangedAttackPower?: number;
   /** Quiver or ammo pouch: ranged attack speed multiplier (1.15 = +15 %). */
   rangedHaste?: number;
+  /** The sheet's unbuffed attributes (gear tool, druid sheets), for talents that raise one by a share (Heart of the Wild). */
+  attributes?: Attributes;
+}
+
+export interface Attributes {
+  strength: number;
+  agility: number;
+  stamina: number;
+  intellect: number;
+  spirit: number;
 }
 
 /** Attack table against the target's level. All values in %. */
@@ -86,8 +96,8 @@ export interface Aura {
   /** When the first tick lands, if not one period in (Searing Totem: its first attack at 2.2 s, then one every 2.425 s). */
   firstTick?: number;
   onTick?: (c: Combat, a: Aura) => void;
-  /** When Combat.setTickPeriod last re-timed it, so a channel recast at that instant does not tick the same point twice. */
-  retimedAt?: number;
+  /** When a periodic aura last ticked (Wrack's re-timing reads it). */
+  lastTickAt?: number;
   onRemove?: (c: Combat, a: Aura, expired: boolean) => void;
   /** Armor removed from the target while active. */
   armor?: number;
@@ -195,6 +205,8 @@ export interface Hit {
   spell?: boolean;
   /** A ranged attack (Auto Shot and shots): never Windfury. */
   ranged?: boolean;
+  /** A strike made with the shield (Shield Slam, Shield Bash, Shieldsworn's Holy Strike): never Windfury Totem (WoWSims 933a712). */
+  withShield?: boolean;
   /** The amount is final: damage-taken debuffs are already in it (Ignite comes from a crit that had them). */
   final?: boolean;
 }

@@ -70,8 +70,12 @@ function critMultiplier(c: Combat, id: string): number {
   if (PANDEMIC.includes(id)) return c.rules.spellCritMultiplier + [0, 0.167, 0.333, 0.5][tl.pandemic];
   return c.rules.spellCritMultiplier;
 }
-/** Damage multipliers by school and spell: Shadow Mastery (2 % a point since Oct 15), Agonizing Flames, Improved Corruption, your Improved Shadow Bolt debuff, Shadow and Flame, Demonic Sacrifice, Soul Link. */
-function damageMult(c: Combat, t: Unit, id: string, school: School, _periodic: boolean): number {
+/**
+ * Damage multipliers by school and spell: Shadow Mastery (2 % a point since Oct 15), Agonizing Flames, Improved Corruption, your
+ * Improved Shadow Bolt debuff, Shadow and Flame, Demonic Sacrifice, Soul Link, and Decimation: +3 % a point to Shadow Bolt's and
+ * Searing Pain's direct damage at any target health, on top of the rest (WoWSims 933a712, EV-0232: effect 4 of 440870).
+ */
+function damageMult(c: Combat, t: Unit, id: string, school: School, periodic: boolean): number {
   const tl = T(c);
   const p = c.player;
   let m = 1;
@@ -88,6 +92,7 @@ function damageMult(c: Combat, t: Unit, id: string, school: School, _periodic: b
   if (DESTRUCTION.includes(id)) m *= 1 + [0, 0.03, 0.07, 0.1][tl.agonizingFlames];
   if (id === 'corruption') m *= 1 + 0.02 * tl.improvedCorruption;
   if (id === 'drainLife') m *= 1 + [0, 0.07, 0.13, 0.2][tl.improvedDrains];
+  if ((id === 'shadowBolt' || id === 'searingPain') && !periodic) m *= 1 + D.decimation.damage * tl.decimation;
   if (c.aura(p, 'soulLink')) m *= D.soulLink;
   return m;
 }
@@ -129,7 +134,8 @@ function dot(c: Combat, t: Unit, id: string, name: string, school: School, ticks
 
 /**
  * Wrack's channel: the warlock's Corruption, Siphon Life and Bane of Agony on its target tick `speed` times as often, on their
- * own grid: the normal ticks stay and the half points between tick too, from the channel's start to its end (1 puts them back).
+ * own grid: the normal ticks stay and the half points between tick too, from the channel's start (one due at that instant
+ * ticks) up to its end (one due at the end instant does not: WoWSims 933a712, EV-0085). 1 puts them back.
  */
 function wrackSpeed(c: Combat, t: Unit | null, speed: number): void {
   if (!t) return;
@@ -275,7 +281,8 @@ export const ABILITIES: Ability[] = [
       if (r.outcome === 'crit' && T(c).improvedShadowBolt) {
         c.applyAura(u, { id: 'improvedShadowBolt', name: 'Improved Shadow Bolt', icon: 'improvedShadowBolt', duration: D.improvedShadowBolt.duration });
       }
-      if (execute(c) && T(c).decimation) c.applyAura(c.player, { id: 'decimation', name: 'Decimation', icon: 'decimation', duration: D.decimation.duration });
+      // Decimation's buff only from a bolt that lands (WoWSims OutcomeLanded: a miss grants nothing).
+      if (r.outcome !== 'resist' && execute(c) && T(c).decimation) c.applyAura(c.player, { id: 'decimation', name: 'Decimation', icon: 'decimation', duration: D.decimation.duration });
     },
   }),
   spell({
@@ -388,7 +395,7 @@ export const ABILITIES: Ability[] = [
       id: 'wrack', name: 'Wrack', icon: 'wrack',
       cost: () => D.wrack.mana,
       ...talent('wrack', 'Wrack'),
-      description: () => `A ${D.wrack.duration} sec channel: ${D.wrack.ticks} ticks of ${Math.round(D.wrack.tick)} Shadow damage plus spell power. While it runs, your Corruption, Siphon Life and Bane of Agony on the target tick ${D.wrack.speedup * 100}% faster and still end when they would, so they deal more ticks.`,
+      description: () => `A ${D.wrack.duration} sec channel: ${D.wrack.ticks} ticks of ${Math.round(D.wrack.tick)} Shadow damage plus spell power. While it runs, your Corruption, Siphon Life and Bane of Agony on the target tick ${D.wrack.speedup * 100}% faster and still end when they would, so they deal more ticks: their half points tick from the channel's start, one due right then included, up to its end, not one due at the end itself.`,
       use: () => {},
     }),
     channel: {
@@ -415,7 +422,7 @@ export const ABILITIES: Ability[] = [
       const r = directSpell(c, u, 'searingPain', 'fire', between(c, s.min, s.max), s.coeff);
       const db = T(c).demonicBrand;
       if (r.outcome !== 'resist' && db && c.pet.out) c.applyAura(u, { id: 'demonicBrand', name: 'Demonic Brand', icon: 'demonicBrand', duration: 10, stacks: 2 * db });
-      if (execute(c) && T(c).decimation) c.applyAura(c.player, { id: 'decimation', name: 'Decimation', icon: 'decimation', duration: D.decimation.duration });
+      if (r.outcome !== 'resist' && execute(c) && T(c).decimation) c.applyAura(c.player, { id: 'decimation', name: 'Decimation', icon: 'decimation', duration: D.decimation.duration });
     },
   }),
   spell({

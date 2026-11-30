@@ -48,6 +48,11 @@ function rotationSuggest(c: Combat): string | null {
     if (!c.manaLocked && (mana < tapBelow || !afford(id)) && healthy && p.resource + tap <= p.maxResource + 100) return 'lifeTap';
     return id;
   };
+  // The Shadow Brand and Wrack lists (WoWSims 933a712): Shadow Bolt early while your Revelation charge is up and your Improved
+  // Shadow Bolt debuff is down or ends before the bolt lands (here at the end of its cast: no travel time), so the sure crit
+  // renews it. Not while a Shadow Bolt is being cast: that one spends the charge. Nothing while no charge is up.
+  const revelationBolt = () => tl.improvedShadowBolt > 0 && !!c.aura(p, 'revelation') && c.casting?.id !== 'shadowBolt'
+    && (!c.aura(t, 'improvedShadowBolt') || left(c, t, 'improvedShadowBolt') < castOf('shadowBolt')) && afford('shadowBolt');
 
   // The Wrack list keeps Bane of Agony on one target, which the channel speeds up, and Doom for more (WoWSims, Nov 12).
   const doomList = rotation !== 'wrack' || c.targets.filter((u) => u.health > 0).length > 1;
@@ -58,7 +63,7 @@ function rotationSuggest(c: Combat): string | null {
     if (bane) return bane;
     if (due('corruption')) return 'corruption';
     if (tl.siphonLife && !c.aura(t, 'improvedShadowBolt') && due('siphonLife')) return 'siphonLife';
-    if (c.aura(p, 'shadowTrance')) return 'shadowBolt';
+    if (c.aura(p, 'shadowTrance') || revelationBolt()) return 'shadowBolt';
     return filler(tl.wrack && ready('wrack') ? 'wrack' : 'shadowBolt');
   }
   if (rotation === 'pact' || rotation === 'fireBrand') {
@@ -66,6 +71,7 @@ function rotationSuggest(c: Combat): string | null {
     if (tl.demonicBrand && c.pet.out && (!brand || brand.end - c.t < 2.5) && c.casting?.id !== 'searingPain' && afford('searingPain')) return 'searingPain';
     if (!baneOn(c, t) && due('baneOfAgony')) return 'baneOfAgony';
     for (const id of ['corruption', 'immolate']) if (due(id)) return id;
+    if (rotation === 'pact' && revelationBolt()) return 'shadowBolt';
     if (rotation === 'pact') return filler('shadowBolt');
     if (c.aura(p, 'decimation') && c.casting?.id !== 'soulFire' && ready('soulFire') && afford('soulFire')) return 'soulFire';
     return filler('searingPain', 0.35);
@@ -194,7 +200,7 @@ export const warlockAffliction: Spec = specFor('affliction', {
   help: `${CONTROLS}
     ${PET_HELP}
     ${HELP_COMMON}
-    Affliction in WoW Forever: Pandemic makes your DoTs and drains crit for 2.0x, Malevolence adds Shadow crit; Shadow Mastery gives +2% Shadow damage a point since Oct 15 (Malediction's slot is now Grim Reach, range only). Nightfall gives each Corruption and Drain Life tick a chance for Shadow Trance (instant Shadow Bolt). Improved Shadow Bolt is personal: a Shadow Bolt crit gives +20% to your Shadow damage for 12 sec. Amplify Curse only helps Bane of Agony. Wrack, a 6 sec channel, makes your Corruption, Siphon Life and Bane of Agony on the target tick twice as fast while it runs.
+    Affliction in WoW Forever: Pandemic makes your DoTs and drains crit for 2.0x, Malevolence adds Shadow crit; Shadow Mastery gives +2% Shadow damage a point since Oct 15 (Malediction's slot is now Grim Reach, range only). Nightfall gives each Corruption and Drain Life tick a chance for Shadow Trance (instant Shadow Bolt). Improved Shadow Bolt is personal: a Shadow Bolt crit gives +20% to your Shadow damage for 12 sec. Amplify Curse only helps Bane of Agony. Wrack, a 6 sec channel, makes your Corruption, Siphon Life and Bane of Agony on the target tick twice as fast while it runs: a half point between their ticks, from the channel's start (one due right then included) up to its end (not one due at the end itself).
     This is a practice tool: hit, crit and proc chances follow WoW Forever; damage numbers are an approximation.`,
   look: { clothColor: 0x4a2a6a, leatherColor: 0x2a1a30, hood: true, robe: true },
 });
@@ -210,7 +216,7 @@ export const warlockDemonology: Spec = specFor('demonology', {
   help: `${CONTROLS}
     ${PET_HELP}
     ${HELP_COMMON}
-    Demonology in WoW Forever: Demonic Pact keeps the buff of your sacrificed demon while another demon is out; summoning the one you sacrificed again cancels it. Pick both in Settings: gunba sacrifices the Voidwalker (mana), foreversim the Imp (+15% Shadow), and both keep the Succubus out. Demonic Knowledge adds spell power while a demon is out, Soul Link +3% damage, Master Demonologist +10% damage with a Succubus. Demonic Brand: Searing Pain gives 6 charges; each landed demon attack spends one for extra damage. Decimation: Shadow Bolt and Searing Pain on a target below 35% make Soul Fire faster with a shorter cooldown (start the dummy at 30% health in Settings to practice it).
+    Demonology in WoW Forever: Demonic Pact keeps the buff of your sacrificed demon while another demon is out; summoning the one you sacrificed again cancels it. Pick both in Settings: gunba sacrifices the Voidwalker (mana), foreversim the Imp (+15% Shadow), and both keep the Succubus out. Demonic Knowledge adds spell power while a demon is out, Soul Link +3% damage, Master Demonologist +10% damage with a Succubus. Demonic Brand: Searing Pain gives 6 charges; each landed demon attack spends one for extra damage. Decimation: Soul Fire's cooldown is shorter and Shadow Bolt and Searing Pain deal +6% at any health; landing them on a target below 35% makes Soul Fire faster (start the dummy at 30% health in Settings to practice it).
     This is a practice tool: hit, crit and proc chances follow WoW Forever; damage numbers are an approximation.`,
   look: { clothColor: 0x3a5a2a, leatherColor: 0x2a2a1a, hood: true, robe: true },
 }, true);

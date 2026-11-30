@@ -88,7 +88,9 @@ function strike(c: Combat, t: Unit, id: string, base: number, opts: { noDodge?: 
     return outcome;
   }
   const amount = c.physicalDamage(t, id, base, outcome);
-  c.deal({ target: t, source: id, outcome, school: 'physical', amount, white: false, hand, weaponStrike: true });
+  // Shield Slam and Shield Bash strike with the shield: no Windfury Totem (WoWSims 933a712).
+  const withShield = id === 'shieldSlam' || id === 'shieldBash';
+  c.deal({ target: t, source: id, outcome, school: 'physical', amount, white: false, hand, weaponStrike: true, withShield });
   return outcome;
 }
 
@@ -333,12 +335,12 @@ const abilities: Ability[] = [
     cost: (c) => D.thunderClap.cost - 2 * T(c).improvedThunderClap - focused(c), cooldown: D.thunderClap.cooldown,
     requirements: (c) => needsStance(c, 'battle', 'defensive'),
     usable: (c) => stanceOf(c) !== 'berserker',
-    description: () => `Deals ${D.thunderClap.damage} damage to up to ${D.thunderClap.targets} nearby enemies and slows their attacks by ${D.thunderClap.slow * 100}% for ${D.thunderClap.duration} sec.`,
+    description: (c) => `Deals ${D.thunderClap.damage} damage plus ${D.thunderClap.apRatio * 100}% of your attack power (${Math.round(D.thunderClap.damage + D.thunderClap.apRatio * c.attackPower())}) to up to ${D.thunderClap.targets} nearby enemies and slows their attacks by ${D.thunderClap.slow * 100}% for ${D.thunderClap.duration} sec.`,
     use: (c, t) => {
       const tc = D.thunderClap;
       for (const u of [t!, ...others(c, t!).slice(0, tc.targets - 1)]) {
         const outcome = c.rollSpell(c.critChance('thunderClap'));
-        const amount = outcome === 'resist' ? 0 : Math.round(tc.damage * c.auraProduct('damageDone') * (outcome === 'crit' ? c.rules.spellCritMultiplier : 1));
+        const amount = outcome === 'resist' ? 0 : Math.round((tc.damage + tc.apRatio * c.attackPower()) * c.auraProduct('damageDone') * (outcome === 'crit' ? c.rules.spellCritMultiplier : 1));
         c.deal({ target: u, source: 'thunderClap', outcome, school: 'physical', amount, white: false });
         if (outcome !== 'resist') c.applyAura(u, { id: 'thunderClap', name: 'Thunder Clap', icon: 'thunderClap', duration: tc.duration, attackSlow: tc.slow });
       }
@@ -544,10 +546,17 @@ const abilities: Ability[] = [
     cost: () => D.intercept.cost, cooldown: (c) => D.intercept.cooldown - 5 * T(c).improvedIntercept,
     requirements: (c, t) => needsStance(c, 'berserker') ?? dashRange(c, t, D.intercept.minRange),
     usable: (c) => stanceOf(c) === 'berserker',
-    description: () => `Charge an enemy from ${D.intercept.minRange} to ${D.intercept.maxRange} yards away for ${D.intercept.damage} damage, stunning it for 3 sec.`,
+    description: () => `Charge an enemy from ${D.intercept.minRange} to ${D.intercept.maxRange} yards away, stunning it for 3 sec for ${D.intercept.damage} damage. A boss is immune to the stun and takes none of it.`,
     use: (c, t) => {
-      c.emit('dash', t!);
-      strike(c, t!, 'intercept', D.intercept.damage);
+      const u = t!;
+      c.emit('dash', u);
+      // The damage sits on the stun, a spell hit with no weapon procs; a target at raid boss level (63) is immune to both
+      // (WoWSims 933a712).
+      if (u.level >= 63) return;
+      const outcome = c.rollSpell(c.critChance('intercept'));
+      const amount = outcome === 'resist' ? 0 : Math.round(D.intercept.damage * c.auraProduct('damageDone') * (outcome === 'crit' ? c.rules.spellCritMultiplier : 1));
+      c.deal({ target: u, source: 'intercept', outcome, school: 'physical', amount, white: false });
+      if (outcome !== 'resist') c.applyAura(u, { id: 'intercept', name: 'Intercept', icon: 'intercept', duration: 3 });
     },
   },
   {
@@ -583,7 +592,9 @@ function prepare(c: Combat): void {
   c.mod.critFor.overpower = 25 * t.improvedOverpower;
   if (c.stats.mainHand.twoHand) c.mod.physicalDamage *= 1 + 0.02 * t.twoHandedWeaponSpecialization;
   if (hasShield(c)) c.mod.physicalDamage *= 1 + 0.02 * t.bastion;
-  c.mod.threatFor = { execute: 1.25, whirlwind: 1.25, whirlwindOH: 1.25, hamstring: 1.25, overpower: 0.75, revenge: 2.25, thunderClap: 2.5, shieldBash: 1.5 };
+  // Thunder Clap's threat is its damage (WoWSims EV-0220: 1.014 measured) and Whirlwind's has no multiplier of its own
+  // in WoWSims 933a712.
+  c.mod.threatFor = { execute: 1.25, hamstring: 1.25, overpower: 0.75, revenge: 2.25, shieldBash: 1.5 };
 
   // Weaponmaster, per weapon in each hand.
   const wm = t.weaponmaster;

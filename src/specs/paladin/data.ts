@@ -49,8 +49,9 @@ export const DATA = {
   // Seals: 30 s, 1.5 s GCD, one at a time. Judgement does not use them up.
   sealDuration: 30,
   // Per hit, measured on 18 weapons (gs Oct 21): x1.2 per second of speed with a two-hander (0.12 of spell power);
-  // one-handed x(0.85 - 0.2 x the speed below 2.0) (0.10 of spell power).
-  sealOfRighteousness: { mana: 200, perSpeed: 18.8, twoHand: 1.2, oneHand: 0.85, oneHandSlow: 0.2, coeff2h: 0.12, coeff1h: 0.1 },
+  // one-handed x(0.85 - 0.17 x the speed below 2.0) (0.10 of spell power): 0.17, not gs's 0.2, from 41 segments of
+  // Forever logs (WoWSims 933a712, EV-0059).
+  sealOfRighteousness: { mana: 200, perSpeed: 18.8, twoHand: 1.2, oneHand: 0.85, oneHandSlow: 0.17, coeff2h: 0.12, coeff1h: 0.1 },
   sealOfCommand: { mana: 210, ppm: 7, icd: 1, weapon: 0.7, coeff: 0.203 },
   sealOfFury: { mana: 200, damage: 35, coeff: 0.1, absorb: 0.5, absorbDuration: 30 },
   judgement: { mana: Math.round(BASE_MANA * 0.06), cooldown: 10, range: 10 },

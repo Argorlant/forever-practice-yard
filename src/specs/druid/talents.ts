@@ -67,7 +67,7 @@ const BEAR_BAR = bar(['primalBite', 'lacerate', 'maul', 'swipe', 'demoralizingRo
 const BALANCE_BAR = bar(['wrath', 'starfire', 'moonfire', 'insectSwarm', 'faerieFire', 'innervate', 'moonkinForm', 'barkskin',
   'manaPotion', null, null, null, null, null, null, null]);
 
-const WS = 'wowsims/forever';
+export const WS = 'wowsims/forever';
 /** Builds with no equivalent in WoWSims Forever: they stay, for whoever practises them, re-spent for the Oct 30 trees. */
 const COMMUNITY = 'community, from gunba/wow-forever-sim, re-spent for the Oct 30 trees';
 export const BUILDS: Build[] = [
@@ -77,9 +77,9 @@ export const BUILDS: Build[] = [
   { id: 'bear', spec: 'bear', name: 'Bear tank', talentString: '050022-5023030212310112501-055', source: WS, stats: BEAR_STATS, bar: BEAR_BAR, tank: true },
   { id: 'hybrid-bear', spec: 'bear', name: 'Hybrid', talentString: '050012-50230302123110125011-055', source: WS, stats: BEAR_STATS, bar: BEAR_BAR, tank: true },
   { id: 'bear-deep', spec: 'bear', name: 'Bear tank, deeper', talentString: '01-5502233212310212551-05', source: COMMUNITY, stats: GS_BEAR_STATS, bar: BEAR_BAR, tank: true },
-  // WoWSims 4269136's default build since push 114344. The community Balance build it now nearly matches is retired:
-  // a saved choice of it opens this one.
-  { id: 'moonkin', spec: 'balance', name: 'Moonkin', talentString: '5532220115001351--505302', source: WS, stats: BALANCE_STATS, bar: BALANCE_BAR, options: { ...gearOptions('druid-balance') } },
+  // WoWSims 933a712's default build (defaults.siml, 46c53a2e6): Dreamstate 2, Heart of the Wild 5 and no Subtlety since
+  // 4269136's. The community Balance build it now nearly matches is retired: a saved choice of it opens this one.
+  { id: 'moonkin', spec: 'balance', name: 'Moonkin', talentString: '5532220115001321--5553', source: WS, stats: BALANCE_STATS, bar: BALANCE_BAR, options: { ...gearOptions('druid-balance') } },
 ];
 
 export const buildsFor = (spec: DruidSpec) => BUILDS.filter((b) => b.spec === spec);

@@ -24,6 +24,8 @@ import {
 import { animKey } from '../src/scene/custom-model';
 import { CRACKS, OnyxiaFight, ROOM } from '../src/encounters/onyxia';
 import { holyDamage } from '../src/specs/paladin/core';
+import { petFocusRate, state as hunterState } from '../src/specs/hunter/core';
+import { DATA as D_PAL } from '../src/specs/paladin/data';
 import { DATA as D_DRUID } from '../src/specs/druid/data';
 import * as druidTalents from '../src/specs/druid/talents';
 import * as hunterTalents from '../src/specs/hunter/talents';
@@ -902,9 +904,10 @@ for (const sp of [warlockAffliction, warlockDemonology, warlockDestruction]) {
 }
 
 // Revelation (WoWSims 161a620): on in the builds whose set carries it; a direct spell that does not crit gives the
-// charge 8% of the time, and the next direct spell crits and spends it.
+// charge 8% of the time, and the next direct spell crits and spends it. Destruction's set carries none since WoWSims
+// 933a712, so the option is turned on here.
 {
-  const on = play(warlockDestruction, { build: 'fire', options: { lockMana: true } });
+  const on = play(warlockDestruction, { build: 'fire', options: { lockMana: true, revelation: true } });
   const off = play(warlockDestruction, { build: 'fire', options: { lockMana: true, revelation: false } });
   const gained = on.c.counters.revelation ?? 0;
   const spent = on.c.counters.revelationSpent ?? 0;
@@ -1004,20 +1007,22 @@ for (const sp of [shamanElemental, shamanEnhancement, shamanTank]) {
   const corruptionTicks = wrack.c.meter.rows.get('corruption')?.hits ?? 0;
   console.log(`Affliction with Wrack: ${wrackRow?.hits ?? 0} Wrack ticks, ${corruptionTicks} Corruption ticks in 5 min`);
   if (!(corruptionTicks > 115)) failures.push(`Corruption ticked ${corruptionTicks} times in 5 min under Wrack`);
-  // Re-timing on the DoT's grid (WoWSims' retimeOnGrid): the normal ticks stay, the half points from the start to the
-  // end of the channel tick too, both ends included, and every tick is full.
+  // Re-timing on the DoT's grid: the normal ticks stay, the half points from the start of the channel tick too, the one
+  // at its start included and the one at its end left out (WoWSims 933a712, EV-0085), and every tick is full. An end and
+  // a recast at the same instant tick that point once.
   const retime = (changes: [number, number][]) => {
     const r = play(warlockAffliction, { seconds: 0 });
     const ticks: [number, number][] = [];
     r.c.applyAura(r.dummy, { id: 'probe', name: 'Probe', icon: 'corruption', duration: 18, period: 3, onTick: (cc) => ticks.push([cc.t, 1]) });
-    for (let i = 0; i < 400; i++) {
-      for (const [at, period] of changes) if (Math.abs(r.c.t - at) < 1e-6) r.c.setTickPeriod(r.dummy, 'probe', period);
-      r.c.update(0.05);
-    }
+    // Scheduled ahead, as a channel's end is at its start: at the same instant they run before the DoT's own tick.
+    for (const [at, period] of changes) r.c.schedule(at, () => r.c.setTickPeriod(r.dummy, 'probe', period));
+    for (let i = 0; i < 400; i++) r.c.update(0.05);
     return ticks;
   };
   const sped = retime([[4.5, 1.5], [10.5, 3]]).map(([t]) => t.toFixed(2)).join(' ');
-  if (sped !== '3.00 4.50 6.00 7.50 9.00 10.50 12.00 15.00 18.00') failures.push(`a sped-up DoT ticked at ${sped}`);
+  if (sped !== '3.00 4.50 6.00 7.50 9.00 12.00 15.00 18.00') failures.push(`a sped-up DoT ticked at ${sped}`);
+  const recast = retime([[4.5, 1.5], [10.5, 3], [10.5, 1.5], [16.5, 3]]).map(([t]) => t.toFixed(2)).join(' ');
+  if (recast !== '3.00 4.50 6.00 7.50 9.00 10.50 12.00 13.50 15.00 18.00') failures.push(`a DoT under two channels back to back ticked at ${recast}`);
   const late = retime([[16.5, 1.5]]).map(([t, share]) => `${t.toFixed(2)}${share < 1 ? 'x' : ''}`).join(' ');
   if (late !== '3.00 6.00 9.00 12.00 15.00 16.50 18.00') failures.push(`a DoT sped up near its end ticked at ${late}`);
   // Cat: the November strikes.
@@ -1605,7 +1610,7 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
   if (!dropped) failures.push('No build lost a button: the talent check does nothing');
   {
     // WoWSims Forever's Moonkin preset without its Moonkin Form point.
-    const NO_FORM = '553222011500135--505302';
+    const NO_FORM = '553222011500132--5553';
     const has = (build: string, talents = '') => {
       const { c } = yard(druidBalance, 'nightelf-f', build);
       c.options.talents = talents;
@@ -1615,7 +1620,7 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
     };
     if (has('moonkin', NO_FORM)) failures.push('Talents without Moonkin Form have its button');
     if (!has('moonkin')) failures.push('The Moonkin build lost its Moonkin Form button');
-    if (druidBalance.builds!.find((b) => b.id === 'moonkin')!.talentString !== '5532220115001351--505302') failures.push("The Moonkin build is not WoWSims Forever's preset");
+    if (druidBalance.builds!.find((b) => b.id === 'moonkin')!.talentString !== '5532220115001321--5553') failures.push("The Moonkin build is not WoWSims Forever's preset");
     if (druidBalance.form!(yard(druidBalance, 'nightelf-f', 'moonkin').c) !== 'moonkin') failures.push('The default Balance build does not start in Moonkin Form');
     // A moment's refusal is not a missing talent: Combustion while it burns.
     const { c } = yard(mageFire, 'human-m', 'fire');
@@ -1993,6 +1998,186 @@ for (const spec of SPECS) {
     c.deal({ target: dummy, source: 'melee_mh', outcome: 'crit', school: 'physical', amount: 100, white: true, hand: 'main', weaponStrike: true });
     for (let i = 0; i < 2; i++) c.deal({ target: dummy, source: 'windfuryWeapon', outcome: 'hit', school: 'physical', amount: 100, white: false, hand: 'main', weaponStrike: true });
     if (c.aura(c.player, 'flurry')?.stacks !== 2) failures.push(`Shaman Flurry after a white crit and two Windfury Weapon hits: ${c.aura(c.player, 'flurry')?.stacks ?? 0} charges, expected 2`);
+  }
+}
+// WoWSims 933a712: Druid and Paladin.
+{
+  // Heart of the Wild 5/5 and Predatory Strikes 3/3 on top of WoWSims' druid sheets; the community sheets already count them.
+  const cat = play(druidCat, { build: 'cat', seconds: 0 }).c, ca = druidCat.stats.attributes!;
+  const ap = druidCat.stats.attackPower + 0.1 * ca.strength * 2 + 90;
+  if (Math.abs(cat.attackPower() - ap) > 0.01) failures.push(`cat attack power ${cat.attackPower()}, expected ${ap}`);
+  if (cat.player.maxMana !== Number(cat.options.mana) + Math.round(0.1 * ca.intellect * 15)) failures.push(`cat mana ${cat.player.maxMana}`);
+  const bear = play(druidBear, { build: 'bear', seconds: 0 }).c, ba = druidBear.stats.attributes!;
+  if (bear.player.maxHealth !== druidBear.stats.tank!.health + Math.round(0.2 * ba.stamina * 10)) failures.push(`bear health ${bear.player.maxHealth}`);
+  if (bear.attackPower() !== druidBear.stats.attackPower + 90) failures.push(`bear attack power ${bear.attackPower()}`);
+  if (Math.abs((bear.mod.critMultiplierFor.lacerate ?? 0) - 2.2) > 1e-9) failures.push("Lacerate misses Natural Instinct's crit damage");
+  const bal = play(druidBalance, { build: 'moonkin', seconds: 0 }).c, ia = druidBalance.stats.attributes!.intellect * 0.1;
+  if (bal.player.maxResource !== Number(bal.options.mana) + Math.round(ia * 15) || Math.abs(bal.mod.spellCrit - (4 + ia * 0.0167)) > 1e-9) failures.push('Balance misses Heart of the Wild');
+  if (play(druidCat, { build: 'cat-feral', seconds: 0 }).c.attackPower() !== 829) failures.push('the community cat sheet counts its talents twice');
+}
+{
+  // Vengeance comes after the crit's procs (EV-0224).
+  const c = play(paladinRet, { build: 'ret', seconds: 0 }).c, u = c.targets[0];
+  c.applyAura(c.player, { id: 'sealOfRighteousness', name: 'Seal of Righteousness', icon: 'sealOfRighteousness', duration: 30 });
+  c.random = () => 0.5;
+  let atSeal = -1;
+  c.on('damage', (h) => { if (h.source === 'sealOfRighteousness') atSeal = c.aura(c.player, 'vengeance')?.stacks ?? 0; });
+  c.deal({ target: u, source: 'melee_mh', outcome: 'crit', school: 'physical', amount: 500, white: true, hand: 'main', weaponStrike: true });
+  c.update(0);
+  if (atSeal !== 0 || c.aura(c.player, 'vengeance')?.stacks !== 1) failures.push(`Vengeance: the seal hit saw ${atSeal} stacks, expected 0, then 1`);
+}
+if (D_PAL.sealOfRighteousness.oneHandSlow !== 0.17) failures.push('one-handed Seal of Righteousness slope is not 0.17 (EV-0059)');
+{
+  // No Windfury Totem strike on a Shieldsworn Holy Strike (EV-0008).
+  let prev = '', bad = 0, strikes = 0;
+  play(paladinProt, {
+    build: 'prot', raid: ['windfury'],
+    onStart: (c) => c.on('damage', (h) => {
+      if (h.source === 'windfuryTotem') { if (prev === 'holyStrike') bad++; return; }
+      if (h.weaponStrike || h.white) { prev = h.source; if (h.source === 'holyStrike') strikes++; }
+    }),
+  });
+  if (!strikes || bad) failures.push(`Windfury Totem rolled on ${bad} of ${strikes} Shieldsworn Holy Strikes`);
+}
+// WoWSims 933a712: Hunter and Warlock.
+{
+  // Pet Focus: faster with Quick Shots, Rapid Fire and Berserking, not Frenzy or Bestial Wrath; capped at 100.
+  const { c } = play(hunterBm, { build: 'bm', seconds: 0 });
+  const base = petFocusRate(c);
+  c.applyAura(c.player, { id: 'quickShots', name: 'Quick Shots', icon: 'quickShots', duration: 12, rangedHaste: 0.3 });
+  c.applyAura(c.player, { id: 'rapidFire', name: 'Rapid Fire', icon: 'rapidFire', duration: 15, rangedHaste: 0.4 });
+  const both = petFocusRate(c);
+  for (const id of ['berserking', 'frenzy', 'bestialWrath']) c.applyAura(c.player, { id, name: id, icon: id, duration: 8, ...(id === 'berserking' ? { rangedHaste: 0.1 } : {}) });
+  const all = petFocusRate(c);
+  if (Math.abs(base - 12) > 1e-9 || Math.abs(both - 21.84) > 1e-9 || Math.abs(all - 24.024) > 1e-9) failures.push(`pet Focus ${base}/${both}/${all} per second, expected 12/21.84/24.024`);
+  let top = 0;
+  play(hunterBm, { build: 'bm', seconds: 120, options: { lockMana: true }, onStart: (cc) => cc.afterDamage.push(() => { top = Math.max(top, hunterState(cc).focus); }) });
+  if (top > 100 + 1e-9) failures.push(`pet Focus reached ${top}, its cap is 100`);
+  if (hunterTalents.BUILDS.find((b) => b.id === 'sv-pet')!.talentString !== '53200005001-005005-5002302300500221') failures.push("SV Melee is not WoWSims' talents");
+}
+{
+  // Decimation: +6% to Shadow Bolt and Searing Pain at any health, nothing to Immolate; its buff only from a landed cast.
+  const hit = (talents?: string) => {
+    const { c, dummy } = play(warlockDemonology, { build: 'pact', seconds: 0, options: { lockMana: true, ...(talents ? { talents } : {}) } });
+    const out: Record<string, number> = {};
+    c.afterDamage.push((h) => { out[h.source] = h.amount; });
+    c.random = () => 0.99;
+    for (const id of ['shadowBolt', 'searingPain', 'immolate']) c.ability(id)!.use(c, dummy);
+    return out;
+  };
+  const on = hit(), off = hit('011-0005003231200301351-0550005003');
+  if (Math.abs(on.shadowBolt / off.shadowBolt - 1.06) > 0.003 || Math.abs(on.searingPain / off.searingPain - 1.06) > 0.003 || on.immolate !== off.immolate) {
+    failures.push(`Decimation: Shadow Bolt x${(on.shadowBolt / off.shadowBolt).toFixed(3)}, Searing Pain x${(on.searingPain / off.searingPain).toFixed(3)}, Immolate ${on.immolate}/${off.immolate}`);
+  }
+  const { c, dummy } = play(warlockDemonology, { build: 'pact', seconds: 0, options: { lockMana: true } });
+  dummy.health = 0.2 * dummy.maxHealth;
+  c.random = () => 0;
+  c.ability('shadowBolt')!.use(c, dummy);
+  c.ability('searingPain')!.use(c, dummy);
+  if (c.aura(c.player, 'decimation')) failures.push('Decimation from a resisted cast');
+  c.random = () => 0.99;
+  c.ability('searingPain')!.use(c, dummy);
+  if (!c.aura(c.player, 'decimation')) failures.push('No Decimation from a landed Searing Pain');
+}
+{
+  // Shadow Bolt early with a Revelation charge while Improved Shadow Bolt is down or about to end (Wrack and Shadow Brand).
+  const at = (sp: Spec, build: string, dots: string[], mana: number) => {
+    const { c, dummy } = play(sp, { build, seconds: 0, options: { revelation: true } });
+    for (const id of dots) c.applyAura(dummy, { id, name: id, icon: id, duration: 60, stacks: 6 });
+    c.player.inCombat = true;
+    c.player.resource = Math.round(c.player.maxResource * mana);
+    c.player.cooldowns.set('potion', { start: 0, end: 999 });
+    const seq = [sp.suggest!(c)];
+    c.applyAura(c.player, { id: 'revelation', name: 'Revelation', icon: 'cdn:inv_misc_note_01', duration: 15, directSpellCrit: 100 });
+    seq.push(sp.suggest!(c)!);
+    c.applyAura(dummy, { id: 'improvedShadowBolt', name: 'Improved Shadow Bolt', icon: 'shadowBolt', duration: 12 });
+    seq.push(sp.suggest!(c)!);
+    c.applyAura(dummy, { id: 'improvedShadowBolt', name: 'Improved Shadow Bolt', icon: 'shadowBolt', duration: 1 });
+    seq.push(sp.suggest!(c)!);
+    return seq.join(' ');
+  };
+  const wr = at(warlockAffliction, 'affliction-deep', ['corruption', 'baneOfAgony', 'siphonLife', 'curseOfElements'], 1);
+  const pa = at(warlockDemonology, 'pact', ['corruption', 'immolate', 'baneOfDoom', 'curseOfElements', 'demonicBrand'], 0.25);
+  if (wr !== 'wrack shadowBolt wrack shadowBolt') failures.push(`Wrack's Revelation Shadow Bolt: ${wr}`);
+  if (pa !== 'lifeTap shadowBolt lifeTap shadowBolt') failures.push(`Shadow Brand's Revelation Shadow Bolt: ${pa}`);
+}
+// WoWSims 933a712: Windfury Totem's rules, Warrior and Rogue.
+{
+  const make = (sp: Spec, build: string, raid: string[] = []) => {
+    const b = sp.builds!.find((x) => x.id === build)!;
+    const c = new Combat(sp, { ...(sp.defaultOptions ?? {}), build, ...(b.options ?? {}) });
+    c.stats = structuredClone(b.stats);
+    const a: Unit = { id: 0, name: 'A', level: 63, health: 1e9, maxHealth: 1e9, armor: 3731, auras: new Map(), x: 0, z: 0, facing: Math.PI, radius: 0.5 };
+    const other: Unit = { ...a, id: 1, name: 'B', x: 1.5, armor: 0, auras: new Map() };
+    c.targets = [a, other];
+    c.target = a;
+    c.player.z = 2;
+    c.player.facing = Math.PI;
+    c.raid = new Set(raid);
+    c.reset();
+    return { c, a, other };
+  };
+  // Windfury Totem: no roll from a strike with the shield or a Windfury Weapon hit; Shank rolls it.
+  const totem = (sp: Spec, build: string, hit: Partial<Parameters<Combat['deal']>[0]>) => {
+    const { c, a } = make(sp, build, ['windfury']);
+    c.random = () => 0;
+    c.deal({ target: a, source: 'x', outcome: 'hit', school: 'physical', amount: 100, white: false, hand: 'main', weaponStrike: true, ...hit } as Parameters<Combat['deal']>[0]);
+    return (c.counters.windfuryTotem ?? 0) > 0;
+  };
+  if (totem(warrior, 'prot-offensive', { source: 'shieldSlam', withShield: true })) failures.push('Shield Slam rolled Windfury Totem');
+  if (!totem(warrior, 'prot-offensive', { source: 'revenge' })) failures.push('Revenge did not roll Windfury Totem (the check does nothing)');
+  if (totem(shamanEnhancement, 'enhancement', { source: 'windfuryWeapon' })) failures.push('A Windfury Weapon hit rolled Windfury Totem');
+  if (!totem(rogue, 'combat-gs', { source: 'shank', hand: 'off' })) failures.push('Shank did not roll Windfury Totem');
+  if (totem(rogue, 'combat-gs', { source: 'melee_oh', hand: 'off', white: true })) failures.push('An off-hand swing rolled Windfury Totem');
+  // The warrior's shield strikes carry the flag.
+  {
+    const { c } = make(warrior, 'prot-offensive');
+    c.random = () => 0.5;
+    c.player.resource = 100;
+    const shield: boolean[] = [];
+    c.on('damage', (h) => { if (h.source === 'shieldSlam') shield.push(!!h.withShield); });
+    c.use('shieldSlam');
+    if (shield.join() !== 'true') failures.push(`Shield Slam's hit with the shield flag: ${shield.join() || 'none'}`);
+  }
+  // Thunder Clap: 103 plus 7% of attack power, threat equal to its damage.
+  {
+    const { c } = make(warrior, 'prot-offensive');
+    c.random = () => 0.5;
+    c.player.resource = 100;
+    c.player.inCombat = true;
+    const before = c.meter.threat;
+    c.use('thunderClap');
+    const hit = c.meter.rows.get('thunderClap');
+    const expected = Math.round((103 + 0.07 * c.attackPower()) * c.auraProduct('damageDone'));
+    const onA = c.meter.rows.get('thunderClap')?.total ?? 0;
+    if (!hit || Math.abs(onA / Math.max(1, hit.hits) - expected) > 1) failures.push(`Thunder Clap hit for ${hit ? onA / hit.hits : 0}, expected ${expected}`);
+    const perDamage = (c.meter.threat - before) / Math.max(1, onA) / (c.mod.threat * c.auraProduct('threat'));
+    if (Math.abs(perDamage - 1) > 0.02) failures.push(`Thunder Clap threat ${perDamage.toFixed(2)}x its damage, expected 1`);
+  }
+  // Intercept: a level 63 boss takes no damage from it; a lower target takes the stun's.
+  for (const level of [63, 60]) {
+    const { c, a } = make(warrior, 'fury-dw');
+    a.level = level;
+    c.player.z = -15 * 0.9144;
+    c.player.facing = 0;
+    a.facing = 0;
+    c.random = () => 0.5;
+    c.player.resource = 100;
+    c.player.inCombat = true;
+    if (!c.use('intercept')) { failures.push('Intercept check: could not cast it'); continue; }
+    const dealt = c.meter.rows.get('intercept')?.total ?? 0;
+    if (level === 63 ? dealt !== 0 : !(dealt > 0)) failures.push(`Intercept on a level ${level} target dealt ${dealt}`);
+  }
+  // Blade Flurry's copy pays the second target's armor.
+  {
+    const { c, a, other } = make(rogue, 'combat-gs');
+    c.applyAura(c.player, { id: 'bladeFlurry', name: 'Blade Flurry', icon: 'bladeFlurry', duration: 15 });
+    let copy = -1;
+    c.on('damage', (h) => { if (h.source === 'bladeFlurryCopy' && h.target === other) copy = h.amount; });
+    c.deal({ target: a, source: 'sinisterStrike', outcome: 'hit', school: 'physical', amount: 1000, white: false });
+    const ignore = 1 - (1 - c.mod.armorIgnore) * (1 - (c.mod.armorIgnoreFor.sinisterStrike ?? 0));
+    const expected = Math.round(1000 / (1 - c.armorReduction(a, ignore)));
+    if (Math.abs(copy - expected) > 1) failures.push(`Blade Flurry copied a 1000 hit through 3731 armor onto no armor as ${copy}, expected ${expected}`);
   }
 }
 // A fresh visitor never picks the default build, so the spec's defaults must already be what that build asks for.

@@ -8,10 +8,10 @@ import { LEADER_OF_THE_PACK } from '../../engine/raid';
 import { BOSS_RULES, rageFromDamageTaken } from '../common';
 import { BEAR_STATS } from './data';
 import {
-  CONTROLS, D, SOURCES, YARD, attack, barkskin, bleed, faerieFire, faerieFireLeft, freeWithClearcasting, landed, note, omen,
-  resetState, roll, useClearcasting,
+  CONTROLS, D, SOURCES, YARD, attack, barkskin, bleed, faerieFire, faerieFireLeft, freeWithClearcasting, heartOfTheWild, landed, note, omen,
+  predatoryStrikes, resetState, roll, useClearcasting,
 } from './shared';
-import { buildById, buildLabel, buildsFor, summary, talentsFor, type Talents } from './talents';
+import { WS, buildById, buildLabel, buildsFor, summary, talentsFor, type Talents } from './talents';
 
 const T = (c: Combat): Talents => talentsFor(c.options.build, 'bear', c.options.talents);
 
@@ -212,6 +212,14 @@ function prepare(c: Combat): void {
   p.maxResource = 100;
   p.regenPerSecond = 0;
   p.decayPerSecond = 1;
+  // WoWSims' sheets leave talents out: Heart of the Wild's Bear and Dire Bear Form Stamina, and Predatory Strikes, go
+  // on top (WoWSims 933a712). The older sims' sheet already counts them.
+  const b = buildById(c.options.build, 'bear');
+  if (b.source === WS) {
+    const wild = heartOfTheWild(c, t.heartOfTheWild, b.stats);
+    p.maxHealth = p.health = p.maxHealth + Math.round(wild.stamina * D.perAttribute.staminaHealth);
+    c.mod.attackPower += predatoryStrikes(t.predatoryStrikes);
+  }
 
   c.mod.crit = 3 * t.sharpenedClaws + 2 * t.naturesMajesty;
   c.mod.hit = 2 * t.naturesReach;
@@ -220,8 +228,9 @@ function prepare(c: Combat): void {
   c.mod.physicalDamage = 1 + 0.02 * t.naturalist;   // Naturalist 2 % a point since the Oct 30 hotfix
   c.mod.vsBleeding = 0.03 * t.rendAndTear;
   c.mod.damageFor = { maul: 1 + 0.05 * t.savageFury, swipe: (1 + 0.05 * t.savageFury) * (1 + 0.1 * t.feralInstinct) };
-  // Lacerate's hit is a spell of its own that Natural Instinct does not reach (WoWSims, from logs).
-  for (const id of ABILITY_SOURCES) if (id !== 'lacerate') c.mod.critMultiplierFor[id] = c.rules.critMultiplier + 0.1 * t.naturalInstinct;
+  // Natural Instinct reaches Lacerate's hit and its ticks too, which bleed() reads from the same key (WoWSims 933a712,
+  // lacerate.go; EV-0033).
+  for (const id of ABILITY_SOURCES) c.mod.critMultiplierFor[id] = c.rules.critMultiplier + 0.1 * t.naturalInstinct;
   if (t.leaderOfThePack) c.applyAura(p, LEADER_OF_THE_PACK);
 
   c.trackedAuras.push('barkskin');

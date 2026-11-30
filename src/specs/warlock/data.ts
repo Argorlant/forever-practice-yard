@@ -56,7 +56,8 @@ export const DATA = {
   improvedShadowBolt: { duration: 12 },
   shadowTrance: { duration: 10 },
   shadowAndFlame: { duration: 20 },
-  decimation: { threshold: 0.35, duration: 10 },
+  // damage: +3% a point to Shadow Bolt's and Searing Pain's direct damage at any target health (WoWSims 933a712, EV-0232).
+  decimation: { threshold: 0.35, duration: 10, damage: 0.03 },
   demonicSacrifice: { damage: 1.15, voidMana: 0.02, voidPeriod: 4, felhunterHealth: 0.03 },
   soulLink: 1.03,
   manaPotion: { min: 1350, max: 2250, cooldown: 120 },

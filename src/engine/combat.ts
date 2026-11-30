@@ -425,7 +425,7 @@ export class Combat {
   }
 
   /**
-   * Revelation (a weapon enchant, see REVELATION in raid.ts; WoWSims 4269136, EV-0149): a spell hit of yours that deals
+   * Revelation (a weapon enchant, see REVELATION in raid.ts; WoWSims 933a712, EV-0149): a spell hit of yours that deals
    * damage without a crit may give the charge, one roll per hit event: Chain Lightning's targets roll once, Lightning
    * Overload's copy rolls apart. The charge makes your direct spell hits crit and goes with the next spell's hit, landed
    * or not. A channel keeps it for its ticks, which crit, and the first tick that crits spends it. A DoT's ticks never
@@ -437,9 +437,10 @@ export class Combat {
     let lastSource = '';
     let lastAt = -1;
     this.afterDamage.push((h) => {
-      // Lightning Overload's copy is no ability of yours, and rolls all the same.
-      const copy = h.source === 'lightningOverload';
-      if (this.inAuraTick || h.white || h.weaponStrike || h.ranged || h.school === 'physical' || (!copy && !this.ability(h.source))) return;
+      // Procs that are no cast of yours roll all the same and never spend the charge: Lightning Overload's copy, and
+      // Lightning Shield's orbs (WoWSims 933a712, R-0051).
+      const proc = h.source === 'lightningOverload' || h.source === 'lightningShield';
+      if (this.inAuraTick || h.white || h.weaponStrike || h.ranged || h.school === 'physical' || (!proc && !this.ability(h.source))) return;
       const a = this.ability(h.source);
       if (a?.range === 'melee') return;
       // One roll per hit event: the first result of a spell at an instant.
@@ -448,7 +449,7 @@ export class Combat {
       lastAt = this.t;
       const tick = !!a?.channel && this.channeling?.id === a.id;
       const charge = this.player.auras.get('revelation');
-      if (charge && charge.start < this.t - 1e-9) {
+      if (charge && charge.start < this.t - 1e-9 && !proc) {
         if (!tick || h.outcome === 'crit') {
           this.removeAura(this.player, 'revelation');
           this.count('revelationSpent');
@@ -860,6 +861,7 @@ export class Combat {
   private auraTick(a: Aura): void {
     const was = this.inAuraTick;
     this.inAuraTick = true;
+    a.lastTickAt = this.t;
     a.onTick!(this, a);
     this.inAuraTick = was;
   }
@@ -876,10 +878,12 @@ export class Combat {
   }
 
   /**
-   * Ticks a running periodic aura every `period` from now on, on the grid that ends at its expiry (Wrack, as WoWSims'
-   * retimeOnGrid): a period that divides the normal one keeps the normal ticks and adds the points between, and the
-   * normal period puts it back on them. Every tick is full. A point only the new period has that falls now ticks at
-   * once, unless the aura was re-timed at this instant already; a tick due now deals here.
+   * Ticks a running periodic aura every `period` from now on, on the grid that ends at its expiry (Wrack): a period that
+   * divides the normal one keeps the normal ticks and adds the points between, and the normal period puts it back on
+   * them. Every tick is full. Speeding up, a point due now ticks here, and so does a point only the new grid has, unless
+   * the aura ticked at this instant already. Back to the normal period, a point due now ticks only when the normal grid
+   * has it: the half point at a channel's end does not (WoWSims 933a712, EV-0085). An end and a recast at the same
+   * instant therefore tick that point once.
    */
   setTickPeriod(u: Unit | Player, id: string, period: number): void {
     const a = u.auras.get(id);
@@ -887,10 +891,10 @@ export class Combat {
     const left = a.end - this.t;
     if (left < 1e-6) return;
     const onGrid = (x: number, p: number) => Math.abs(x / p - Math.round(x / p)) < 1e-6;
-    const again = a.retimedAt !== undefined && Math.abs(a.retimedAt - this.t) < 1e-6;
-    a.retimedAt = this.t;
+    const ticked = a.lastTickAt !== undefined && Math.abs(a.lastTickAt - this.t) < 1e-6;
     const dueNow = a.nextTick !== undefined && Math.abs(a.nextTick - this.t) < 1e-6;
-    const tickNow = dueNow || (onGrid(left, period) && !onGrid(left, a.period) && !again);
+    const tickNow = period > a.period ? dueNow && onGrid(left, period)
+      : !ticked && (dueNow || (onGrid(left, period) && !onGrid(left, a.period)));
     a.period = period;
     this.ticks.get(a)?.cancel();
     this.ticks.delete(a);
@@ -1387,8 +1391,11 @@ export class Combat {
     }
     if (h.weaponStrike && connected) this.windfuryCheck(h);
     // Windfury Totem rolls here, and its strike comes after the hit's own procs, in the same instant (WoWSims:
-    // RunAfterCurrentEvent).
-    const totem = connected && !h.periodic && !h.ranged && (h.hand ?? 'main') === 'main' && h.source !== 'windfuryTotem'
+    // RunAfterCurrentEvent). Since WoWSims 933a712 a strike made with the shield and Windfury Weapon's own hits never
+    // roll it (EV-0008), and Shank, an off-hand strike the rotation casts, does (EV-0155); the strike is the main hand's.
+    const mainHand = (h.hand ?? 'main') === 'main' || h.source === 'shank';
+    const totem = connected && !h.periodic && !h.ranged && mainHand && h.source !== 'windfuryTotem' && !h.withShield
+      && h.source !== this.mod.windfuryWeapon?.source
       && (h.weaponStrike || WINDFURY_TOTEM_ALSO.has(h.source)) && this.windfuryTotemProcs();
     if (h.weaponStrike && connected) for (const fn of this.onHit) fn(h);
     if (totem) this.windfuryTotemStrike(h.target);

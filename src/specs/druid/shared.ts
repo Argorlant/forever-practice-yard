@@ -1,7 +1,7 @@
 // Pieces every druid spec uses: Omen of Clarity, bleeds, Faerie Fire,
 // potions and the text shared by the three help pages.
 import type { Combat } from '../../engine/combat';
-import type { Ability, Outcome, Unit } from '../../engine/types';
+import type { Ability, Attributes, Outcome, Stats, Unit } from '../../engine/types';
 import { DATA } from './data';
 
 export const D = DATA;
@@ -19,6 +19,24 @@ export const state = (c: Combat): DruidState => {
   if (!s) states.set(c, (s = { lastOmen: -Infinity }));
   return s;
 };
+
+// ------------------------------------------------------ sheet attributes
+/**
+ * Heart of the Wild's extra attributes for `rank` points (WoWSims 933a712 applyHeartOfTheWild): Intellect always,
+ * Strength in Cat Form, Stamina in Bear and Dire Bear Form. The sheets leave talents out, so each spec adds what its
+ * form takes. They come from your sheet's attributes, else the build's own sheet's; a sheet without them gets none.
+ */
+export function heartOfTheWild(c: Combat, rank: number, own: Stats): Attributes {
+  const a = c.stats.attributes ?? own.attributes;
+  const h = D.heartOfTheWild;
+  const share = (n: number | undefined, pct: number) => (rank > 0 && n ? n * pct * rank : 0);
+  return {
+    strength: share(a?.strength, h.strength), agility: 0, stamina: share(a?.stamina, h.stamina),
+    intellect: share(a?.intellect, h.intellect), spirit: 0,
+  };
+}
+/** Predatory Strikes: 50 % of your level a point as attack power in Cat, Bear and Dire Bear Form, 90 at 3/3 (WoWSims 933a712). */
+export const predatoryStrikes = (rank: number) => D.predatoryStrikes.levelShare * D.predatoryStrikes.level * rank;
 
 // --------------------------------------------------------- Omen of Clarity
 /**

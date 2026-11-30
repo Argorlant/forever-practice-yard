@@ -10,10 +10,10 @@ import { BOSS_RULES } from '../common';
 import { gearOptions } from '../gear';
 import { CAT_STATS } from './data';
 import {
-  CONTROLS, D, SOURCES, attack, bleed, faerieFire, faerieFireLeft, freeWithClearcasting, landed, manaPotion, note, omen,
-  clearcasting, resetState, roll, useClearcasting,
+  CONTROLS, D, SOURCES, attack, bleed, faerieFire, faerieFireLeft, freeWithClearcasting, heartOfTheWild, landed, manaPotion, note, omen,
+  clearcasting, predatoryStrikes, resetState, roll, useClearcasting,
 } from './shared';
-import { buildById, buildLabel, buildsFor, summary, talentsFor, type Talents } from './talents';
+import { WS, buildById, buildLabel, buildsFor, summary, talentsFor, type Talents } from './talents';
 
 const T = (c: Combat): Talents => talentsFor(c.options.build, 'cat', c.options.talents);
 
@@ -251,8 +251,17 @@ function prepare(c: Combat): void {
   resetState(c);
   p.maxResource = 100;
   p.regenPerSecond = 10;
+  // WoWSims' sheets leave talents out: Heart of the Wild's Intellect and Cat Form Strength, and Predatory Strikes, go on
+  // top (WoWSims 933a712). The older sims' sheet already counts them.
+  const b = buildById(c.options.build, 'cat');
   // The second pool: mana for Shifting Power.
-  p.maxMana = Math.max(0, Number(c.options.mana ?? 3000));
+  let mana = Number(c.options.mana ?? 3000);
+  if (b.source === WS) {
+    const wild = heartOfTheWild(c, t.heartOfTheWild, b.stats);
+    c.mod.attackPower += wild.strength * D.perAttribute.strengthAp + predatoryStrikes(t.predatoryStrikes);
+    mana += Math.round(wild.intellect * D.perAttribute.intellectMana);
+  }
+  p.maxMana = Math.max(0, mana);
   p.manaPerSecond = Math.max(0, Number(c.options.manaRegen ?? 8));
   c.manaLocked = !!c.options.lockMana;
 
@@ -422,7 +431,7 @@ export const druidCat: Spec = {
   welcome: 'Welcome to Feral Cat practice. Energy flows smoothly, Shifting Power is the Forever powershift (paid in mana) and Omen of Clarity is baseline. Open with Prowl and Ravage from behind, keep Rip and Rake up, bite with energy to spare once Rip is safe, and Shred everything else.',
   help: `${CONTROLS}
     Energy regenerates smoothly at 10 per second. The global cooldown is 1.0 sec for every cat attack. A cat swings every 1.0 sec for your weapon's DPS plus AP/14; Shred and Claw use the same weapon damage.
-    Shifting Power gives 40 Energy (45 with Wolfshead Helm) for 684 mana, every 8 sec (Oct 30 hotfix; Improved Shifting Power is gone), and cannot be used at full Energy. Mana is the second bar: Judgement of Wisdom on the dummy gives mana back on your hits, Blessing of Wisdom and Mana Spring Totem add 8 and 5 per second (all three are on by default under Raid buffs and debuffs), Major Mana Potions do the rest; you can also lock it.
+    Shifting Power gives 40 Energy (45 with Wolfshead Helm) for 684 mana, every 8 sec (Oct 30 hotfix; Improved Shifting Power is gone), and cannot be used at full Energy. Mana is the second bar: Judgement of Wisdom on the dummy gives mana back on your hits, Blessing of Wisdom and Mana Spring Totem add 7.2 and 5 per second (all three are on by default under Raid buffs and debuffs), Major Mana Potions do the rest; you can also lock it.
     Clearcasting (Omen of Clarity, baseline) makes your next attack free. With Blood Frenzy a builder crit adds a combo point. Berserk is gone since the Oct 30 hotfix.
     Shred needs you behind the target; Claw works from any side. Ravage and Pounce open from Prowl. Rip and Rake ticks can crit and ignore armor. Ferocious Bite spends your extra Energy too, unless you have Predatory Discipline (Oct 30), which keeps it and still adds the damage.
     The yellow glow follows the WoW Forever sims' cat list: Rip at 4+ points when it is missing, Ferocious Bite at 5 points while Rip has 5+ sec left, Shifting Power at 60 Energy or less, Shred.

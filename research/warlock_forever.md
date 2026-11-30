@@ -102,7 +102,7 @@ Costs, cast times, cooldowns and ranges are **confirmed-forever** (client rows a
 | Bane (Destro, 5) | -0.1 s per point on Shadow Bolt, Immolate, Incinerate; -0.4 s on Soul Fire | |
 | Shadow and Flame (Destro, 5) | Conflagrate hit: **Shadow** buff (1293816) +2%/point Shadow damage 20 s; Shadowburn hit: **Flame** (426311) +2%/point Fire 20 s; 20%/point to keep Immolate and to refund the shard | Both near 100% uptime on cooldown |
 | Fire and Brimstone (Destro, 3) | Conflagrate +8/17/25% crit | |
-| Decimation (Demo, 2) | Soul Fire cooldown -45/90%. Shadow Bolt or Searing Pain on a target **below 35%**: +3/6% damage and a 10 s buff (440873) giving Soul Fire -20/40% cast time and no shard | Execute only. The yard's 15%-health start can show it |
+| Decimation (Demo, 2) | Soul Fire cooldown -45/90%; Shadow Bolt and Searing Pain +3/6% direct damage at **any** target health (effect 4 of 440870; WoWSims 933a712, EV-0232). Shadow Bolt or Searing Pain landing on a target **below 35%**: a 10 s buff (440873) giving Soul Fire -20/40% cast time and no shard | Only the buff is execute. The yard's 15%-health start can show it |
 | Demonic Brand (Demo, 3) | Searing Pain brands the target 10 s (1293696): your pet's next 2/4/6 attacks add **65-68 + 0.078 x your school power** (Shadow for melee demons, high threat; Fire for the Imp) | Brand count conflicts (Wowhead 3, Blizzard 2) |
 | Demonic Knowledge (Demo, 3) | +33/67/100% of your level as spell power (20/40/60 at 60) for you **and** the demon while it is out | Blizzard article: "up to 33%" (WL-009) |
 | Master Demonologist (Demo, 5) | you and the demon, 2%/point: Imp +Fire damage, Succubus +Shadow damage, Voidwalker -physical taken, Felhunter -magic taken | |
@@ -159,7 +159,7 @@ Talent values that change the rotation or the numbers (per rank, from gs's tree)
 | Unholy Power / Improved Imp / Improved Sayaad | 2% / 10% / 10% | 10% / 30% / 30% | demon damage |
 | Master Demonologist | 2% | 10% | per demon |
 | Demonic Knowledge | 33/67/100% of level | +60 SP | you and the demon while it is out |
-| Decimation | -45% Soul Fire CD, +3%, -20% cast | 90% / 6% / 40% | execute |
+| Decimation | -45% Soul Fire CD, +3%, -20% cast | 90% / 6% / 40% | the damage at any health (WoWSims 933a712, EV-0232); the cast time in execute |
 | Demonic Brand | 17/33/50% less Searing Pain threat, 2/4/6 charges | 6 | |
 
 ## Builds

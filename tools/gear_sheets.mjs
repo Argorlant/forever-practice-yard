@@ -6,7 +6,7 @@
 // Usage: node tools/gear_sheets.mjs
 import fs from 'node:fs';
 
-const COMMIT = '4269136e8fb36bbcce0073e4ba0000f6c2813e7f';
+const COMMIT = '933a712647a31ac12184a430ad664a904ec385f6';
 const RAW = `https://raw.githubusercontent.com/wowsims/forever/${COMMIT}/`;
 // A sheet WoWSims has since dropped is read at the last commit that had it.
 const rawAt = (commit) => `https://raw.githubusercontent.com/wowsims/forever/${commit}/`;
@@ -56,6 +56,11 @@ const SET_BONUS = {
   'The Five Thunders': [[3, { mp5: 8 }], [6, { sp: 23 }]],
   'Darkmantle Armor': [[6, { ap: 40, rap: 40 }]],
   'Battlegear of Heroism': [[6, { str: 20 }]],
+  // item_sets_auto_gen.go: 2 pieces, +2% melee and spell hit (460230), in rating at 10 a percent.
+  'Devilsaur Armor': [[2, { hit: 20 }]],
+  // The dungeon reissue: 3 pieces 8 MP5 (18378), 6 pieces +40 attack power and +23 spell damage (14049, 14047).
+  'Feralheart Raiment': [[3, { mp5: 8 }], [6, { ap: 40, sp: 23 }]],
+  "Champion's Pursuit": [[2, { agi: 20 }], [6, { sta: 20 }]],
 };
 const WEAPON = { 1: 'axe', 2: 'dagger', 3: 'fist', 4: 'mace', 6: 'polearm', 8: 'staff', 9: 'sword' };
 const RANGED = { 1: 'bow', 2: 'crossbow', 3: 'gun' };
@@ -94,13 +99,15 @@ const SHEETS = [
   ['paladin-ret', 'paladin', 'human', 'paladin/retribution/gear_sets/default.gear.siml'],
   ['paladin-shock', 'paladin', 'human', 'paladin/retribution/gear_sets/holy_shock.gear.siml'],
   ['paladin-prot', 'paladin', 'human', 'paladin/protection/gear_sets/default.gear.siml', { tank: true }],
-  ['shaman-elemental', 'shaman', 'windshaper', 'shaman/elemental/builds/default.build.json', { health: true }],
+  // Elemental's gear lives in its defaults.siml since 933a712.
+  ['shaman-elemental', 'shaman', 'windshaper', 'shaman/elemental/defaults.siml', { health: true }],
   // The Default build since 4269136: a Dwarf with The Blackrock Slicer, no Manual Crowd Pummeler opener.
   ['shaman-enhancement', 'shaman', 'dwarf', 'shaman/enhancement/builds/default.build.json', { health: true }],
   // Balance's gear lives in its defaults.siml since 4269136, on a Windshaper Skyborne.
   ['druid-balance', 'druid', 'windshaper', 'druid/balance/defaults.siml'],
-  ['druid-cat', 'druid', 'tauren', 'druid/feralcat/gear_sets/pre_raid.gear.json', { form: 'cat' }],
-  ['druid-bear', 'druid', 'tauren', 'druid/feralbear/gear_sets/default.gear.json', { form: 'bear', tank: true }],
+  // The feral sets are .siml since 933a712.
+  ['druid-cat', 'druid', 'tauren', 'druid/feralcat/gear_sets/pre_raid.gear.siml', { form: 'cat' }],
+  ['druid-bear', 'druid', 'tauren', 'druid/feralbear/gear_sets/default.gear.siml', { form: 'bear', tank: true }],
 ];
 
 const get = async (path, base = RAW) => {
@@ -135,9 +142,11 @@ function parseSiml(text) {
     if (!item) throw new Error(`No item ${name}`);
     const rec = { id: item.id };
     if (suffix.length) {
-      // By name ("of the Tiger"), or with its id at the end ("of_shadow_wrath_13062").
+      // WoWSims' names table first ("of_magic" is 12734, not the first suffix of that name), then with its id at the
+      // end ("of_shadow_wrath_13062"), then by name ("of the Tiger").
+      const listed = SIML_NAMES.suffixes?.[suffix.join('_')];
       const byId = suffix.join(' ').match(/_(\d+)$/);
-      const s = (byId && SUFFIX.get(Number(byId[1]))) ?? SUFFIX_NAMED.get(norm(suffix.join(' ')));
+      const s = (listed && SUFFIX.get(listed)) ?? (byId && SUFFIX.get(Number(byId[1]))) ?? SUFFIX_NAMED.get(norm(suffix.join(' ')));
       if (!s) throw new Error(`No suffix ${suffix}`);
       rec.randomSuffix = s.id;
     }
@@ -202,9 +211,10 @@ function compute(id, cls, raceId, gear, opts) {
   let health = c.hp - 180 + sta * 10;
   const itemArmor = g('armor') + g('bonusArmor');
   let armor = itemArmor + agi * 2;
-  // Forms: sim/druid/forms.go and the client's rows for Cat Form and Dire Bear Form.
-  if (opts.form === 'cat') attackPower += 12 + agi + g('fap');
-  if (opts.form === 'bear') { attackPower += 120 + g('fap'); health += 600; armor = itemArmor * 4.6 + agi * 2; }
+  // Forms: sim/druid/forms.go and the client's rows. Their attack power grows with level (WoWSims effect.go levelGain):
+  // Cat Form (Passive) 3025 is 12 + 2 a level from 6, Dire Bear Form (Passive) 9635 is 120 + 3 a level from 40.
+  if (opts.form === 'cat') attackPower += 12 + 2 * (60 - 6) + agi + g('fap');
+  if (opts.form === 'bear') { attackPower += 120 + 3 * (60 - 40) + g('fap'); health += 600; armor = itemArmor * 4.6 + agi * 2; }
   health = Math.round(health * (r.healthMult ?? 1));
   const stats = {
     attackPower: Math.round(attackPower),
@@ -232,6 +242,8 @@ function compute(id, cls, raceId, gear, opts) {
     stats.offHand = off ? weaponOf(off) : null;
   }
   if (shield) stats.shield = true;
+  // A druid's attributes, for Heart of the Wild's shares (src/specs/druid).
+  if (cls === 'druid') stats.attributes = { strength: str, agility: agi, stamina: sta, intellect: int, spirit };
   if (opts.hunter) {
     const bow = worn.find((x) => RANGED[x.item.rangedWeaponType]).item;
     stats.rangedAttackPower = Math.round(c.rap + g('rap') + agi * c.agiRap);

@@ -64,6 +64,13 @@ export const DATA = {
   omen: { ppm: 2, icd: 10 },          // provisional: 2 procs per minute (fs), 10 s internal cooldown
   judgementOfWisdom: { chance: 50, mana: 59 },
   catThreat: 0.71,
+  // Talents the sheets leave out (WoWSims 933a712). Heart of the Wild per point: Intellect +2 %, Cat Form Strength +2 %,
+  // Bear and Dire Bear Form Stamina +4 % (17003). Predatory Strikes: 50 % of your level per point as attack power in
+  // Cat, Bear and Dire Bear Form (16972). Strength is 2 attack power, Stamina 10 health, Intellect 15 mana and 0.0167 %
+  // spell crit (the gear tool's druid rates).
+  heartOfTheWild: { intellect: 0.02, strength: 0.02, stamina: 0.04 },
+  predatoryStrikes: { levelShare: 0.5, level: 60 },
+  perAttribute: { strengthAp: 2, staminaHealth: 10, intellectMana: 15, intellectSpellCrit: 0.0167 },
   // Bear
   bearGcd: 1.5,
   bearRagePerSwing: 3.46 * 2.5 * 1.3, // confirmed: 11.25 per landed swing (the two-hand rate at a 2.5 s swing)

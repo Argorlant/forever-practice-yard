@@ -207,7 +207,7 @@ export const hunterBm: Spec = specFor('bm', {
   help: `${CONTROLS}
     ${PET_HELP}
     ${HELP_COMMON}
-    Beast Mastery: your pet attacks when you do (one swing timer, Focus at 10 per second; every 0.8 sec it casts Bite or Claw, whichever it can, at random). The sims take a Raptor, 2.0 sec swings; a Cat with Faster Attack swings every 1.2 sec. Summon Hawk sends up to two hawks for 18 sec each and shares its cooldown with Arcane Shot. Bestial Wrath gives the pet +50% damage; Intimidation makes its next attack crit; Frenzy speeds it up after its crits.
+    Beast Mastery: your pet attacks when you do (one swing timer, Focus at 10 per second up to 100, faster while Quick Shots, Rapid Fire or Berserking is up; every 0.8 sec it casts Bite or Claw, whichever it can, at random). The sims take a Raptor, 2.0 sec swings; a Cat with Faster Attack swings every 1.2 sec. Summon Hawk sends up to two hawks for 18 sec each and shares its cooldown with Arcane Shot. Bestial Wrath gives the pet +50% damage; Intimidation makes its next attack crit; Frenzy speeds it up after its crits.
     ${WEAVE_HELP}
     This is a practice tool: hit, crit and proc chances follow WoW Forever; damage numbers are an approximation.`,
   look: { clothColor: 0x5a3a20, leatherColor: 0x4a3a28, hood: true },

@@ -10,8 +10,8 @@ import { ENERGIZED } from '../racials';
 import { BOSS_RULES, REVELATION_OPTION } from '../common';
 import { gearOptions } from '../gear';
 import { BALANCE_STATS } from './data';
-import { CONTROLS, D, SOURCES, YARD, barkskin, clearcasting, faerieFire, manaPotion, omen, resetState, roll, useClearcasting } from './shared';
-import { buildById, buildLabel, buildsFor, summary, talentsFor, type Talents } from './talents';
+import { CONTROLS, D, SOURCES, YARD, barkskin, clearcasting, faerieFire, heartOfTheWild, manaPotion, omen, resetState, roll, useClearcasting } from './shared';
+import { WS, buildById, buildLabel, buildsFor, summary, talentsFor, type Talents } from './talents';
 
 const T = (c: Combat): Talents => talentsFor(c.options.build, 'balance', c.options.talents);
 const RANGE = 30;
@@ -241,10 +241,13 @@ function prepare(c: Combat): void {
   const p = c.player;
   resetState(c);
   opener.delete(c);
-  p.maxResource = Math.max(1, Number(c.options.mana ?? 4024));
+  // WoWSims' sheet leaves talents out: Heart of the Wild's Intellect adds its mana and spell crit on top (WoWSims 933a712).
+  const b = buildById(c.options.build, 'balance');
+  const wild = heartOfTheWild(c, b.source === WS ? t.heartOfTheWild : 0, b.stats);
+  p.maxResource = Math.max(1, Number(c.options.mana ?? 4024) + Math.round(wild.intellect * D.perAttribute.intellectMana));
   p.regenPerSecond = 0;
   c.manaLocked = !!c.options.lockMana;
-  c.mod.spellCrit = 2 * t.naturesMajesty;
+  c.mod.spellCrit = 2 * t.naturesMajesty + wild.intellect * D.perAttribute.intellectSpellCrit;
   c.mod.hit = 2 * t.naturesReach;
   // Moonkin Form before the pull.
   if (t.moonkinForm) enterMoonkin(c);
@@ -380,7 +383,7 @@ export const druidBalance: Spec = {
     Starlight Wrath takes 0.5 sec off Wrath and Starfire (1.5 and 3.0 sec). A Wrath that does not miss gives two Eclipse charges; each one takes 0.5 sec off a Starfire (3.0 -> 2.5 sec), and Eclipse adds 20% to Wrath's crit chance. A spell crit gives Nature's Grace: 10% faster casts and a 10% shorter GCD for 3 sec.
     Open with two Wraths before the pull. With Revelation on your weapon, spend its charge on Starfire. While you can still miss, a Wrath goes first when Moonfire or Insect Swarm would fall during it. Moonkin Form adds 10% to your Arcane and Nature damage.
     Moonfire and Insect Swarm ticks can crit and use your spell power each tick. Clearcasting makes your next Starfire, Moonfire or Insect Swarm free, never Wrath; Moonkin Form doubles its chance.
-    Mana: Spirit regeneration stops for 5 sec after you spend mana (Reflection keeps half of it while casting), MP5 always counts. Judgement of Wisdom on the dummy gives mana back on your direct spells; Blessing of Wisdom and Mana Spring Totem add 8 and 5 mana per second (all three are on by default under Raid buffs and debuffs); Innervate and Major Mana Potions do the rest. You can lock your mana in Settings.
+    Mana: Spirit regeneration stops for 5 sec after you spend mana (Reflection keeps half of it while casting), MP5 always counts. Judgement of Wisdom on the dummy gives mana back on your direct spells; Blessing of Wisdom and Mana Spring Totem add 7.2 and 5 mana per second (all three are on by default under Raid buffs and debuffs); Innervate and Major Mana Potions do the rest. You can lock your mana in Settings.
     This is a practice tool: hit, crit and proc chances follow WoW Forever; damage numbers are an approximation.`,
   look: { clothColor: 0x2f5a3a, leatherColor: 0x3d3326, hood: false, robe: true },
   sources: SOURCES,

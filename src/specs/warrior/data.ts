@@ -47,9 +47,9 @@ export const DATA = {
   },
   // Trainer ranks (gs Oct 21): Heroic Strike 9, Revenge 6 and Battle Shout 7 are Ahn'Qiraj books, and raids open on 9 December.
   // Heroic Strike rank 8: threat 2.5 per spell level (56); Slam 1.5 per spell level (WoWSims, Nov 8 logs); Cleave rank 5 96, 1.6 per spell
-  // level (client 70938), split between the targets it lands on.
+  // level (client 70938), now 100 (WoWSims 933a712), split between the targets it lands on.
   heroicStrike: { cost: 15, bonus: 138, threat: 145 },  // Rank 8, the trainer's top rank: its flat threat (WoWSims 4269136)
-  cleave: { cost: 20, bonus: 50, threat: 96, targets: 2 },
+  cleave: { cost: 20, bonus: 50, threat: 100, targets: 2 },  // rank 5's flat threat, split between the targets it lands on (WoWSims 933a712, EV-0050)
   bloodthirst: { cost: 30, cooldown: 6, apRatio: 0.45, bonus: 48, haste: 0.1, duration: 10 },
   mortalStrike: { cost: 30, cooldown: 6, bonus: 160 },
   whirlwind: { cost: 25, cooldown: 10, targets: 4, improvedCooldown: 1, improvedClosest: 0.15 },   // Improved Whirlwind, per point
@@ -57,11 +57,11 @@ export const DATA = {
   execute: { cost: 15, base: 600, perRage: 15, threshold: 0.2 },
   overpower: { cost: 5, cooldown: 5, bonus: 35, window: 5 },
   revenge: { cost: 5, cooldown: 5, min: 109, max: 133, ap: 0.25, window: 5 },   // rank 5, +25 % of attack power (Oct 30 hotfix); threat 2.25x its damage
-  shieldSlam: { cost: 20, cooldown: 6, min: 640, max: 670, threat: 255 },   // rank 4's flat threat (267 in build 70888, 255 in 70938)
+  shieldSlam: { cost: 20, cooldown: 6, min: 640, max: 670, threat: 254 },   // rank 4's flat threat (267 in build 70888, 255 in 70938, 254 in WoWSims 933a712, EV-0050)
   shieldBlock: { cost: 10, cooldown: 5, block: 75, duration: 7, charges: 2 },
   sunderArmor: { cost: 15, armor: 450, stacks: 5, duration: 30, threat: 206, threatAp: 0.05 },   // threat 206 + 5 % of attack power
-  thunderClap: { cost: 20, cooldown: 6, damage: 103, slow: 0.2, duration: 30, targets: 4 },
-  demoralizingShout: { cost: 10, apReduction: 210, duration: 45, threat: 43 },
+  thunderClap: { cost: 20, cooldown: 6, damage: 103, apRatio: 0.07, slow: 0.2, duration: 30, targets: 4 },  // 7% of attack power, measured (WoWSims EV-0019)
+  demoralizingShout: { cost: 10, apReduction: 210, duration: 45, threat: 47 },  // per target: 43 + 0.8 a level from 54, rounded down (WoWSims EV-0220)
   battleShout: { cost: 10, ap: 111, duration: 180, threat: 0 },   // rank 6; Forever buffs make no threat (forever-bugs#64)
   bloodrage: { cooldown: 60, now: 10, overTime: 10, duration: 10 },
   berserkerRage: { cooldown: 30, duration: 10, ragePerHit: 2 },

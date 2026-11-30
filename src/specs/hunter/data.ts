@@ -94,7 +94,8 @@ export const DATA = {
     min: 36.34, max: 55.32, apBase: 252, apShare: 0.1, happiness: 1.25, family: 1.1, // Cat or Raptor
     // Oct 15: pets have no crit of their own; they take yours (the higher of melee and ranged) plus Ferocity.
     // Autocast decides every 0.8 s, and waits two steps after a cast (WoWSims 4269136, from logs).
-    focusPerSecond: 10, focusCap: 150, autocastStep: 0.8, baseCrit: 0,
+    // Focus caps at 100 (WoWSims 933a712, EV-0072: no pet logs more than 100).
+    focusPerSecond: 10, focusCap: 100, autocastStep: 0.8, baseCrit: 0,
     claw: { focus: 25, min: 43, max: 59 }, bite: { focus: 35, cooldown: 10, min: 81, max: 99 },
     frenzy: { speed: 1.3, duration: 8 },
   },

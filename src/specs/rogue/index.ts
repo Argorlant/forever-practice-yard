@@ -366,11 +366,13 @@ const abilities: Ability[] = [
       const u = t!;
       const tl = T(c);
       const outcome: Outcome = roll(c, c.critChance('shank')) ? 'crit' : 'hit';
-      // An off-hand strike: the off hand's poison, Hack and Slash and Dual Wield Specialization reach it (WoWSims c5b3805).
+      // An off-hand strike: the off hand's poison, Hack and Slash and Dual Wield Specialization reach it (WoWSims c5b3805),
+      // and Windfury Totem with the main hand's strike (WoWSims 933a712, EV-0155). Venom goes up before its damage, so
+      // the poison Shank procs has Venom's chance and damage (933a712, EV-0222).
+      if (tl.venom) c.applyAura(c.player, { id: 'venom', name: 'Venom', icon: 'venom', duration: D.venom.duration });
       const amount = c.physicalDamage(u, 'shank', c.weaponDamage('off') * D.shank.weapon, outcome);
       c.deal({ target: u, source: 'shank', outcome, school: 'physical', amount, white: false, hand: 'off', weaponStrike: true });
       c.addResource(shankEnergy(c));
-      if (tl.venom) c.applyAura(c.player, { id: 'venom', name: 'Venom', icon: 'venom', duration: D.venom.duration });
       if (tl.bootKnife && roll(c, D.shank.bootKnifeChance * tl.bootKnife)) {
         addPoints(c, u, D.shank.bootKnifePoints);
         c.count('bootKnife');
@@ -686,12 +688,17 @@ function prepare(c: Combat): void {
     if (stored < limit) mark.value = Math.min(limit, stored + hit.amount * m.perPoint * cp * coup * (hit.source === 'garrote' || hit.source === 'rupture' ? 2 : 1));
   });
 
-  // Blade Flurry copies physical damage to a second nearby dummy.
+  // Blade Flurry copies physical damage to a second nearby dummy: the hit with the first target's armor taken out and
+  // the second's put in, nothing added again, never missing (WoWSims 933a712, EV-0233).
   c.afterDamage.push((hit: Hit) => {
     if (!c.aura(c.player, 'bladeFlurry') || hit.school !== 'physical' || hit.periodic || hit.amount <= 0) return;
     if (hit.source === 'bladeFlurryCopy' || hit.target !== c.target) return;
     const other = c.targets.find((u) => u !== hit.target && u.health > 0 && c.inRange(u, 8));
-    if (other) c.deal({ target: other, source: 'bladeFlurryCopy', outcome: hit.outcome, school: 'physical', amount: hit.amount, white: false });
+    if (!other) return;
+    const ignore = 1 - (1 - c.mod.armorIgnore) * (1 - (c.mod.armorIgnoreFor[hit.source] ?? 0));
+    const before = hit.amount / (1 - c.armorReduction(hit.target, ignore));
+    const amount = Math.max(1, Math.round(before * (1 - c.armorReduction(other, c.mod.armorIgnore))));
+    c.deal({ target: other, source: 'bladeFlurryCopy', outcome: 'hit', school: 'physical', amount, white: false });
   });
 }
 

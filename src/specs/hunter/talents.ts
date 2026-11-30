@@ -91,7 +91,7 @@ export const BUILDS: Build[] = [
   { id: 'sv-ranged', spec: 'mm', name: 'Survival talents, ranged rotation', talentString: '3-00510503113-52225303000021004', source: WS, stats: RANGED_STATS, bar: LONE_BAR, pet: false, options: { ...gearOptions('hunter-ranged'), meleeWeaving: false } },
   { id: 'bm', spec: 'bm', name: 'Beast Mastery', talentString: '5320001505101251-00530502014', source: WS, stats: RANGED_STATS, bar: BM_BAR, pet: true, options: { ...gearOptions('hunter-ranged'), meleeWeaving: false, petSpeed: '2' } },
   { id: 'bm-fs', spec: 'bm', name: 'Beast Mastery', talentString: '5520001505121251-0050551', source: FS, stats: GS_RANGED_STATS, bar: BM_BAR, pet: true, options: { ...OLD_RANGED, meleeWeaving: false } },
-  { id: 'sv-pet', spec: 'sv', name: 'SV Melee', talentString: '53200005001-005005-5302002300500221', source: WS, stats: MELEE_STATS, bar: SV_BAR, pet: true, melee: true, options: { ...gearOptions('hunter-melee'), petSpeed: '2' } },
+  { id: 'sv-pet', spec: 'sv', name: 'SV Melee', talentString: '53200005001-005005-5002302300500221', source: WS, stats: MELEE_STATS, bar: SV_BAR, pet: true, melee: true, options: { ...gearOptions('hunter-melee'), petSpeed: '2' } },
   { id: 'sv', spec: 'sv', name: 'Survival, melee', talentString: '502-005205-500230230050122151', source: GS, stats: GS_MELEE_STATS, bar: SV_BAR, pet: true, melee: true, options: { ...OLD_MELEE } },
 ];
 

@@ -3,7 +3,7 @@
   "stats": {
    "attackPower": 808,
    "crit": 17.7,
-   "hit": 7,
+   "hit": 9,
    "spellCrit": 9,
    "expertise": 1,
    "mainHand": {
@@ -27,7 +27,7 @@
   "stats": {
    "attackPower": 846,
    "crit": 16.7,
-   "hit": 6,
+   "hit": 8,
    "spellCrit": 8,
    "mainHand": {
     "name": "Destiny",
@@ -64,7 +64,7 @@
     "dodge": 9.3,
     "parry": 5.7,
     "block": 5.7,
-    "blockValue": 121
+    "blockValue": 108
    }
   },
   "options": {}
@@ -92,7 +92,7 @@
     "dodge": 6,
     "parry": 5,
     "block": 5,
-    "blockValue": 92
+    "blockValue": 79
    }
   },
   "options": {}
@@ -101,7 +101,7 @@
   "stats": {
    "attackPower": 848,
    "crit": 16.9,
-   "hit": 6,
+   "hit": 8,
    "spellCrit": 8,
    "mainHand": {
     "name": "Destiny",
@@ -118,15 +118,15 @@
  "rogue-combat": {
   "stats": {
    "attackPower": 680,
-   "crit": 18.7,
-   "hit": 8.3,
-   "spellCrit": 7,
+   "crit": 19.7,
+   "hit": 11.3,
+   "spellCrit": 8,
    "mainHand": {
-    "name": "Teebu's Blazing Longsword",
-    "type": "sword",
-    "min": 96,
-    "max": 178,
-    "speed": 2.9
+    "name": "Persuader",
+    "type": "mace",
+    "min": 89,
+    "max": 167,
+    "speed": 2.8
    },
    "offHand": {
     "name": "Flurry Axe",
@@ -142,7 +142,7 @@
   "stats": {
    "attackPower": 683,
    "crit": 18.8,
-   "hit": 8.3,
+   "hit": 10.3,
    "spellCrit": 7,
    "expertise": 0.5,
    "mainHand": {
@@ -190,7 +190,7 @@
   "stats": {
    "attackPower": 683,
    "crit": 18.8,
-   "hit": 8.3,
+   "hit": 10.3,
    "spellCrit": 7,
    "expertise": 0.5,
    "mainHand": {
@@ -212,10 +212,10 @@
  },
  "hunter-ranged": {
   "stats": {
-   "attackPower": 738,
-   "crit": 12.9,
-   "hit": 6,
-   "spellCrit": 10.7,
+   "attackPower": 727,
+   "crit": 12.5,
+   "hit": 8,
+   "spellCrit": 10.9,
    "mainHand": {
     "name": "Legionite Glaive",
     "type": "polearm",
@@ -225,7 +225,7 @@
     "speed": 3.2
    },
    "offHand": null,
-   "rangedAttackPower": 1098,
+   "rangedAttackPower": 1062,
    "ranged": {
     "name": "Bloodseeker",
     "type": "crossbow",
@@ -237,7 +237,7 @@
    "rangedHaste": 1.15
   },
   "options": {
-   "mana": 3375,
+   "mana": 3555,
    "spirit": 82,
    "mp5": 0,
    "revelation": 0
@@ -245,32 +245,32 @@
  },
  "hunter-weave": {
   "stats": {
-   "attackPower": 696,
-   "crit": 12.4,
-   "hit": 5,
-   "spellCrit": 9.6,
+   "attackPower": 781,
+   "crit": 12.8,
+   "hit": 5.5,
+   "spellCrit": 11.6,
    "mainHand": {
-    "name": "The Blackrock Slicer",
+    "name": "Arcanite Reaper",
     "type": "axe",
     "twoHand": true,
-    "min": 159,
-    "max": 239,
-    "speed": 4
+    "min": 153,
+    "max": 256,
+    "speed": 3.8
    },
    "offHand": null,
-   "rangedAttackPower": 1070,
+   "rangedAttackPower": 1090,
    "ranged": {
-    "name": "Bloodseeker",
-    "type": "crossbow",
-    "min": 85,
-    "max": 128,
-    "speed": 3.3
+    "name": "Deep Jungle Rifle",
+    "type": "gun",
+    "min": 70,
+    "max": 130,
+    "speed": 3.1
    },
    "ammoDps": 17.5,
    "rangedHaste": 1.15
   },
   "options": {
-   "mana": 3270,
+   "mana": 3285,
    "spirit": 77,
    "mp5": 0,
    "revelation": 0
@@ -278,10 +278,10 @@
  },
  "hunter-melee": {
   "stats": {
-   "attackPower": 664,
-   "crit": 13.5,
-   "hit": 3,
-   "spellCrit": 12.7,
+   "attackPower": 651,
+   "crit": 12.2,
+   "hit": 6,
+   "spellCrit": 11.9,
    "expertise": 0.5,
    "mainHand": {
     "name": "Teebu's Blazing Longsword",
@@ -297,7 +297,7 @@
     "max": 69,
     "speed": 1.3
    },
-   "rangedAttackPower": 954,
+   "rangedAttackPower": 926,
    "ranged": {
     "name": "Satyr's Bow",
     "type": "bow",
@@ -309,7 +309,7 @@
    "rangedHaste": 1.15
   },
   "options": {
-   "mana": 3315,
+   "mana": 3495,
    "spirit": 77,
    "mp5": 0,
    "revelation": 0
@@ -403,25 +403,25 @@
  "warlock-affliction": {
   "stats": {
    "attackPower": 38,
-   "crit": 5.9,
-   "hit": 6.8,
-   "spellCrit": 6.8,
-   "spellPower": 262,
+   "crit": 7.4,
+   "hit": 6,
+   "spellCrit": 8.5,
+   "spellPower": 404,
    "spellPowerBySchool": {
-    "shadow": 135
+    "shadow": 48
    },
    "mainHand": {
-    "name": "Blade of the New Moon",
-    "type": "dagger",
-    "min": 26,
-    "max": 50,
-    "speed": 1.4
+    "name": "Sageblade",
+    "type": "sword",
+    "min": 39,
+    "max": 73,
+    "speed": 1.8
    },
    "offHand": null,
-   "health": 2704
+   "health": 2724
   },
   "options": {
-   "mana": 4378,
+   "mana": 4573,
    "spirit": 137,
    "mp5": 0,
    "revelation": 1
@@ -430,27 +430,27 @@
  "warlock-wrack": {
   "stats": {
    "attackPower": 38,
-   "crit": 6.9,
+   "crit": 6.4,
    "hit": 2,
-   "spellCrit": 8.2,
-   "spellPower": 210,
+   "spellCrit": 7.1,
+   "spellPower": 443,
    "spellPowerBySchool": {
-    "frost": 40,
-    "shadow": 248
+    "shadow": 101
    },
    "mainHand": {
-    "name": "Blade of the New Moon",
-    "type": "dagger",
-    "min": 26,
-    "max": 50,
-    "speed": 1.4
+    "name": "Headmaster's Charge",
+    "type": "staff",
+    "twoHand": true,
+    "min": 100,
+    "max": 151,
+    "speed": 2.9
    },
    "offHand": null,
-   "health": 2754
+   "health": 3024
   },
   "options": {
-   "mana": 4723,
-   "spirit": 137,
+   "mana": 4228,
+   "spirit": 157,
    "mp5": 0,
    "revelation": 0
   }
@@ -458,50 +458,48 @@
  "warlock-destruction": {
   "stats": {
    "attackPower": 38,
-   "crit": 5.4,
-   "hit": 6.8,
-   "spellCrit": 6.5,
-   "spellPower": 351,
-   "spellPowerBySchool": {
-    "fire": 33
-   },
+   "crit": 7.4,
+   "hit": 5,
+   "spellCrit": 8.4,
+   "spellPower": 477,
    "mainHand": {
-    "name": "Witchblade",
-    "type": "dagger",
-    "min": 30,
-    "max": 57,
-    "speed": 1.6
+    "name": "Headmaster's Charge",
+    "type": "staff",
+    "twoHand": true,
+    "min": 100,
+    "max": 151,
+    "speed": 2.9
    },
    "offHand": null,
-   "health": 2464
+   "health": 2834
   },
   "options": {
-   "mana": 4573,
-   "spirit": 137,
+   "mana": 4498,
+   "spirit": 157,
    "mp5": 0,
-   "revelation": 1
+   "revelation": 0
   }
  },
  "warlock-pact": {
   "stats": {
    "attackPower": 38,
-   "crit": 5.9,
-   "hit": 6.8,
-   "spellCrit": 7.2,
-   "spellPower": 368,
+   "crit": 7.4,
+   "hit": 7,
+   "spellCrit": 8.6,
+   "spellPower": 430,
    "mainHand": {
-    "name": "Witchblade",
-    "type": "dagger",
-    "min": 30,
-    "max": 57,
-    "speed": 1.6
+    "name": "Sageblade",
+    "type": "sword",
+    "min": 39,
+    "max": 73,
+    "speed": 1.8
    },
    "offHand": null,
-   "health": 2464
+   "health": 2774
   },
   "options": {
-   "mana": 4708,
-   "spirit": 145,
+   "mana": 4678,
+   "spirit": 137,
    "mp5": 0,
    "revelation": 1
   }
@@ -510,27 +508,25 @@
   "stats": {
    "attackPower": 38,
    "crit": 5.4,
-   "hit": 6.8,
+   "hit": 6,
    "spellCrit": 6.5,
-   "spellPower": 351,
-   "spellPowerBySchool": {
-    "fire": 33
-   },
+   "spellPower": 481,
    "mainHand": {
-    "name": "Witchblade",
-    "type": "dagger",
-    "min": 30,
-    "max": 57,
-    "speed": 1.6
+    "name": "Headmaster's Charge",
+    "type": "staff",
+    "twoHand": true,
+    "min": 100,
+    "max": 151,
+    "speed": 2.9
    },
    "offHand": null,
-   "health": 2464
+   "health": 2994
   },
   "options": {
-   "mana": 4573,
-   "spirit": 137,
+   "mana": 4543,
+   "spirit": 157,
    "mp5": 0,
-   "revelation": 1
+   "revelation": 0
   }
  },
  "priest-shadow": {
@@ -542,7 +538,7 @@
    "spellPower": 353,
    "spellPowerBySchool": {
     "frost": 40,
-    "shadow": 128
+    "shadow": 146
    },
    "mainHand": {
     "name": "Headmaster's Charge",
@@ -669,7 +665,7 @@
     "dodge": 8.1,
     "parry": 7.8,
     "block": 7.8,
-    "blockValue": 68
+    "blockValue": 54
    }
   },
   "options": {
@@ -682,27 +678,27 @@
  "shaman-elemental": {
   "stats": {
    "attackPower": 268,
-   "crit": 9.5,
+   "crit": 7.5,
    "hit": 7.8,
-   "spellCrit": 11.4,
-   "spellPower": 460,
+   "spellCrit": 9.1,
+   "spellPower": 462,
    "spellPowerBySchool": {
     "nature": 20
    },
    "mainHand": {
-    "name": "Ironbark Staff",
+    "name": "Headmaster's Charge",
     "type": "staff",
     "twoHand": true,
-    "min": 114,
-    "max": 172,
-    "speed": 3.4
+    "min": 100,
+    "max": 151,
+    "speed": 2.9
    },
    "offHand": null,
-   "health": 3160
+   "health": 3280
   },
   "options": {
-   "mana": 4855,
-   "spirit": 123,
+   "mana": 4630,
+   "spirit": 143,
    "mp5": 8,
    "revelation": 0
   }
@@ -734,33 +730,41 @@
  },
  "druid-balance": {
   "stats": {
-   "attackPower": 102,
+   "attackPower": 142,
    "crit": 7.1,
    "hit": 4,
-   "spellCrit": 9,
-   "spellPower": 426,
+   "spellCrit": 8.6,
+   "spellPower": 485,
    "spellPowerBySchool": {
     "arcane": 20
    },
    "mainHand": {
-    "name": "Hand of Edward the Odd",
-    "type": "mace",
-    "min": 33,
-    "max": 62,
-    "speed": 1.6
+    "name": "Headmaster's Charge",
+    "type": "staff",
+    "twoHand": true,
+    "min": 100,
+    "max": 151,
+    "speed": 2.9
    },
-   "offHand": null
+   "offHand": null,
+   "attributes": {
+    "strength": 61,
+    "agility": 63,
+    "stamina": 193,
+    "intellect": 230,
+    "spirit": 175
+   }
   },
   "options": {
-   "mana": 4744,
-   "spirit": 165,
-   "mp5": 0,
-   "revelation": 1
+   "mana": 4414,
+   "spirit": 175,
+   "mp5": 8,
+   "revelation": 0
   }
  },
  "druid-cat": {
   "stats": {
-   "attackPower": 789,
+   "attackPower": 897,
    "crit": 20.6,
    "hit": 3.4,
    "spellCrit": 8.5,
@@ -771,7 +775,14 @@
     "max": 68,
     "speed": 1
    },
-   "offHand": null
+   "offHand": null,
+   "attributes": {
+    "strength": 214,
+    "agility": 293,
+    "stamina": 195,
+    "intellect": 99,
+    "spirit": 126
+   }
   },
   "options": {
    "mana": 2449,
@@ -782,7 +793,7 @@
  },
  "druid-bear": {
   "stats": {
-   "attackPower": 486,
+   "attackPower": 546,
    "crit": 18.5,
    "hit": 2.7,
    "spellCrit": 7.6,
@@ -795,6 +806,13 @@
     "speed": 2.5
    },
    "offHand": null,
+   "attributes": {
+    "strength": 186,
+    "agility": 272,
+    "stamina": 280,
+    "intellect": 105,
+    "spirit": 122
+   },
    "tank": {
     "health": 4938,
     "armor": 6759,

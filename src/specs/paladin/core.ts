@@ -110,7 +110,8 @@ export function storedSeal(c: Combat): { seal: SealId; stacks: number } | null {
 function sealProc(c: Combat, t: Unit, seal: SealId, opts: { stored?: boolean } = {}): void {
   const w = c.stats.mainHand;
   if (seal === 'sealOfRighteousness') {
-    // 18.8 per second of weapon speed, x1.2 two-handed or x(0.85 - 0.2 x the speed below 2.0) one-handed; it only rolls for a crit.
+    // 18.8 per second of weapon speed, x1.2 two-handed or x(0.85 - 0.17 x the speed below 2.0) one-handed (WoWSims 933a712,
+    // EV-0059); it only rolls for a crit.
     const r = D.sealOfRighteousness;
     const base = r.perSpeed * w.speed * (w.twoHand ? r.twoHand : r.oneHand - r.oneHandSlow * Math.max(0, 2 - w.speed));
     const outcome: Outcome = roll(c, c.critChance('sealOfRighteousness')) ? 'crit' : 'hit';
@@ -254,22 +255,25 @@ export const ABILITIES: Ability[] = [
     description: (c) => `A strike for ${D.holyStrike.percent * 100}% of normalized weapon damage plus ${D.holyStrike.min}-${D.holyStrike.max}, as Holy damage. Melee table: it can be dodged or parried. New and baseline in WoW Forever.${T(c).ironCreed ? ' With Righteous Fury, Iron Creed makes you take less damage for 6 sec.' : ''}${T(c).shieldsworn ? ` Shieldsworn: ${D.shieldsworn.cooldown} sec shorter cooldown, and a landed strike triggers Holy Shield's damage and Shield Specialization's mana without using a charge or a cooldown.` : ''}`,
     use: (c, t) => {
       const u = t!;
+      // Shieldsworn makes it a strike with the shield, so Windfury Totem never rolls on it (WoWSims 933a712, holy_strike.go;
+      // EV-0008, EV-0155).
+      const withShield = T(c).shieldsworn > 0 && !!c.stats.shield;
       const outcome = c.rollSpecial(u, 'holyStrike');
       if (!landed(outcome)) {
         c.refund(D.refund);
-        c.deal({ target: u, source: 'holyStrike', outcome, school: 'holy', amount: 0, white: false, hand: 'main' });
+        c.deal({ target: u, source: 'holyStrike', outcome, school: 'holy', amount: 0, white: false, hand: 'main', withShield });
         return;
       }
       const h = D.holyStrike;
       const norm = c.weaponDamage('main', { normalizedSpeed: twoHanded(c) ? D.normalizedSpeed.twoHand : D.normalizedSpeed.oneHand });
       const amount = holyDamage(c, u, 'holyStrike', (norm + between(c, h.min, h.max)) * h.percent, h.coeff, outcome);
-      c.deal({ target: u, source: 'holyStrike', outcome, school: 'holy', amount, white: false, hand: 'main', weaponStrike: true });
+      c.deal({ target: u, source: 'holyStrike', outcome, school: 'holy', amount, white: false, hand: 'main', weaponStrike: true, withShield });
       const ic = T(c).ironCreed;
       if (ic && c.aura(c.player, 'righteousFury')) {
         c.applyAura(c.player, { id: 'ironCreed', name: 'Iron Creed', icon: 'ironCreed', duration: D.ironCreed.duration, damageTaken: 1 - 0.02 * ic });
       }
       // Shieldsworn (Oct 30): the strike is made with your shield.
-      if (T(c).shieldsworn && c.stats.shield) {
+      if (withShield) {
         if (c.aura(c.player, 'holyShield')) holyShieldHit(c, u, { canCrit: true });
         shieldSpecMana(c, { free: true });
       }
@@ -509,11 +513,15 @@ export function prepare(c: Combat): void {
     c.applyAura(c.player, { id: 'unsealedWrath', name: `Unsealed Wrath (${SEAL_NAMES[now]})`, icon: now, duration: D.unsealedWrath.duration, stacks });
   });
 
-  // Vengeance: any non-periodic crit stacks up to 5 times (+1/2/3 % Physical and Holy per stack).
+  // Vengeance: any non-periodic crit stacks up to 5 times (+1/2/3 % Physical and Holy per stack). The stack comes after
+  // that hit's procs, so a crit swing's seal hit and the copies it releases are priced on the stacks from before the crit
+  // (WoWSims 933a712, RunAfterCurrentEvent; EV-0224).
   c.afterDamage.push((hit: Hit) => {
     if (hit.outcome !== 'crit' || hit.periodic || !t.vengeance) return;
-    const stacks = Math.min(D.vengeance.stacks, (c.aura(c.player, 'vengeance')?.stacks ?? 0) + 1);
-    c.applyAura(c.player, { id: 'vengeance', name: 'Vengeance', icon: 'vengeance', duration: D.vengeance.duration, stacks, damageDone: 1 + 0.01 * t.vengeance * stacks });
+    c.schedule(c.t, () => {
+      const stacks = Math.min(D.vengeance.stacks, (c.aura(c.player, 'vengeance')?.stacks ?? 0) + 1);
+      c.applyAura(c.player, { id: 'vengeance', name: 'Vengeance', icon: 'vengeance', duration: D.vengeance.duration, stacks, damageDone: 1 + 0.01 * t.vengeance * stacks });
+    });
   });
 
   // The attacking dummy: Holy Shield, Redoubt, Reckoning and Shield Specialization.

@@ -169,13 +169,22 @@ function petSwing(c: Combat): void {
 }
 
 /**
+ * The hunter's ranged haste auras that speed up the pet's Focus while they are up, multiplied together: Quick Shots
+ * x1.3, Rapid Fire x1.4, Berserking x1.1. The quiver, the pet's Frenzy and Bestial Wrath do not count (WoWSims 933a712, EV-0072).
+ */
+const PET_FOCUS_HASTE = ['quickShots', 'rapidFire', 'berserking'];
+/** The pet's Focus per second now: 10, +10% a point of Bestial Discipline, times the haste auras above. */
+export const petFocusRate = (c: Combat) =>
+  PET_FOCUS_HASTE.reduce((m, id) => m * (1 + (c.aura(c.player, id)?.rangedHaste ?? 0)), D.pet.focusPerSecond * (1 + 0.1 * T(c).bestialDiscipline));
+
+/**
  * The pet's mind, every 0.1 s: Focus, and once it reached its target, autocast. It decides in 0.8 s steps, two of them
  * after a cast, and picks evenly among what it can cast: Bite off cooldown with its Focus, Claw with its Focus (WoWSims 4269136).
  */
 function petThink(c: Combat): void {
   const s = state(c);
   const P = D.pet;
-  s.focus = Math.min(P.focusCap, s.focus + P.focusPerSecond * (1 + 0.1 * T(c).bestialDiscipline) * 0.1);
+  s.focus = Math.min(P.focusCap, s.focus + petFocusRate(c) * 0.1);
   const u = c.pet.target;
   // The engine moves the pet and says when it is in reach of its target.
   const fighting = c.pet.attacking && !!u && u.health > 0;
@@ -629,7 +638,8 @@ export function chances(c: Combat): { title: string; rows: [string, string][] }[
       rows: [
         ['Swing time / crit vs the boss', `${petSpeed(c).toFixed(1)} s / ${pct(petCrit(c))}`],
         ['Attack power (10% of yours + its own)', `${Math.round(petAp(c))}`],
-        ['Focus and autocast', '10 per second (cap 150); every 0.8 s, 1.6 s after a cast, it picks Bite or Claw at random among what it has the Focus and cooldown for'],
+        ['Focus now', `${petFocusRate(c).toFixed(1)} per second, cap ${D.pet.focusCap} (10, faster with Bestial Discipline, and x1.3 Quick Shots, x1.4 Rapid Fire, x1.1 Berserking while up; not the quiver)`],
+        ['Autocast', 'every 0.8 s, 1.6 s after a cast, it picks Bite or Claw at random among what it has the Focus and cooldown for'],
       ],
     });
   }

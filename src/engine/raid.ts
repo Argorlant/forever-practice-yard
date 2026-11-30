@@ -101,12 +101,13 @@ export const LEADER_OF_THE_PACK = { id: 'leaderOfThePack', name: 'Leader of the 
 export const MOONKIN_AURA = { id: 'moonkinAura', name: 'Moonkin Aura', icon: 'moonkinForm', duration: Infinity, spellCrit: 3 };
 
 /**
- * Enchant Weapon - Revelation (WoW Forever, sold by vendors; WoWSims 4269136): a spell hit that deals damage without a
+ * Enchant Weapon - Revelation (WoW Forever, sold by vendors; WoWSims 933a712): a spell hit that deals damage without a
  * crit has an 8% chance (9% before client 70938) to make your next direct spell crit, within 15 sec; one roll per hit
  * event. Only spells roll it, and the charge goes with the next spell's cast, landed or not; a channel spends it on its
  * first tick that crits, and a DoT's ticks never take it (from 1,356 Warcraft Logs reports). WoWSims notes that the
  * chance falls as your crit rises, by a rule no file states, and keeps it flat; so does the yard. A spell far under your
- * level rolls less; every spell the builds cast is within 12 levels, so the yard leaves that out. Engine:
+ * level rolls less; every spell the builds cast is within 12 levels, so the yard leaves that out. WoWSims tried a chance
+ * of each class's own on Nov 29 and went back to the enchant's one the same day. Engine:
  * Combat.installRevelation.
  */
 export const REVELATION = { chance: 0.08, duration: 15 };
