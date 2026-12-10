@@ -172,7 +172,8 @@ export const execute = (c: Combat) => !!c.target && c.target.health / c.target.m
 
 // -------------------------------------------------------------------- demon
 const petSp = (c: Combat) => D.pet.spShare * c.spellPowerFor('shadow');
-const petAp = (c: Combat) => D.pet.apBase + D.pet.apShare * c.spellPowerFor('shadow');
+/** The Succubus' attack power: its own plus 17% of your better spell damage, Shadow or Fire (WoWSims 0bc8bf0). */
+const petAp = (c: Combat) => D.pet.apBase + D.pet.apShare * Math.max(c.spellPowerFor('shadow'), c.spellPowerFor('fire'));
 /** Unholy Power, Soul Link, and the Orc racial Command (+5 % demon damage at launch; the sheets are Orc). */
 const petMult = (c: Combat) => (1 + 0.02 * T(c).unholyPower) * (c.aura(c.player, 'soulLink') ? D.soulLink : 1) * D.pet.command;
 
@@ -185,7 +186,8 @@ function petHit(c: Combat, u: Unit, source: string, base: number, kind: 'melee' 
     if ((x -= Math.max(0, c.rules.specialMiss - (c.totalHit() * 8) / 17)) < 0) outcome = 'miss';
     else if ((x -= c.rules.dodge) < 0) outcome = 'dodge';
     else if (source === 'petMelee' && (x -= c.rules.glanceChance) < 0) outcome = 'glance';
-    else if (roll(c, D.pet.crit + c.stats.crit - c.rules.critSuppression)) outcome = 'crit';
+    // Its melee crit is your spell crit, no crit of its own, less the boss's suppression (WoWSims 0bc8bf0 pets.go).
+    else if (roll(c, c.spellCritChance(0, false) - c.rules.critSuppression)) outcome = 'crit';
   } else {
     outcome = roll(c, Math.max(0, D.spellMiss - c.totalHit())) ? 'resist' : roll(c, c.spellCritChance(0, false)) ? 'crit' : 'hit';
   }
@@ -222,7 +224,9 @@ function petSwing(c: Combat): void {
   s.swing = null;
   const u = c.pet.target;
   if (!c.pet.attacking || !u || u.health <= 0) return;
-  petHit(c, u, 'petMelee', D.pet.base + petAp(c) / 7, 'melee', 'physical');
+  // Weapon roll plus attack power /14 over the 2 s swing, less Warlock Pet Scaling's 17% (WoWSims 0bc8bf0, EV-0280).
+  const P = D.pet;
+  petHit(c, u, 'petMelee', (between(c, P.swingMin, P.swingMax) + (petAp(c) / 14) * P.swing) * P.autoAttack, 'melee', 'physical');
   c.emit('petAttack', { kind: 'melee' });
   s.next = c.t + D.pet.swing;
   s.swing = c.schedule(s.next, () => petSwing(c));

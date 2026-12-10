@@ -6,7 +6,7 @@
 // Usage: node tools/gear_sheets.mjs
 import fs from 'node:fs';
 
-const COMMIT = '933a712647a31ac12184a430ad664a904ec385f6';
+const COMMIT = '0bc8bf060bb770897c1c3d798e8fada6540f08ec';
 const RAW = `https://raw.githubusercontent.com/wowsims/forever/${COMMIT}/`;
 // A sheet WoWSims has since dropped is read at the last commit that had it.
 const rawAt = (commit) => `https://raw.githubusercontent.com/wowsims/forever/${commit}/`;
@@ -98,16 +98,20 @@ const SHEETS = [
   ['priest-smite', 'priest', 'undead', 'priest/dps/builds/smite_testing.build.json', { health: true, commit: '57df2a7a5a2bb085bfce15890a33d655bb7fd66f' }],
   ['paladin-ret', 'paladin', 'human', 'paladin/retribution/gear_sets/default.gear.siml'],
   ['paladin-shock', 'paladin', 'human', 'paladin/retribution/gear_sets/holy_shock.gear.siml'],
-  ['paladin-prot', 'paladin', 'human', 'paladin/protection/gear_sets/default.gear.siml', { tank: true }],
+  // Protection's default since 0bc8bf0: the Balanced "BiS" set (dungeon and crafted gear).
+  ['paladin-prot', 'paladin', 'human', 'paladin/protection/gear_sets/balanced_bis.gear.siml', { tank: true }],
   // Elemental's gear lives in its defaults.siml since 933a712.
   ['shaman-elemental', 'shaman', 'windshaper', 'shaman/elemental/defaults.siml', { health: true }],
   // The Default build since 4269136: a Dwarf with The Blackrock Slicer, no Manual Crowd Pummeler opener.
-  ['shaman-enhancement', 'shaman', 'dwarf', 'shaman/enhancement/builds/default.build.json', { health: true }],
+  ['shaman-enhancement', 'shaman', 'dwarf', 'shaman/enhancement/defaults.siml', { health: true }],
   // Balance's gear lives in its defaults.siml since 4269136, on a Windshaper Skyborne.
   ['druid-balance', 'druid', 'windshaper', 'druid/balance/defaults.siml'],
   // The feral sets are .siml since 933a712.
-  ['druid-cat', 'druid', 'tauren', 'druid/feralcat/gear_sets/pre_raid.gear.siml', { form: 'cat' }],
-  ['druid-bear', 'druid', 'tauren', 'druid/feralbear/gear_sets/default.gear.siml', { form: 'bear', tank: true }],
+  // Since 0bc8bf0 each feral page has a set of its own and a Hybrid one.
+  ['druid-cat', 'druid', 'tauren', 'druid/feralcat/gear_sets/cat.gear.siml', { form: 'cat' }],
+  ['druid-hybrid', 'druid', 'tauren', 'druid/feralcat/gear_sets/hybrid.gear.siml', { form: 'cat' }],
+  ['druid-bear', 'druid', 'tauren', 'druid/feralbear/gear_sets/bear.gear.siml', { form: 'bear', tank: true }],
+  ['druid-bear-hybrid', 'druid', 'tauren', 'druid/feralbear/gear_sets/hybrid.gear.siml', { form: 'bear', tank: true }],
 ];
 
 const get = async (path, base = RAW) => {
@@ -131,7 +135,12 @@ const SIML_NAMES = JSON.parse(await get('sim/siml/names.json'));
 // A .gear.siml names items and enchants: "chest  beaststalkers_tunic + chest_greater_stats".
 function parseSiml(text) {
   const items = [];
+  // A defaults file has sections (gear:, item_swap:, apl:); only the gear counts, as do slot lines before any section.
+  let section = null;
   for (const line of text.split(/\r?\n/)) {
+    const head = line.match(/^([a-z_]+):/);
+    if (head) section = head[1];
+    if (section && section !== 'gear') continue;
     const m = line.trim().match(/^(head|neck|shoulder|back|chest|wrist|hands|waist|legs|feet|finger1|finger2|trinket1|trinket2|main_hand|off_hand|ranged)\s+(.*)$/);
     if (!m) continue;
     const [what, enchantName] = m[2].split('+').map((s) => s.trim());
@@ -176,6 +185,7 @@ function compute(id, cls, raceId, gear, opts) {
   const c = CLASSES[cls];
   const r = RACES[raceId];
   const total = {};
+  const pseudo = {};
   const add = (k, v) => { total[k] = (total[k] ?? 0) + v; };
   const sets = {};
   const names = [];
@@ -190,9 +200,13 @@ function compute(id, cls, raceId, gear, opts) {
     const so = item.scalingOptions['0'];
     for (const [k, v] of Object.entries(so.stats ?? {})) add(Number(k), v);
     const suffix = SUFFIX.get(randomSuffix);
-    if (suffix) suffix.stats.forEach((v, i) => { if (v) add(i, (so.randPropPoints * v) / 10000); });
+    // Each suffix stat is rounded, as WoWSims' database.go does.
+    if (suffix) suffix.stats.forEach((v, i) => { if (v) add(i, Math.round((so.randPropPoints * v) / 10000)); });
     const e = ENCHANT.get(enchant);
     if (e) e.stats.forEach((v, i) => { if (v) add(i, v); });
+    // Pseudo-stats: haste in % (20 melee, 21 ranged, 22 spell) and block in % (16): Arcanum of Rapidity, Minor Haste,
+    // Lesser Block.
+    if (e?.pseudoStats) e.pseudoStats.forEach((v, i) => { if (v) pseudo[i] = (pseudo[i] ?? 0) + v; });
     names.push(item.name + (suffix ? ` ${suffix.name}` : ''));
     if (item.setName) sets[item.setName] = (sets[item.setName] ?? 0) + 1;
   }
@@ -208,7 +222,9 @@ function compute(id, cls, raceId, gear, opts) {
   const defense = 300 + g('def');
   const defenseShare = (defense - 300) * 0.04;
   let attackPower = c.ap + g('ap') + str * c.strAp + agi * (c.agiAp ?? 0);
-  let health = c.hp - 180 + sta * 10;
+  // Stamina gives 1 health for each of the first 20 points and 15 for each after (WoWSims f56d0f214, the Dec 1 hotfix);
+  // items' and enchants' flat health (stat 29) adds before the Tauren share.
+  let health = c.hp + 20 + (sta - 20) * 15 + (total[29] ?? 0);
   const itemArmor = g('armor') + g('bonusArmor');
   let armor = itemArmor + agi * 2;
   // Forms: sim/druid/forms.go and the client's rows. Their attack power grows with level (WoWSims effect.go levelGain):
@@ -242,15 +258,17 @@ function compute(id, cls, raceId, gear, opts) {
     stats.offHand = off ? weaponOf(off) : null;
   }
   if (shield) stats.shield = true;
-  // A druid's attributes, for Heart of the Wild's shares (src/specs/druid).
-  if (cls === 'druid') stats.attributes = { strength: str, agility: agi, stamina: sta, intellect: int, spirit };
+  // The attributes, for talents that raise one by a share (Heart of the Wild, Ancestral Knowledge, Divine Strength).
+  stats.attributes = { strength: str, agility: agi, stamina: sta, intellect: int, spirit };
+  if (pseudo[20]) stats.attackHaste = pseudo[20] / 100;
+  if (pseudo[22]) stats.castHaste = pseudo[22] / 100;
   if (opts.hunter) {
     const bow = worn.find((x) => RANGED[x.item.rangedWeaponType]).item;
     stats.rangedAttackPower = Math.round(c.rap + g('rap') + agi * c.agiRap);
     stats.ranged = weaponOf(bow, RANGED[bow.rangedWeaponType]);
     // settings in its builds: thorium_headed_arrow and ancient_sinew_wrapped_lamina.
     stats.ammoDps = 17.5;
-    stats.rangedHaste = 1.15;
+    stats.rangedHaste = Math.round(1.15 * (1 + (pseudo[21] ?? 0) / 100) * 10000) / 10000;
   }
   if (opts.health) stats.health = health;
   if (opts.tank) {
@@ -261,7 +279,7 @@ function compute(id, cls, raceId, gear, opts) {
       defense: round1(defense),
       dodge: round1((c.dodge ?? 0) + (r.dodge ?? 0) + agi * dodgePerAgi(c, cls) + g('dodge') / RATING.dodge + defenseShare),
       parry: cat ? 0 : round1(5 + g('parry') / RATING.parry + defenseShare),
-      block: shield ? round1(5 + g('block') / RATING.block + defenseShare) : 0,
+      block: shield ? round1(5 + g('block') / RATING.block + defenseShare + (pseudo[16] ?? 0)) : 0,
       // The sheet floors it, one below (WoWSims #906, from logs).
       blockValue: shield ? Math.floor(g('bv') + str * 0.05 - 1) : 0,
     };

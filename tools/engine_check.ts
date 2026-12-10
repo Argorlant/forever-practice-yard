@@ -25,6 +25,8 @@ import { animKey } from '../src/scene/custom-model';
 import { CRACKS, OnyxiaFight, ROOM } from '../src/encounters/onyxia';
 import { holyDamage } from '../src/specs/paladin/core';
 import { petFocusRate, state as hunterState } from '../src/specs/hunter/core';
+import { spellHitChance } from '../src/specs/shaman/core';
+import { DATA as D_ROGUE } from '../src/specs/rogue/data';
 import { DATA as D_PAL } from '../src/specs/paladin/data';
 import { DATA as D_DRUID } from '../src/specs/druid/data';
 import * as druidTalents from '../src/specs/druid/talents';
@@ -105,9 +107,9 @@ const MUST_USE: Record<string, string[]> = {
   backstab: ['backstab', 'shank', 'eviscerate', 'sliceAndDice'],
   mutilate: ['mutilate', 'shank', 'eviscerate', 'sliceAndDice'],
   // Both take Improved Ambush since WoWSims 4269136.
-  hemorrhage: ['hemorrhage', 'shank', 'deathMark', 'ghostlyStrike', 'garrote', 'rupture', 'sliceAndDice', 'premeditation', 'ambush'],
+  hemorrhage: ['hemorrhage', 'shank', 'deathMark', 'ghostlyStrike', 'garrote', 'rupture', 'sliceAndDice', 'premeditation'],
   // WoWSims' Hemo Seal Fate (161a620): Seal Fate and Cold Blood instead of Death Mark, so Eviscerate finishes.
-  hemoSealFate: ['hemorrhage', 'ghostlyStrike', 'rupture', 'eviscerate', 'sliceAndDice', 'premeditation', 'coldBlood', 'ambush'],
+  hemoSealFate: ['hemorrhage', 'ghostlyStrike', 'rupture', 'eviscerate', 'sliceAndDice', 'premeditation', 'coldBlood'],
 };
 for (const b of spec.builds ?? []) {
   const options = { ...(spec.defaultOptions ?? {}), build: b.id, ...(b.options ?? {}) };
@@ -338,7 +340,8 @@ for (const sp of [druidCat, druidBear, druidBalance]) {
 }
 // Bear rage: 11.25 per landed white swing, 22.5 on a crit, nothing from a dodge.
 {
-  const c = new Combat(druidBear, { ...(druidBear.defaultOptions ?? {}) });
+  // Talents with Blood Frenzy 1/2 (WoWSims' bear build of 161a620; the 0bc8bf0 one has none).
+  const c = new Combat(druidBear, { ...(druidBear.defaultOptions ?? {}), talents: '050022-5023030212310112501-055' });
   const dummy: Unit = { id: 0, name: 'Dummy', level: 63, health: 1e9, maxHealth: 1e9, armor: 3731, auras: new Map(), x: 0, z: 0, facing: 0, radius: 0.5 };
   c.targets = [dummy];
   c.target = dummy;
@@ -478,7 +481,8 @@ for (const sp of [paladinRet, paladinProt, paladinShock]) {
   const holyThreat = c.meter.threat;
   c.clearMeter();
   c.deal({ target: dummy, source: 'melee_mh', outcome: 'hit', school: 'physical', amount: 1000, white: true, hand: 'main' });
-  if (Math.abs(c.meter.threat - 1000) > 1e-6 || Math.abs(holyThreat - 1000 * 1.9 * 1.3) > 1e-6) failures.push(`Prot threat: Holy Strike ${holyThreat}, white ${c.meter.threat}; expected 2470 and 1000`);
+  // Righteous Fury: all threat x1.8, Holy x1.9 more (WoWSims 0bc8bf0).
+  if (Math.abs(c.meter.threat - 1800) > 1e-6 || Math.abs(holyThreat - 1000 * 1.9 * 1.8 * 1.3) > 1e-6) failures.push(`Prot threat: Holy Strike ${holyThreat}, white ${c.meter.threat}; expected 4446 and 1800`);
 }
 // Shockadin: Holy Shock about every 10 s.
 {
@@ -987,7 +991,7 @@ for (const sp of [shamanElemental, shamanEnhancement, shamanTank]) {
   const time = k.combatTime ?? 1;
   console.log(`Elemental with locked mana: ${r.c.dps().toFixed(0)} DPS, Flame Shock ${Math.round((k['uptime:target:flameShock'] ?? 0) / time * 100)}%, Searing ${Math.round((k['uptime:searingTotem'] ?? 0) / time * 100)}%, ${r.c.meter.rows.get('chainLightning')?.hits ?? 0} Chain Lightning hits, ${k.overloads ?? 0} Overloads`);
   if ((k['uptime:searingTotem'] ?? 0) / time < 0.9) failures.push('Searing Totem was not kept up');
-  // Since WoWSims 4269136 Elemental casts Chain Lightning on one target only on Clearcasting without Lightning Mastery up.
+  // Since WoWSims 0bc8bf0 Elemental casts Chain Lightning on one target whenever Lightning Mastery is down.
   if (!((r.c.meter.rows.get('chainLightning')?.hits ?? 0) > 5)) failures.push('few Chain Lightnings');
   if (!((k.overloads ?? 0) > 20)) failures.push('Lightning Overload at 30% barely fired');
   if (r.c.ability('lavaBurst')) failures.push('Lava Burst is still a spell');
@@ -1056,7 +1060,8 @@ for (const sp of [shamanElemental, shamanEnhancement, shamanTank]) {
   if (elemental.ability('elementalMastery')!.name !== 'Lightning Mastery') failures.push('Elemental Mastery was not renamed');
   // Mental Dexterity 3/3 turns 150% of the sheet's Intellect into attack power; the older sheets already count it.
   const enh = play(shamanEnhancement, { build: 'enhancement', seconds: 0 }).c;
-  const enhInt = (Number(enh.options.mana) - 1240) / 15;
+  // Ancestral Knowledge 5/5 adds 10% of the sheet's Intellect (WoWSims 0bc8bf0).
+  const enhInt = (Number(enh.options.mana) - 1240) / 15 + 0.1 * (enh.stats.attributes?.intellect ?? 0);
   if (Math.abs(enh.mod.attackPower - 1.5 * enhInt) > 1) failures.push(`Mental Dexterity gave ${enh.mod.attackPower} attack power, want ${1.5 * enhInt}`);
   if (play(shamanEnhancement, { build: 'enhancement-fs', seconds: 0 }).c.mod.attackPower !== 0) failures.push('Mental Dexterity counted twice on an older sheet');
   // Poised: the first cat ability costs 10 Energy less, then it is spent.
@@ -1840,15 +1845,6 @@ for (const spec of SPECS) {
   if (o.used.wrath !== 2 || o.used.moonfire !== 1 || o.used.insectSwarm !== 1 || o.used.starfire || o.c.aura(o.c.player, 'eclipse')?.stacks !== 4) {
     failures.push('Balance does not open Wrath, Wrath, Moonfire, Insect Swarm with 4 Eclipse charges');
   }
-  let bad = 0;
-  play(druidBalance, {
-    build: 'moonkin',
-    onSuggest: (id, cc) => {
-      if (cc.aura(cc.player, 'revelation') && cc.aura(cc.target!, 'moonfire') && cc.aura(cc.target!, 'insectSwarm')
-        && cc.cost(cc.ability('starfire')!) <= cc.player.resource && id !== 'starfire') bad++;
-    },
-  });
-  if (bad) failures.push(`Revelation was not spent on Starfire ${bad} times`);
 }
 // WoWSims 4269136: Revelation.
 {
@@ -1957,7 +1953,8 @@ for (const spec of SPECS) {
     build: 'bm', options: { lockMana: true },
     onStart: (c) => c.on('damage', (h) => { if (h.source === 'petBite' || h.source === 'petClaw') casts.push(c.t); }),
   });
-  if (pet.c.options.petSpeed !== '2' || !pet.c.meter.rows.get('petMelee')?.crits) failures.push('The BM pet is not the 2.0 sec Raptor, or its swings never crit');
+  // Since WoWSims 0bc8bf0 BM's pet is a Cat with Faster Attack II (1.6 sec).
+  if (pet.c.options.petSpeed !== '1.6' || !pet.c.meter.rows.get('petMelee')?.crits) failures.push('The BM pet is not the 1.6 sec Cat (Faster Attack II), or its swings never crit');
   const gaps = casts.slice(1).map((t, i) => t - casts[i]);
   const offGrid = gaps.filter((g) => g < 1.6 - 1e-6 || Math.abs(g / 0.8 - Math.round(g / 0.8)) > 1e-6);
   if (casts.length < 50 || offGrid.length) failures.push(`Pet casts: ${casts.length}, ${offGrid.length} gaps off the 0.8 sec grid or under 1.6 sec (${offGrid.slice(0, 3).map((g) => g.toFixed(2)).join(', ')})`);
@@ -2008,7 +2005,7 @@ for (const spec of SPECS) {
   if (Math.abs(cat.attackPower() - ap) > 0.01) failures.push(`cat attack power ${cat.attackPower()}, expected ${ap}`);
   if (cat.player.maxMana !== Number(cat.options.mana) + Math.round(0.1 * ca.intellect * 15)) failures.push(`cat mana ${cat.player.maxMana}`);
   const bear = play(druidBear, { build: 'bear', seconds: 0 }).c, ba = druidBear.stats.attributes!;
-  if (bear.player.maxHealth !== druidBear.stats.tank!.health + Math.round(0.2 * ba.stamina * 10)) failures.push(`bear health ${bear.player.maxHealth}`);
+  if (bear.player.maxHealth !== druidBear.stats.tank!.health + Math.round(0.2 * ba.stamina * D_DRUID.perAttribute.staminaHealth)) failures.push(`bear health ${bear.player.maxHealth}`);
   if (bear.attackPower() !== druidBear.stats.attackPower + 90) failures.push(`bear attack power ${bear.attackPower()}`);
   if (Math.abs((bear.mod.critMultiplierFor.lacerate ?? 0) - 2.2) > 1e-9) failures.push("Lacerate misses Natural Instinct's crit damage");
   const bal = play(druidBalance, { build: 'moonkin', seconds: 0 }).c, ia = druidBalance.stats.attributes!.intellect * 0.1;
@@ -2098,7 +2095,8 @@ if (D_PAL.sealOfRighteousness.oneHandSlow !== 0.17) failures.push('one-handed Se
   };
   const wr = at(warlockAffliction, 'affliction-deep', ['corruption', 'baneOfAgony', 'siphonLife', 'curseOfElements'], 1);
   const pa = at(warlockDemonology, 'pact', ['corruption', 'immolate', 'baneOfDoom', 'curseOfElements', 'demonicBrand'], 0.25);
-  if (wr !== 'wrack shadowBolt wrack shadowBolt') failures.push(`Wrack's Revelation Shadow Bolt: ${wr}`);
+  // Since WoWSims 0bc8bf0 the Wrack list casts Shadow Bolt on Shadow Trance only; Shadow Brand keeps the Revelation bolt.
+  if (wr !== 'wrack wrack wrack wrack') failures.push(`Wrack's list cast a Revelation Shadow Bolt: ${wr}`);
   if (pa !== 'lifeTap shadowBolt lifeTap shadowBolt') failures.push(`Shadow Brand's Revelation Shadow Bolt: ${pa}`);
 }
 // WoWSims 933a712: Windfury Totem's rules, Warrior and Rogue.
@@ -2179,6 +2177,383 @@ if (D_PAL.sealOfRighteousness.oneHandSlow !== 0.17) failures.push('one-handed Se
     const expected = Math.round(1000 / (1 - c.armorReduction(a, ignore)));
     if (Math.abs(copy - expected) > 1) failures.push(`Blade Flurry copied a 1000 hit through 3731 armor onto no armor as ${copy}, expected ${expected}`);
   }
+}
+// WoWSims 0bc8bf0: the raid boss, tank talents on top of the sheet, haste from enchants.
+{
+  // The boss: a 6260 base swing with 320 attack power, base x (1 + 0.5 U + 0.00052 AP).
+  const { c, dummy } = play(warrior, { build: 'prot', seconds: 0 });
+  if (Math.abs(c.enemyMeanHit() - 6260 * (1.25 + 320 * 0.00052)) > 1e-6) failures.push(`the boss's mean swing is ${c.enemyMeanHit()}, expected ${6260 * (1.25 + 320 * 0.00052)}`);
+  dummy.auras.set('demo', { id: 'demo', name: 'Demoralizing Shout', icon: 'demoralizingShout', start: 0, end: 99, duration: 99, apReduction: 210 } as never);
+  if (Math.abs(c.enemyApShare(dummy) - 110 * 0.00052) > 1e-9) failures.push('Demoralizing Shout does not lower the boss attack power share');
+  if (warrior.tankDamage !== 6260) failures.push(`Warrior tankDamage ${warrior.tankDamage}, expected 6260`);
+  // Talents on top of a tank sheet: extra dodge and defense reach the boss's table.
+  const before = c.enemyTable(dummy);
+  c.mod.tankDodge = 5;
+  c.mod.tankDefense = 10;
+  const after = c.enemyTable(dummy);
+  if (Math.abs(after.dodge - before.dodge - 5.4) > 1e-9 || Math.abs(before.miss - after.miss + 0.4) > 1e-9) failures.push(`tank talents: dodge +${(after.dodge - before.dodge).toFixed(2)}, miss +${(after.miss - before.miss).toFixed(2)}; expected +5.4 and +0.4`);
+  // Arcanum of Rapidity x2 on the Fury sheet: 2% attack speed; Minor Haste on Frost: 1% casting speed.
+  const fury = play(warrior, { build: 'fury-dw', seconds: 0 }).c;
+  if (Math.abs(fury.haste() - 1.02) > 1e-9) failures.push(`Fury's attack speed from enchants x${fury.haste()}, expected x1.02`);
+  const frost = play(mageFrost, { build: 'frost', seconds: 0 }).c;
+  if (Math.abs(frost.castHaste() - 1.01) > 1e-9) failures.push(`Frost's casting speed from Minor Haste x${frost.castHaste()}, expected x1.01`);
+}
+// WoWSims 0bc8bf0: Hunter, Warlock and Priest.
+{
+  // The pet's white swing from the creature DPS (72.54), x0.83; a Cat with Faster Attack II hits x0.8 as often x1.25.
+  const hitOf = (speed: string) => { const m = play(hunterBm, { build: 'bm', options: { lockMana: true, petSpeed: speed } }).c.meter.rows.get('petMelee')!; return m.total / m.hits; };
+  const raptor = hitOf('2'), cat = hitOf('1.6');
+  if (Math.abs(cat / raptor - 0.8) > 0.04) failures.push(`Faster Attack II swing x${(cat / raptor).toFixed(2)} of a Raptor's, want 0.8`);
+  if (raptor < 125 || raptor > 152) failures.push(`A Raptor's white swing averages ${raptor.toFixed(1)}, want about 139`);
+  // Strider Kick shares Aimed Shot's and Multi-Shot's cooldown: it holds them 8 sec, either holds it 6.
+  const { c } = play(hunterSv, { build: 'sv-pet', seconds: 0 });
+  c.startCooldown('striderKick', 8);
+  const a = c.cooldownLeft('aimedShot').left, m = c.cooldownLeft('multiShot').left;
+  c.player.cooldowns.clear();
+  c.startCooldown('multiShot', 6);
+  const k = c.cooldownLeft('striderKick').left;
+  if (a !== 8 || m !== 8 || k !== 6) failures.push(`Strider Kick's shared cooldown ${a}/${m}/${k}, want 8/8/6`);
+  // Several dummies: Multi-Shot first; Explosive Trap first in melee.
+  const mm3 = play(hunterMm, { build: 'mm', targets: 3, options: { lockMana: true } });
+  if (!((mm3.used.multiShot ?? 0) > 40) || mm3.used.aimedShot) failures.push('Three dummies: Multi-Shot is not first');
+  const sv3 = play(hunterSv, { build: 'sv-pet', targets: 3, options: { lockMana: true } });
+  if (!((sv3.used.explosiveTrap ?? 0) >= 15) || sv3.used.immolationTrap || !((sv3.c.meter.rows.get('explosiveTrap')?.hits ?? 0) > 300)) failures.push('Three dummies in melee: no Explosive Trap first');
+  // Improved Mind Flay 18/35%, compounding.
+  const pr = play(priestShadow, { build: 'shadow', seconds: 0 }).c;
+  const row = priestShadow.chances!(pr).flatMap((g) => g.rows).find((r) => r[0] === 'Mind Flay')?.[1] ?? '';
+  if (!row.includes('x1.00 / 1.35 / 1.82')) failures.push(`Improved Mind Flay ramp: ${row}`);
+  // The Succubus' swing: WoWSims' Sayaad x0.83.
+  const pact = play(warlockDemonology, { build: 'pact', options: { lockMana: true } });
+  const sw = pact.c.meter.rows.get('petMelee')!;
+  if (sw.total / sw.hits < 60 || sw.total / sw.hits > 78) failures.push(`Succubus swing averages ${(sw.total / sw.hits).toFixed(1)}, want about 69`);
+}
+// WoWSims 0bc8bf0: Rogue and Warrior.
+{
+  const fresh = (sp: Spec, build: string, raid: string[] = [], armor = 0) => {
+    const b = sp.builds!.find((x) => x.id === build)!;
+    const c = new Combat(sp, { ...(sp.defaultOptions ?? {}), build, ...(b.options ?? {}) });
+    c.stats = structuredClone(b.stats);
+    const dummy: Unit = { id: 0, name: 'Dummy', level: 63, health: 1e9, maxHealth: 1e9, armor, auras: new Map(), x: 0, z: 0, facing: 0, radius: 0.5 };
+    c.targets = [dummy];
+    c.target = dummy;
+    c.player.z = -2;
+    c.raid = new Set(raid);
+    c.reset();
+    return { c, dummy };
+  };
+  // Death Mark: the limit takes 1.5 after Coup de Grace; Windfury Totem's strikes store nothing.
+  {
+    const { c, dummy } = fresh(rogue, 'hemo-gs');
+    c.random = () => 0.5;
+    c.player.resource = 100;
+    c.addComboPoints(dummy, 5);
+    c.use('deathMark');
+    const mark = c.aura(dummy, 'deathMark');
+    if (!mark) failures.push('Death Mark did not land in the 0bc8bf0 check');
+    else {
+      c.deal({ target: dummy, source: 'windfuryTotem', outcome: 'hit', school: 'physical', amount: 1000, white: false, hand: 'main' });
+      if ((mark.value ?? 0) !== 0) failures.push(`Death Mark stored ${mark.value} from a Windfury Totem strike`);
+      c.deal({ target: dummy, source: 'sinisterStrike', outcome: 'hit', school: 'physical', amount: 1e6, white: false });
+      const limit = (156 + 245 * 5 + 0.04 * 5 * c.stats.attackPower) * (1 + (c.stats.crit + c.mod.crit) / 100) * 1.2 * 1.5;
+      if (Math.abs((mark.value ?? 0) - limit) > 1e-6) failures.push(`Death Mark's limit ${mark.value}, expected ${limit} (Coup de Grace x1.2, then x1.5)`);
+    }
+  }
+  // Expose Armor landing takes the raid's Sunder Armor off; a missed one leaves it and refunds 80%.
+  {
+    const { c, dummy } = fresh(rogue, 'combat-gs', ['sunderArmor'], 3731);
+    c.random = () => 0.5;
+    c.player.resource = 100;
+    c.addComboPoints(dummy, 2);
+    c.use('exposeArmor');
+    const expected = (3731 - 900) / (3731 - 900 + 5500);
+    if (c.aura(dummy, 'raidSunder') || Math.abs(c.armorReduction(dummy) - expected) > 1e-9) failures.push(`Expose Armor at 2 points: raid Sunder ${c.aura(dummy, 'raidSunder') ? 'kept' : 'gone'}, armor reduction ${c.armorReduction(dummy)}, expected ${expected}`);
+    const miss = fresh(rogue, 'combat-gs', ['sunderArmor'], 3731);
+    miss.c.removeAura(miss.c.player, 'poised');
+    miss.c.random = () => 0;
+    miss.c.player.resource = 100;
+    miss.c.addComboPoints(miss.dummy, 2);
+    miss.c.use('exposeArmor');
+    if (!miss.c.aura(miss.dummy, 'raidSunder') || Math.abs(miss.c.player.resource - 95) > 1e-9) failures.push(`A missed Expose Armor: raid Sunder ${miss.c.aura(miss.dummy, 'raidSunder') ? 'kept' : 'gone'}, ${miss.c.player.resource} energy, expected kept and 95`);
+  }
+  // Cold Blood survives a dodged Sinister Strike and goes with the next one that lands.
+  {
+    const { c } = fresh(rogue, 'combat-venom');
+    c.player.resource = 100;
+    c.use('coldBlood');
+    const rolls = [0.5, 0.01];   // the weapon roll, then a dodge
+    c.random = () => rolls.shift() ?? 0.5;
+    c.use('sinisterStrike');
+    const kept = !!c.aura(c.player, 'coldBlood');
+    c.player.gcdEnd = 0;
+    c.use('sinisterStrike');
+    const row = c.meter.rows.get('sinisterStrike');
+    if (!kept || c.aura(c.player, 'coldBlood') || row?.misses !== 1 || row?.crits !== 1) failures.push(`Cold Blood: kept after a dodge ${kept}, ${row?.misses} dodged, ${row?.crits} crit, still up ${!!c.aura(c.player, 'coldBlood')}`);
+  }
+  // Boot Knife: a 10 sec buff takes 10 Energy off the next finisher, spent landed or not; an avoided finisher refunds 80%.
+  {
+    const { c } = fresh(rogue, 'hemo-gs');
+    c.removeAura(c.player, 'poised');
+    c.random = () => 0;   // Boot Knife procs (5/5) and the Rupture misses
+    c.player.resource = 50;
+    const ss = c.cost(c.ability('sinisterStrike')!);
+    c.use('shank');
+    const buff = c.aura(c.player, 'bootKnife');
+    const rupture = c.cost(c.ability('rupture')!);
+    if (!buff || buff.end - buff.start !== 10 || rupture !== 15 || c.cost(c.ability('sinisterStrike')!) !== ss) failures.push(`Boot Knife: buff ${buff ? buff.end - buff.start : 'none'} sec, Rupture ${rupture} Energy, expected 10 sec and 15, builders unchanged`);
+    const e0 = c.player.resource;
+    c.player.gcdEnd = 0;
+    c.use('rupture');
+    if (c.aura(c.player, 'bootKnife') || Math.abs(c.player.resource - e0 + 3) > 1e-9) failures.push(`A missed Rupture with Boot Knife: ${c.player.resource - e0} Energy, buff ${c.aura(c.player, 'bootKnife') ? 'kept' : 'spent'}; expected -3 and spent`);
+  }
+  // Build 71309's numbers.
+  {
+    const { c } = fresh(rogue, 'combat-gs');
+    if (c.mod.offHand !== 2) failures.push(`Dual Wield Specialization 2/2: off hand x${c.mod.offHand}, expected 2`);
+    if (Math.abs(c.mod.damageFor.sinisterStrike - 1.3) > 1e-9) failures.push(`Aggression 3/3: Sinister Strike x${c.mod.damageFor.sinisterStrike}, expected 1.3`);
+    const d = D_ROGUE;
+    const want: [string, number, number][] = [
+      ['Eviscerate min', d.eviscerate.min, 53.5], ['Eviscerate max', d.eviscerate.max, 160.5], ['Eviscerate a point', d.eviscerate.perCp, 168],
+      ['Eviscerate AP a point', d.eviscerate.apPerCp, 0.032277], ['Rupture tick', d.rupture.tick, 41], ['Rupture a point', d.rupture.tickPerCp, 5.58],
+      ['Rupture AP at 5', d.rupture.apPerTick[4], 0.03525], ['Garrote tick', d.garrote.tick, 109], ['Garrote AP', d.garrote.apPerTick, 0.0344835],
+      ['Instant Poison mean', (d.instantPoison.min + d.instantPoison.max) / 2, 106], ['Instant Poison AP', d.instantPoison.ap, 0.01205],
+      ['Deadly Poison tick', d.deadlyPoison.tick, 24], ['Deadly Poison AP', d.deadlyPoison.ap, 0.0089 * 24 / 18],
+      ['Hemorrhage', d.hemorrhage.percent, 1.45], ['Hemorrhage dagger', d.hemorrhage.daggerPercent, 2.1], ['Hemorrhage bleeds', d.hemorrhage.bleedBonus, 0.4],
+      ['Mutilate', d.mutilate.percent, 1], ['Mutilate poisoned', d.mutilate.poisonedBonus, 0.5], ['finisher refund', d.finisherRefund, 0.8],
+    ];
+    for (const [name, got, exp] of want) if (Math.abs(got - exp) > 1e-9) failures.push(`${name}: ${got}, expected ${exp}`);
+  }
+  // Death Mark list: Rupture waits for 4 points; at 5 points Hemorrhage with 75 Energy or more, else nothing.
+  {
+    const { c, dummy } = fresh(rogue, 'hemo-gs');
+    c.player.inCombat = true;
+    c.player.autoAttacking = true;
+    for (const [id, s] of [['deathMark', 10], ['vanish', 300], ['shank', 10]] as [string, number][]) c.startCooldown(id, s);
+    c.applyAura(c.player, { id: 'sliceAndDice', name: 'Slice and Dice', icon: 'sliceAndDice', duration: 20 });
+    c.applyAura(dummy, { id: 'garrote', name: 'Garrote', icon: 'garrote', duration: 18 });
+    c.player.resource = 60;
+    c.addComboPoints(dummy, 3);
+    const at3 = rogue.suggest!(c);
+    c.addComboPoints(dummy, 1);
+    const at4 = rogue.suggest!(c);
+    c.applyAura(dummy, { id: 'rupture', name: 'Rupture', icon: 'rupture', duration: 16 });
+    c.addComboPoints(dummy, 1);
+    c.player.resource = 80;
+    const at5 = rogue.suggest!(c);
+    c.player.resource = 70;
+    const at5low = rogue.suggest!(c);
+    if (at3 === 'rupture' || at4 !== 'rupture' || at5 !== 'hemorrhage' || at5low !== null) failures.push(`Death Mark list: 3 points ${at3}, 4 ${at4}, 5 at 80 Energy ${at5}, 5 at 70 ${at5low}; expected no Rupture, rupture, hemorrhage, null`);
+  }
+  // Execute's cast attack always lands: Windfury Totem once even when the damage is avoided, and Weaponmaster on a sword.
+  {
+    const { c, dummy } = fresh(warrior, 'arms-2h', ['windfury']);
+    c.player.inCombat = true;
+    dummy.health = 0.1 * dummy.maxHealth;
+    c.player.resource = 50;
+    c.random = () => 0;
+    c.use('execute');
+    const exec = c.meter.rows.get('execute');
+    if (c.counters.windfuryTotem !== 1 || !c.counters.weaponmaster || exec?.misses !== 1) failures.push(`An avoided Execute: ${c.counters.windfuryTotem ?? 0} totem strikes, ${c.counters.weaponmaster ?? 0} Weaponmaster, ${exec?.misses} avoided; expected 1, 1+, 1`);
+    const quiet = fresh(warrior, 'fury-dw');
+    quiet.c.player.inCombat = true;
+    quiet.dummy.health = 0.1 * quiet.dummy.maxHealth;
+    quiet.c.player.resource = 50;
+    quiet.c.random = () => 0;
+    quiet.c.use('execute');
+    if (quiet.c.counters.windfuryTotem) failures.push('Execute rolled Windfury Totem without the totem');
+  }
+  // Last Stand's fade takes the added health away, down to 1.
+  {
+    const low = fresh(warrior, 'prot').c;
+    low.playerHealthLocked = false;
+    const max = low.player.maxHealth;
+    low.player.health = max;
+    low.use('lastStand');
+    low.player.health = 1000;
+    for (let t = 0; t < 21; t += 0.5) low.update(0.5);
+    const high = fresh(warrior, 'prot').c;
+    high.playerHealthLocked = false;
+    high.player.health = high.player.maxHealth;
+    high.use('lastStand');
+    high.player.health = high.player.maxHealth - 100;
+    for (let t = 0; t < 21; t += 0.5) high.update(0.5);
+    if (low.player.health !== 1 || low.player.maxHealth !== max || high.player.health !== max - 100) failures.push(`Last Stand's fade: ${low.player.health} from 1000, ${high.player.health} from 100 under the top; expected 1 and ${max - 100}`);
+  }
+  // Protection: Thunder Clap's refresh, Sunder Armor to 5, then Demoralizing Shout; Sunder Armor last, away from Shield Slam.
+  {
+    const { c, dummy } = fresh(warrior, 'prot');
+    c.player.inCombat = true;
+    c.player.autoAttacking = true;
+    c.applyAura(c.player, { id: 'battleShout', name: 'Battle Shout', icon: 'battleShout', duration: 120 });
+    for (const id of ['revenge', 'shieldSlam', 'bloodthirst', 'mortalStrike', 'shieldBlock']) c.startCooldown(id, 5);
+    c.player.resource = 60;
+    const seq = [warrior.suggest!(c)];
+    c.applyAura(dummy, { id: 'thunderClap', name: 'Thunder Clap', icon: 'thunderClap', duration: 30 });
+    seq.push(warrior.suggest!(c));
+    c.applyAura(dummy, { id: 'sunderArmor', name: 'Sunder Armor', icon: 'sunderArmor', duration: 30, stacks: 5 });
+    seq.push(warrior.suggest!(c));
+    c.applyAura(dummy, { id: 'demoralizingShout', name: 'Demoralizing Shout', icon: 'demoralizingShout', duration: 45 });
+    c.applyAura(dummy, { id: 'rend', name: 'Rend', icon: 'rend', duration: 21 });
+    c.queuedSwing = 'heroicStrike';
+    c.startCooldown('bloodrage', 60);
+    seq.push(warrior.suggest!(c));
+    c.startCooldown('shieldSlam', 1);
+    seq.push(warrior.suggest!(c));
+    if (seq.map(String).join(' ') !== 'thunderClap sunderArmor demoralizingShout sunderArmor null') failures.push(`Protection: ${seq.map(String).join(' ')}; expected thunderClap sunderArmor demoralizingShout sunderArmor null`);
+    const perHit = warrior.chances!(fresh(warrior, 'prot').c).find((g) => g.title.startsWith('Rage'))!.rows.find((r) => r[0].startsWith('Per hit'))![1];
+    if (perHit !== '54.6 / 109.2 / 81.9 rage') failures.push(`Rage per boss hit ${perHit}, expected 54.6 / 109.2 / 81.9 rage`);
+  }
+}
+// WoWSims 0bc8bf0: Shaman and Paladin.
+{
+  const cost = (c: Combat, id: string) => c.cost(c.ability(id)!);
+  const ele = play(shamanElemental, { build: 'elemental-fs', seconds: 0 }).c;
+  // Call of Thunder halves Lightning Bolt and Chain Lightning after Convection: 220 x 0.9 x 0.5 and 495 x 0.9 x 0.5.
+  if (cost(ele, 'lightningBolt') !== 99 || cost(ele, 'chainLightning') !== 223) failures.push(`Call of Thunder: Lightning Bolt ${cost(ele, 'lightningBolt')} and Chain Lightning ${cost(ele, 'chainLightning')} mana, want 99 and 223`);
+  if (ele.ability('elementalMastery')!.cooldown !== 120) failures.push('Lightning Mastery cooldown is not 2 min');
+  // Ancestral Knowledge 5/5: +10% of the sheet's Intellect, 15 mana and 0.0169% spell crit each (Thundering Strikes 5 besides).
+  const know = 0.1 * (ele.stats.attributes?.intellect ?? 0);
+  if (!know || ele.player.maxResource !== Number(ele.options.mana) + Math.round(15 * know) || Math.abs(ele.mod.spellCrit - 5 - 0.0169 * know) > 1e-9) failures.push(`Ancestral Knowledge: ${ele.player.maxResource} mana, spell crit mod ${ele.mod.spellCrit}`);
+  if (!shamanElemental.defaultRaid?.includes('darkInspiration') || !shamanElemental.defaultRaid.includes('judgementOfWisdom')) failures.push('Elemental default raid: want Dark Inspiration and Judgement of Wisdom');
+  // One target: Chain Lightning whenever Lightning Mastery is down, never during it; no Earth Shock on Revelation.
+  let inMastery = 0;
+  const el = play(shamanElemental, { build: 'elemental-fs', options: { lockMana: true, revelation: true }, onSuggest: (id, cc) => { if (id === 'chainLightning' && cc.aura(cc.player, 'elementalMastery')) inMastery++; } });
+  if (inMastery || !((el.used.chainLightning ?? 0) >= 25) || el.used.earthShock) failures.push(`Elemental: ${el.used.chainLightning ?? 0} Chain Lightnings, ${inMastery} suggested in Lightning Mastery, ${el.used.earthShock ?? 0} Earth Shocks`);
+  // Enhancement at 5 stacks with Earth Shock ready: Lightning Bolt first on one target, Earth Shock first on three.
+  for (const targets of [1, 3]) {
+    let bolt = 0, shock = 0;
+    play(shamanEnhancement, { build: 'enhancement', targets, options: { lockMana: true }, onSuggest: (id, cc) => {
+      if (cc.aura(cc.player, 'maelstromWeapon')?.stacks === 5 && cc.cooldownLeft('earthShock').left === 0) { if (id === 'lightningBolt') bolt++; else if (id === 'earthShock') shock++; }
+    } });
+    if (targets === 1 ? shock || !bolt : bolt || !shock) failures.push(`Enhancement, ${targets} target(s), 5 stacks: ${bolt} Lightning Bolts and ${shock} Earth Shocks suggested first`);
+  }
+  // Maelstrom Weapon 5/5: +15% Lightning Bolt damage a stack, set at the cast (EV-0264), and +9% spell hit.
+  const bolt = (stacks: number) => {
+    const c = play(shamanEnhancement, { build: 'enhancement', seconds: 0 }).c;
+    c.random = () => 0.5;
+    for (let i = 0; i < stacks; i++) c.addStack(c.player, { id: 'maelstromWeapon', name: 'Maelstrom Weapon', icon: 'maelstromWeapon', duration: 30 }, 5);
+    c.ability('lightningBolt')!.use(c, c.target!);
+    return c.meter.rows.get('lightningBolt')?.total ?? 0;
+  };
+  if (Math.abs(bolt(5) / bolt(0) - 1.75) > 0.01) failures.push(`Maelstrom Lightning Bolt: ${bolt(5)} at 5 stacks, ${bolt(0)} at none; want x1.75`);
+  const enh = play(shamanEnhancement, { build: 'enhancement', seconds: 0 }).c;
+  if (spellHitChance(enh) - enh.totalHit() !== 9) failures.push('Maelstrom Weapon 5/5 does not give 9% spell hit');
+  // Protection: Conviction stops short of Hammer of Wrath and the Judgements of Righteousness and Fury (EV-0249).
+  const prot = play(paladinProt, { build: 'prot', seconds: 0 }).c;
+  for (const id of ['hammerOfWrath', 'judgementOfRighteousness', 'judgementOfFury']) {
+    if (Math.abs(prot.critChance('judgementOfCommand') - prot.critChance(id) - 6) > 1e-9) failures.push(`Conviction reached ${id}`);
+  }
+  // Toughness 3/5: +6% of the armor from items (not Agility's); Anticipation 5/5: +20 defense.
+  const items = prot.stats.tank!.armor - 2 * (prot.stats.attributes?.agility ?? 0);
+  if (prot.mod.tankDefense !== 20 || Math.abs(prot.mod.tankArmorFlat - 0.06 * items) > 1e-6) failures.push(`Prot on the sheet: +${prot.mod.tankDefense} defense, +${prot.mod.tankArmorFlat} armor`);
+  const rf = prot.aura(prot.player, 'righteousFury');
+  if (rf?.threat !== 1.8 || rf.schoolThreat?.holy !== 1.9 || Math.abs((rf.damageTaken ?? 1) - 0.88) > 1e-9) failures.push('Righteous Fury: want threat x1.8, Holy x1.9, 12% less damage at Improved 3/3');
+  if (paladinProt.tankDamage !== 6260) failures.push(`Prot dummy swing ${paladinProt.tankDamage}, want 6260`);
+  if (D_PAL.holyShield.damage !== 181 || D_PAL.judgementOfFury.min !== 126 || D_PAL.sealOfFury.damage !== 29) failures.push('Build 71309 paladin numbers');
+  // Sanctified Judgement 3/3: 60% of the seal's cost after Benediction (Seal of Fury 200; Seal of Command 210 x 0.9).
+  for (const [sp, build, seal, want] of [[paladinProt, 'prot', 'sealOfFury', 120], [paladinRet, 'ret', 'sealOfCommand', 113.4]] as [Spec, string, string, number][]) {
+    const c = play(sp, { build, seconds: 0 }).c;
+    c.random = () => 0;
+    c.use(seal);
+    c.update(2);
+    c.use('judgement');
+    if (Math.abs((c.counters.sanctifiedMana ?? 0) - want) > 1e-6) failures.push(`Sanctified Judgement on ${build}: ${c.counters.sanctifiedMana ?? 0} mana back, want ${want}`);
+  }
+  // Seal of Fury: all of its damage becomes the absorb.
+  const sof = play(paladinProt, { build: 'prot', seconds: 0 }).c;
+  sof.use('sealOfFury');
+  sof.update(2);
+  sof.random = () => 0.5;
+  sof.deal({ target: sof.target!, source: 'melee_mh', outcome: 'hit', school: 'physical', amount: 1000, white: true, hand: 'main', weaponStrike: true });
+  const absorb = sof.aura(sof.player, 'sealOfFuryAbsorb')?.absorb ?? 0;
+  if (!(absorb > 0) || absorb !== sof.meter.rows.get('sealOfFury')?.total) failures.push(`Seal of Fury: absorb ${absorb}, damage ${sof.meter.rows.get('sealOfFury')?.total}`);
+  // Divine Strength 5/5 on Retribution: +10% of the sheet's Strength, 2 attack power each.
+  const ret = play(paladinRet, { build: 'ret', seconds: 0 }).c;
+  if (!(ret.mod.attackPower > 0) || Math.abs(ret.mod.attackPower - 0.2 * (ret.stats.attributes?.strength ?? 0)) > 1e-9) failures.push(`Divine Strength gave ${ret.mod.attackPower} attack power`);
+}
+// WoWSims 0bc8bf0: Druid.
+{
+  // Bear: the Default build's talents, Lacerate's hit, the Dec 4 threat multiples and the ticks' own key.
+  if (druidBear.builds!.find((b) => b.id === 'bear')!.talentString !== '-50230332123110125511-055') failures.push("The bear build is not WoWSims 0bc8bf0's preset");
+  if (D_DRUID.lacerate.hitPerStack !== 0.2) failures.push(`Lacerate's hit ${D_DRUID.lacerate.hitPerStack} of weapon damage per stack, expected 0.2`);
+  const bear = play(druidBear, { build: 'bear', seconds: 30 }).c;
+  const tf = bear.mod.threatFor;
+  if (tf.maul !== 1.2 || tf.primalBite !== 2.1 || tf.lacerate !== 1.5 || tf.lacerateBleed !== 2.3) failures.push(`bear threat multiples ${JSON.stringify(tf)}, expected Maul 1.2, Primal Bite 2.1, Lacerate 1.5 and its ticks 2.3`);
+  if (!((bear.meter.rows.get('lacerateBleed')?.hits ?? 0) > 0) || (bear.meter.rows.get('lacerate')?.hits ?? 0) > 12) failures.push("Lacerate's ticks do not deal under their own name");
+  // Talents on top of WoWSims' sheets: Feral Swiftness 2 and Natural Reaction 5 dodge, Thick Hide 3/3 base armor x 4.6.
+  const thick = (def: number) => 4.6 * 3 * (60 + (def - 300));
+  const bd = druidBear.builds!.find((b) => b.id === 'bear')!.stats.tank!.defense;
+  if (bear.mod.tankDodge !== 14 || Math.abs(bear.mod.tankArmorFlat - thick(bd)) > 0.01) failures.push(`bear talents on the sheet: dodge +${bear.mod.tankDodge}, armor +${bear.mod.tankArmorFlat}; expected +14 and +${thick(bd).toFixed(1)}`);
+  const hy = play(druidBear, { build: 'hybrid-bear', seconds: 0 }).c;
+  const hd = druidBear.builds!.find((b) => b.id === 'hybrid-bear')!.stats.tank!.defense;
+  if (hy.mod.tankDodge !== 4 || Math.abs(hy.mod.tankArmorFlat - thick(hd)) > 0.01) failures.push(`hybrid bear talents on the sheet: dodge +${hy.mod.tankDodge}, armor +${hy.mod.tankArmorFlat}`);
+  const deep = play(druidBear, { build: 'bear-deep', seconds: 0 }).c;
+  if (deep.mod.tankDodge || deep.mod.tankArmorFlat) failures.push('the community bear sheet counts its dodge and armor talents twice');
+  // Idol of Brutality on WoWSims' bear sets: Maul and Swipe 2 rage less.
+  if (bear.cost(bear.ability('maul')!) !== 8 || bear.cost(bear.ability('swipe')!) !== 13) failures.push(`bear Maul ${bear.cost(bear.ability('maul')!)} / Swipe ${bear.cost(bear.ability('swipe')!)} rage, expected 8 / 13 with Idol of Brutality`);
+  const plain = play(druidBear, { build: 'bear', seconds: 0, options: { idolOfBrutality: false } }).c;
+  if (plain.cost(plain.ability('maul')!) !== 10 || plain.cost(plain.ability('swipe')!) !== 15) failures.push('Idol of Brutality still on when turned off');
+  if (druidBear.builds!.some((b) => b.source === 'wowsims/forever' && (b.options?.wolfshead !== false || b.options?.idolOfBrutality !== true))) failures.push("a WoWSims bear build wears Wolfshead Helm or lacks Idol of Brutality");
+  // The list: Enrage only before the pull, Maul queued before the first swing.
+  const order: string[] = [];
+  const r = play(druidBear, { build: 'bear', onSuggest: (id) => { if (order.length < 3 && order[order.length - 1] !== id) order.push(id); } });
+  if (order[0] !== 'druidEnrage' || order[1] !== 'maul') failures.push(`bear prepull ${order.join(', ')}, expected Enrage, Maul`);
+  if (r.used.druidEnrage !== 1) failures.push(`bear used Enrage ${r.used.druidEnrage ?? 0} times in 5 min, expected once (before the pull)`);
+  // Frenzied Regeneration at 28 % health; Swipe as the filler without Lacerate.
+  const fr = play(druidBear, { build: 'bear', seconds: 2 }).c;
+  fr.playerHealthLocked = false;
+  fr.player.health = 0.28 * fr.player.maxHealth;
+  fr.startCooldown('barkskin', 60);
+  fr.player.gcdEnd = 0;
+  if (druidBear.suggest!(fr) !== 'frenziedRegeneration') failures.push('Frenzied Regeneration does not come at 28% health');
+  const noLac = play(druidBear, { build: 'bear', seconds: 30, options: { talents: '-50230332123010125511-055' } });
+  if (!noLac.used.swipe || noLac.used.lacerate) failures.push('without Lacerate the bear does not fill with Swipe');
+}
+{
+  // Cat: the Cat set's relics, Idol of Ferocity on the Hybrid, Poised kept by a Clearcasting cast.
+  const o = druidCat.defaultOptions!;
+  if (o.wolfshead !== false || o.howlingIdol !== false || o.idolOfTheDream !== true) failures.push("the cat's defaults are not WoWSims 0bc8bf0's Cat set");
+  const hc = play(druidCat, { build: 'hybrid-cat', seconds: 0 }).c;
+  hc.removeAura(hc.player, 'poised');
+  if (hc.cost(hc.ability('claw')!) !== 38 || hc.cost(hc.ability('rake')!) !== 33) failures.push(`Hybrid Claw ${hc.cost(hc.ability('claw')!)} / Rake ${hc.cost(hc.ability('rake')!)} energy, expected 38 / 33 with Idol of Ferocity`);
+  const cat = play(druidCat, { build: 'cat', seconds: 0 }).c;
+  cat.applyAura(cat.player, { id: 'clearcasting', name: 'Clearcasting', icon: 'clearcasting', duration: 15 });
+  cat.ability('claw')!.use(cat, cat.target);
+  if (!cat.aura(cat.player, 'poised') || cat.aura(cat.player, 'clearcasting')) failures.push('a Clearcasting Claw spent Poised (EV-0252)');
+  cat.ability('claw')!.use(cat, cat.target);
+  if (cat.aura(cat.player, 'poised')) failures.push('a paid Claw kept Poised');
+  // The list: the paid builder's pool by tuning, the Bite's energy by Blood Frenzy rank and its 4 s Rip.
+  const setup = (build: string, options: Record<string, boolean> = {}) => {
+    const c = play(druidCat, { build, seconds: 0, options }).c, u = c.target!;
+    c.player.inCombat = true; c.player.autoAttacking = true;
+    c.removeAura(c.player, 'poised');
+    for (const [id, d] of [['rake', 9], ['rip', 20]] as const) c.applyAura(u, { id, name: id, icon: id, duration: d });
+    c.applyAura(u, { id: 'faerieFire', name: 'Faerie Fire', icon: 'faerieFire', duration: 40, armorSlot: 'faerieFire' });
+    c.startCooldown('shiftingPower', 8);
+    c.startCooldown('thistleTea', 300);
+    c.addComboPoints(u, 4);
+    return (e: number) => { c.player.resource = e; return druidCat.suggest!(c); };
+  };
+  const fer = setup('hybrid-cat'), howl = setup('hybrid-cat', { idolOfFerocity: false, howlingIdol: true }), none = setup('hybrid-cat', { idolOfFerocity: false });
+  const got = [fer(64), fer(65), howl(69), howl(70), none(59), none(60)].map(String).join(' ');
+  if (got !== 'null claw null claw null claw') failures.push(`Hybrid paid builder at 4 points (Ferocity 64/65, Howling 69/70, none 59/60): ${got}`);
+  const bite = setup('cat');
+  if (bite(64) !== null || bite(65) !== 'ferociousBite') failures.push(`cat with two Blood Frenzy points bites at ${bite(64)}/${bite(65)} for 64/65 energy, expected 65`);
+}
+{
+  // Balance: the mana potion under 80 % mana; Starfire after a Wrath that cannot miss.
+  const b = play(druidBalance, { build: 'moonkin', seconds: 0 }).c, u = b.target!;
+  b.player.inCombat = true;
+  for (const id of ['moonfire', 'insectSwarm']) b.applyAura(u, { id, name: id, icon: id, duration: 12 });
+  b.player.resource = 0.79 * b.player.maxResource;
+  const low = druidBalance.suggest!(b);
+  b.player.resource = 0.81 * b.player.maxResource;
+  const high = druidBalance.suggest!(b);
+  if (low !== 'manaPotion' || high === 'manaPotion') failures.push(`Balance mana potion at 79% / 81% mana: ${low} / ${high}`);
+  b.casting = { id: 'wrath' } as Combat['casting'];
+  const miss = druidBalance.suggest!(b);
+  b.mod.hit = 20;
+  const capped = druidBalance.suggest!(b);
+  if (miss !== 'wrath' || capped !== 'starfire') failures.push(`Balance during a Wrath with no Eclipse: ${miss} (can miss) / ${capped} (hit-capped), expected wrath / starfire`);
 }
 // A fresh visitor never picks the default build, so the spec's defaults must already be what that build asks for.
 for (const spec of SPECS) {

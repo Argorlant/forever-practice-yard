@@ -40,7 +40,7 @@ export function defaultPrefs(spec: Spec, move: MoveBindings): Prefs {
   return {
     stats: structuredClone(spec.stats),
     enemy: { health: 1_000_000, armor: 3731, locked: false, startPct: 100 },
-    tank: { attacks: !!spec.tank, speed: 2, damage: spec.tankDamage ?? 2500, lockHealth: !spec.showHealth },
+    tank: { attacks: !!spec.tank, speed: 2, damage: spec.tankDamage ?? 6260, lockHealth: !spec.showHealth },
     raid: [...(spec.defaultRaid ?? [])],
     suggest: true,
     meter: true,

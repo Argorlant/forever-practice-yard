@@ -27,14 +27,19 @@ function clean(note, row) {
   return sentences.join(' ').trim() || null;
 }
 
-// What the hotfixes of November changed since the research sheets were written (WoWSims Forever's spell table).
+// What the hotfixes of November and December changed since the research sheets were written (WoWSims Forever's spell table).
 const NOVEMBER = {
+  priest: {
+    shadowWeaving: 'Personal, +3% per stack since build 71309 (2% before; a 3% raid debuff in Classic).',
+    improvedMindFlay: 'New: +18/35% damage per tick, compounding (10/20% before build 71309), +5/10 yd, weaker slow.',
+  },
   warlock: {
     wrack: 'New: 60 damage per second at level 60. Since build 70888 it makes your Corruption, Siphon Life and Bane of Agony tick twice as fast in place of 10% more damage.',
     shadowAndFlame: 'Conflagrate: more Shadow, Shadowburn: more Fire, 4-20%, for 20 s; 20-100% to keep Immolate or refund the Soul Shard.',
     improvedDrains: 'No longer raises Wrack; raises Drain Mana instead.',
   },
   druid: {
+    naturalReaction: 'New: +2% dodge per point (1% before build 71309) and 20% per point to gain 5 Rage on a dodge.',
     rendAndTear: '3-15% more melee damage on bleeding targets.',
     // Hotfix push 114344 (25 Nov), WoWSims 4269136.
     starlightWrath: "Since hotfix push 114344 (25 Nov) it also takes 0.1 s a point off Starfire; still 10% a point off Wrath's mana.",
@@ -51,8 +56,8 @@ const NOVEMBER = {
     relentlessStrikes: '5 points: 4-20% per combo point for 25 Energy.',
     sealFate: '3 points: 33/66/100%.',
     flawlessExecution: '15 Energy off Eviscerate.',
-    aggression: '5/10/15%, Sinister Strike and Eviscerate only.',
-    dualWieldSpecialization: '2 points: 25/50% off-hand damage.',
+    aggression: '10/20/30% since build 71309 (5/10/15% before), Sinister Strike and Eviscerate only.',
+    dualWieldSpecialization: '2 points: 50/100% off-hand damage since build 71309 (25/50% before).',
     setup: '15/30/45%.',
     opportunity: '5 points: 4-20%.',
     camouflage: '3 points: 5/10/15% speed in Stealth, 2/4/6 s off its cooldown.',
@@ -81,17 +86,19 @@ const NOVEMBER = {
     lightningOverload: 'New: 10/20/30% free copy of LB or CL, no threat.',
     mentalDexterity: 'New: AP from Intellect, 50/100/150%.',
     stormstrike: '16-point milestone; 6 s, 150% normalized weapon damage, personal +20% to the next LB/CL/ES.',
-    maelstromWeapon: 'New: stacks that make Lightning Bolt faster and cheaper. Chance doubled in November.',
-    callOfThunder: 'Replaced Lava Burst in November: +5% crit on LB and CL.',
-    lightningMastery: 'Elemental Mastery, renamed in November: Lava Burst is gone.',
+    maelstromWeapon: 'New: stacks that make Lightning Bolt faster and cheaper, 3-15% stronger at 1-5 stacks (December); 5/5 also +9% spell hit. Chance doubled in November.',
+    callOfThunder: 'Replaced Lava Burst in November: +5% crit on LB and CL; since build 71309 also half their mana cost.',
+    lightningMastery: 'Elemental Mastery, renamed in November: Lava Burst is gone. 2 min cooldown since build 71309.',
     elementalReach: 'Formerly Storm Reach: +3/6 yd LB, CL, Fire Nova; +8/15 yd Flame Shock.',
   },
   hunter: {
+    loneWolf: 'New 11-point milestone: +15% damage with all attacks while no pet is active (20% before build 71309).',
     lightningReflexes: '3%/point Agility.',
     barrage: '5/10/15%; now Aimed Shot too, plus Multi-Shot and Volley.',
     trueshotAura: 'Moved from row 7 to row 4; ranged AP only, 100 at rank 5.',
   },
   paladin: {
+    improvedRighteousFury: 'Reworked: -4/8/12% damage taken while Righteous Fury is up since build 71309 (-3/6/9% before; Classic: +threat).',
     vengeance: 'Reworked: +1/2/3% Physical and Holy damage per stack, 5 stacks, 30 s, after any non-periodic crit.',
     twoHandedWeaponSpecialization: '2/4/6% Physical and Holy damage, 7/14/20% less threat.',
   },

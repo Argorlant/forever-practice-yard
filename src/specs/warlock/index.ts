@@ -33,13 +33,15 @@ function rotationSuggest(c: Combat): string | null {
   if (!t || t.health <= 0) return null;
   const tl = T(c);
   const { p, ready, afford, due, castOf } = ctx(c);
-  // A channel runs its course; Wrack only gives way, after two ticks, to a DoT that has dropped.
-  if (c.channeling && !(c.channeling.id === 'wrack' && c.channeling.done >= 2 && (!c.aura(t, 'corruption') || !baneOn(c, t)))) return null;
+  // A channel runs its course; Wrack only gives way, after two ticks, to Corruption or Bane of Agony gone (WoWSims 0bc8bf0).
+  if (c.channeling && !(c.channeling.id === 'wrack' && c.channeling.done >= 2 && (!c.aura(t, 'corruption') || !c.aura(t, 'baneOfAgony')))) return null;
   const rotation = build(c).rotation;
   const mana = p.resource / p.maxResource;
   if (!c.manaLocked && p.inCombat && p.resource <= p.maxResource - D.manaPotion.max && mana < 0.5 && ready('manaPotion')) return 'manaPotion';
+  // The Wrack list opens with Amplify Curse whenever Bane of Agony is not on the target (WoWSims 0bc8bf0).
+  if (rotation === 'wrack' && tl.amplifyCurse && !c.aura(t, 'baneOfAgony') && !c.aura(p, 'amplifyCurse') && ready('amplifyCurse')) return 'amplifyCurse';
   if (!c.raid.has('curseOfElements') && !c.aura(t, 'curseOfElements') && afford('curseOfTheElements')) return 'curseOfTheElements';
-  // Bane of Agony with Amplify Curse first, for the list that keeps it and for the others while Doom waits.
+  // Bane of Agony with Amplify Curse first, for the lists that cast it while Doom waits.
   const agony = () => (tl.amplifyCurse && !c.aura(p, 'amplifyCurse') && ready('amplifyCurse') ? 'amplifyCurse' : due('baneOfAgony') ? 'baneOfAgony' : null);
   // Life Tap under its list's mana share, or with no mana for the filler, health allowing (healers keep up with you).
   const filler = (id: string, tapBelow = 0.3) => {
@@ -48,9 +50,10 @@ function rotationSuggest(c: Combat): string | null {
     if (!c.manaLocked && (mana < tapBelow || !afford(id)) && healthy && p.resource + tap <= p.maxResource + 100) return 'lifeTap';
     return id;
   };
-  // The Shadow Brand and Wrack lists (WoWSims 933a712): Shadow Bolt early while your Revelation charge is up and your Improved
-  // Shadow Bolt debuff is down or ends before the bolt lands (here at the end of its cast: no travel time), so the sure crit
-  // renews it. Not while a Shadow Bolt is being cast: that one spends the charge. Nothing while no charge is up.
+  // The Shadow Brand list (WoWSims 933a712; the Wrack list dropped it in 0bc8bf0): Shadow Bolt early while your Revelation
+  // charge is up and your Improved Shadow Bolt debuff is down or ends before the bolt lands (here at the end of its cast: no
+  // travel time), so the sure crit renews it. Not while a Shadow Bolt is being cast: that one spends the charge. Nothing
+  // while no charge is up.
   const revelationBolt = () => tl.improvedShadowBolt > 0 && !!c.aura(p, 'revelation') && c.casting?.id !== 'shadowBolt'
     && (!c.aura(t, 'improvedShadowBolt') || left(c, t, 'improvedShadowBolt') < castOf('shadowBolt')) && afford('shadowBolt');
 
@@ -59,12 +62,14 @@ function rotationSuggest(c: Combat): string | null {
   const doom = doomList && ready('baneOfDoom') && afford('baneOfDoom') && !c.aura(t, 'baneOfDoom');
   if (doom) return 'baneOfDoom';
   if (rotation === 'wrack') {
-    const bane = !baneOn(c, t) ? agony() : null;
-    if (bane) return bane;
-    if (due('corruption')) return 'corruption';
-    if (tl.siphonLife && !c.aura(t, 'improvedShadowBolt') && due('siphonLife')) return 'siphonLife';
-    if (c.aura(p, 'shadowTrance') || revelationBolt()) return 'shadowBolt';
-    return filler(tl.wrack && ready('wrack') ? 'wrack' : 'shadowBolt');
+    // WoWSims 0bc8bf0: Corruption when down or under 1.5 s, Bane of Agony when down, Siphon Life when down or under 3 s,
+    // Shadow Bolt on Shadow Trance only, Life Tap below 6% mana, Wrack, then Life Tap.
+    const refresh = (id: string, under: number) => c.casting?.id !== id && left(c, t, id) < under && ready(id) && afford(id);
+    if (refresh('corruption', 1.5)) return 'corruption';
+    if (!baneOn(c, t) && due('baneOfAgony')) return 'baneOfAgony';
+    if (tl.siphonLife && refresh('siphonLife', 3)) return 'siphonLife';
+    if (c.aura(p, 'shadowTrance')) return 'shadowBolt';
+    return filler(tl.wrack && ready('wrack') ? 'wrack' : 'shadowBolt', 0.06);
   }
   if (rotation === 'pact' || rotation === 'fireBrand') {
     const brand = c.aura(t, 'demonicBrand');

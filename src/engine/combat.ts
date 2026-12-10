@@ -110,6 +110,11 @@ export interface Modifiers {
   damageTaken: number;
   /** Extra block chance in % (Shield Block sets it while active). */
   block: number;
+  /** A tank's talents on top of the sheet: dodge in %, defense skill, armor multiplier and flat armor (WoWSims 0bc8bf0). */
+  tankDodge: number;
+  tankDefense: number;
+  tankArmor: number;
+  tankArmorFlat: number;
   /** Spell crit from talents, in percentage points. */
   spellCrit: number;
   /** Extra physical damage against a bleeding target (Rend and Tear), 0.1 = +10 %. */
@@ -158,7 +163,7 @@ interface EventMap {
 const freshModifiers = (): Modifiers => ({
   hit: 0, crit: 0, critFor: {}, damageFor: {}, critMultiplierFor: {},
   physicalDamage: 1, natureDamage: 1, offHand: 1, expertise: 0, attackPower: 0, spellPower: 0, armorIgnoreFor: {}, armorIgnore: 0,
-  threat: 1, threatFor: {}, hitOff: 0, damageTaken: 1, block: 0, spellCrit: 0, vsBleeding: 0,
+  threat: 1, threatFor: {}, hitOff: 0, damageTaken: 1, block: 0, spellCrit: 0, vsBleeding: 0, tankDodge: 0, tankDefense: 0, tankArmor: 1, tankArmorFlat: 0,
   windfuryWeapon: null,
 });
 
@@ -206,7 +211,8 @@ export class Combat {
   /** The channel in progress (Mind Flay): ticks left and their events. */
   channeling: { id: string; start: number; end: number; ticks: number; done: number; events: Scheduled[]; onEnd?: () => void } | null = null;
   /** Incoming swings from the attacking dummy (tank practice). */
-  enemyAttacks = { on: false, speed: 2, damage: 3000, ap: 805, healing: 1500 };
+  // WoWSims' raid boss (0bc8bf0): a 6260 base swing every 2 sec with 320 attack power.
+  enemyAttacks = { on: false, speed: 2, damage: 6260, ap: 320, healing: 1500 };
   /** Who swings at you: an encounter's boss, whatever you target; null for your target (the dummy). */
   enemyAttacker: Unit | null = null;
   /** The player's health does not drop (damage still counts for rage). */
@@ -951,7 +957,7 @@ export class Combat {
 
   // ------------------------------------------------------------ auto attack
   haste(): number {
-    let h = 1;
+    let h = 1 + (this.stats.attackHaste ?? 0);
     for (const a of this.player.auras.values()) if (a.haste) h *= 1 + a.haste;
     return h;
   }
@@ -1243,7 +1249,7 @@ export class Combat {
 
   /** Casting speed multiplier from auras (Nature's Grace). */
   castHaste(): number {
-    let h = 1;
+    let h = 1 + (this.stats.castHaste ?? 0);
     for (const a of this.player.auras.values()) if (a.castHaste) h *= 1 + a.castHaste;
     return h;
   }
@@ -1529,23 +1535,40 @@ export class Combat {
 
   /** The player's armor reduction against a level 63 attacker: A/(A + 400 + 85 x 63), verified on the beta. */
   playerArmorReduction(): number {
-    let armor = this.stats.tank?.armor ?? 0;
+    let armor = ((this.stats.tank?.armor ?? 0) + this.mod.tankArmorFlat) * this.mod.tankArmor;
     for (const a of this.player.auras.values()) if (a.playerArmor) armor *= a.playerArmor;
     return Math.min(0.75, armor / (armor + 5755));
+  }
+
+  /**
+   * The boss's attack power share of its swing (WoWSims 0bc8bf0, attack.go EnemyWeaponDamage): base x (1 + 0.5 U +
+   * 0.00052 AP); Demoralizing Shout lowers its AP.
+   */
+  enemyApShare(u: Unit | null = this.enemyAttacker ?? this.target): number {
+    let lower = 0;
+    if (u) for (const a of u.auras.values()) if (a.apReduction) lower = Math.max(lower, a.apReduction);
+    return Math.max(0, this.enemyAttacks.ap - lower) * 0.00052;
+  }
+
+  /** The boss's mean swing before armor and blocks, for the rotation panel's rows. */
+  enemyMeanHit(): number {
+    return this.enemyAttacks.damage * (1.25 + this.enemyApShare());
   }
 
   /** Chances in % of each outcome when the level 63 dummy swings at you. */
   enemyTable(attacker: Unit) {
     const tank = this.stats.tank;
     const p = this.player;
-    // Boss weapon skill 315 vs your defense: 0.04 % per point.
-    const skill = (tank?.defense ?? 300) - 315;
+    // Boss weapon skill 315 vs your defense: 0.04 % per point. Talents add defense and dodge on top of the sheet.
+    const defense = (tank?.defense ?? 300) + this.mod.tankDefense;
+    const skill = defense - 315;
+    const extra = this.mod.tankDefense * 0.04;
     const dx = attacker.x - p.x, dz = attacker.z - p.z;
     const facing = Math.sin(p.facing) * dx + Math.cos(p.facing) * dz >= 0;
     const miss = Math.max(0, 5 + skill * 0.04);
-    const dodge = Math.max(0, (tank?.dodge ?? 5) - 0.6);
-    const parry = facing ? Math.max(0, (tank?.parry ?? 5) - 0.6) : 0;
-    const block = facing && tank?.block ? Math.max(0, tank.block + this.mod.block - 0.6) : 0;
+    const dodge = Math.max(0, (tank?.dodge ?? 5) + this.mod.tankDodge + extra - 0.6);
+    const parry = facing && (tank?.parry ?? 5) > 0 ? Math.max(0, (tank?.parry ?? 5) + extra - 0.6) : 0;
+    const block = facing && tank?.block ? Math.max(0, tank.block + this.mod.block + extra - 0.6) : 0;
     const crit = Math.max(0, 5 - skill * 0.04);
     const crush = 15;
     return { miss, dodge, parry, block, crit, crush };
@@ -1572,12 +1595,7 @@ export class Combat {
     else if ((x -= tbl.block) < 0) outcome = 'block';
     else if ((x -= tbl.crit) < 0) outcome = 'crit';
     else if ((x -= tbl.crush) < 0) outcome = 'crush';
-    // The sims' boss: 3000 x (U(1, 1.333) + AP / 2478); Demoralizing Shout lowers its AP.
-    let ap = this.enemyAttacks.ap;
-    let lower = 0;
-    for (const a of u.auras.values()) if (a.apReduction) lower = Math.max(lower, a.apReduction);
-    ap -= lower;
-    const base = this.enemyAttacks.damage * (1 + this.random() / 3 + Math.max(0, ap) / 2478);
+    const base = this.enemyAttacks.damage * (1 + this.random() * 0.5 + this.enemyApShare(u));
     let raw = 0, amount = 0, blocked = 0;
     if (outcome !== 'miss' && outcome !== 'dodge' && outcome !== 'parry') {
       raw = base * (outcome === 'crit' ? 2 : outcome === 'crush' ? 1.5 : 1);

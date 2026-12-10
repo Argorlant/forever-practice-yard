@@ -175,7 +175,7 @@ export const paladinRet: Spec = specFor('ret', {
   help: `${CONTROLS}
     ${HELP_COMMON}
     Retribution swings a slow two-hander: Seal of Command procs 7 times per minute (about 44% per swing at 3.8 sec) and Seal of Righteousness adds Holy damage to every swing. Twist of Light is gone since the live hotfix of Oct 30; Unsealed Wrath (the new 31-point talent) makes each landed swing store a copy of your seal for 15 sec, up to 3, and the first swing with a different seal gives every stored copy its normal chance. The yellow glow follows WoWSims Forever: Judgement, Holy Strike, Seal of Command for three swings, Seal of Righteousness for one once Judgement's cooldown outlasts the next swing (so Judgement unleashes Command), Consecration with spare mana. Settings has WoWSims' other twist: three swings with Seal of Righteousness, one with Seal of Fury, and no Judgement under Fury (Judgement of Fury taunts).
-    Vengeance (after any crit) raises your damage; Vindication now only lowers the dummy's attack power. Conviction gives 2% crit per point to attacks and spells, and Champion of the Light 5/5 makes Hammer of Wrath instant. The review in the rotation panel counts the stored seals your swings released.
+    Vengeance (after any crit) raises your damage; Vindication now only lowers the dummy's attack power. Conviction gives 2% crit per point to attacks and spells (not to Hammer of Wrath or the Judgements of Righteousness and Fury), and Champion of the Light 5/5 makes Hammer of Wrath instant. The review in the rotation panel counts the stored seals your swings released.
     This is a practice tool: hit, crit and proc chances follow WoW Forever; damage numbers are an approximation.`,
   look: { clothColor: 0xb8902e, leatherColor: 0x9aa0a8, hood: false, plate: true },
   suggest: retSuggest,
@@ -233,7 +233,8 @@ export const paladinProt: Spec = specFor('prot', {
   id: 'paladin-prot',
   specName: 'Protection',
   tank: true,
-  tankDamage: 3000,
+  // WoWSims' raid boss swing (0bc8bf0, 51c2405ae).
+  tankDamage: 6260,
   stats: PROT_STATS,
   defaultOptions: { build: 'prot', ...gearOptions('paladin-prot'), lockMana: false, undeadDummy: false },
   options: MANA_OPTIONS,
@@ -243,7 +244,7 @@ export const paladinProt: Spec = specFor('prot', {
   help: `${CONTROLS}
     ${HELP_COMMON}
     The dummy attacks you and rolls miss, dodge, parry, block, crit and crushing blows against your sheet. Holy Shield adds 30% block for 10 sec or 4 blocks and deals Holy damage on each block; Redoubt raises your block after hits taken; Shield Specialization gives back 4% of your mana on a block; Reckoning: a block (at most once per 1.5 sec) or a crit taken stores a charge, up to 4, and your next swing fires them all as extra attacks without resetting your swing timer.
-    Righteous Fury makes your Holy damage cause 90% more threat (Holy Shield and Holy Strike more still). Since the Oct 30 trees Swift Judgement is a second Judgement with its own 1 min cooldown, and Shieldsworn (the new 31-point talent) takes 4 sec off Holy Strike and makes it trigger Holy Shield's damage and Shield Specialization's mana. Your health is locked by default; unlock it to practice Templar's Bulwark and Lay on Hands.
+    Righteous Fury raises all your threat by 80% and your Holy damage's by 90% more on top (Holy Shield and Holy Strike more still); Improved Righteous Fury takes 4% a point off the damage you take. Since the Oct 30 trees Swift Judgement is a second Judgement with its own 1 min cooldown, and Shieldsworn (the new 31-point talent) takes 4 sec off Holy Strike and makes it trigger Holy Shield's damage and Shield Specialization's mana. Your health is locked by default; unlock it to practice Templar's Bulwark and Lay on Hands.
     This is a practice tool: hit, crit, block and proc chances follow WoW Forever; damage and threat are an approximation.`,
   look: { clothColor: 0x2f4f8a, leatherColor: 0x9aa0a8, hood: false, plate: true },
   suggest: protSuggest,

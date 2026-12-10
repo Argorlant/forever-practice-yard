@@ -53,11 +53,12 @@ export const DATA = {
   // Forever logs (WoWSims 933a712, EV-0059).
   sealOfRighteousness: { mana: 200, perSpeed: 18.8, twoHand: 1.2, oneHand: 0.85, oneHandSlow: 0.17, coeff2h: 0.12, coeff1h: 0.1 },
   sealOfCommand: { mana: 210, ppm: 7, icd: 1, weapon: 0.7, coeff: 0.203 },
-  sealOfFury: { mana: 200, damage: 35, coeff: 0.1, absorb: 0.5, absorbDuration: 30 },
+  // Build 71309 (WoWSims 0bc8bf0): 29 + 0.082 of spell power a hit (was 35 + 0.1), and all of it becomes an absorb (was half).
+  sealOfFury: { mana: 200, damage: 29, coeff: 0.082, absorb: 1, absorbDuration: 30 },
   judgement: { mana: Math.round(BASE_MANA * 0.06), cooldown: 10, range: 10 },
   judgementOfRighteousness: { min: 170, max: 186, coeff: 0.429 },   // Oct 15: an instant's coefficient (was 0.5)
   judgementOfCommand: { min: 169.5, max: 186.5, coeff: 0.429 },
-  judgementOfFury: { min: 153, max: 167, coeff: 0.429, taunt: 4 },   // Oct 15: an instant's coefficient (was 0.45)
+  judgementOfFury: { min: 126, max: 137, coeff: 0.352, taunt: 4 },   // build 71309 (WoWSims 0bc8bf0, EV-0262): was 153-167 + 0.429
   judgementOfTheCrusader: 161, // Holy damage taken, scaled by each spell's coefficient
   holyStrike: { mana: 20, cooldown: 10, min: 81, max: 105, percent: 0.5, coeff: 0.429 * 0.5 },
   shieldsworn: { cooldown: 4 },   // Oct 30: Holy Strike -4 s, and it triggers Holy Shield and Shield Specialization
@@ -67,9 +68,11 @@ export const DATA = {
   exorcism: { mana: 345, cooldown: 15, min: 474, max: 530, coeff: 0.429, range: 30 },
   // Rank 3, Wowhead Oct 30 (489-538, was 473-523). Champion of the Light cuts the cast 0.2 s per point (instant at 5/5).
   hammerOfWrath: { mana: 425, cooldown: 6, gcd: 1, cast: 1, min: 489, max: 538, coeff: 0.429, range: 30, threshold: 0.2 },
-  // Rank 3, Wowhead Oct 30: 153 Holy per block (the yard had 221).
-  holyShield: { mana: 240, cooldown: 10, duration: 10, block: 30, charges: 4, damage: 221, coeff: 0.08, threat: 1.2 },   // rank 4 (WoWSims, build 70755)
-  righteousFury: { mana: Math.round(BASE_MANA * 0.3), duration: 1800, holyThreat: 1.9 },   // Oct 15: +90% (back from 60%)
+  // Rank 4 (WoWSims, build 70755); build 71309 lowers its block damage to 181 + 0.065 of spell power (WoWSims 0bc8bf0, was 221 + 0.08).
+  holyShield: { mana: 240, cooldown: 10, duration: 10, block: 30, charges: 4, damage: 181, coeff: 0.065, threat: 1.2 },
+  // Holy threat +90% (Oct 15), and all threat +80% on top since build 71309 (WoWSims 0bc8bf0; the yard never had its +33%).
+  righteousFury: { mana: Math.round(BASE_MANA * 0.3), duration: 1800, holyThreat: 1.9, threat: 1.8 },
+  improvedRighteousFury: 0.04,   // damage taken, a point (build 71309, was 3 %)
   templarsBulwark: { mana: 110, cooldown: 300, duration: 8, absorb: 1, forbearance: 60 },
   swiftJudgement: { cooldown: 60 },   // Oct 30: a second Judgement with its own 1 min cooldown, no mana
   holyShock: { mana: 325, cooldown: 10, min: 334, max: 362, coeff: 0.429, range: 20 },
@@ -88,6 +91,12 @@ export const DATA = {
   redoubt: { chance: 10, block: 6, duration: 10, blocks: 5 },   // Oct 30: 10 %, +6 % block per point (was 4 %)
   shieldSpecialization: { manaPct: 0.04, icd: 3 },   // Oct 15: 4% (was 6%); 2 ranks (50/100 %) since Oct 30
   ironCreed: { duration: 6 },
+  // Talents WoWSims' sheets leave out (WoWSims 0bc8bf0): Toughness +2 % of the armor from items a point, Anticipation +4
+  // defense a point, Divine Strength +2 % Strength a point (2 attack power each).
+  toughness: 0.02,
+  anticipation: 4,
+  divineStrength: 0.02,
+  strengthAp: 2,
   // Mana
   spirit: 100,                 // provisional: Spirit regen 6.25 + Spi/8 per second outside the five-second rule
 };

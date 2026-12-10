@@ -14,7 +14,7 @@ const build = (c: Combat) => buildById(c.options.build);
 const landed = (o: Outcome) => o === 'hit' || o === 'crit' || o === 'glance' || o === 'block';
 const roll = (c: Combat, pct: number) => c.random() * 100 < pct;
 
-interface WarriorState { lastWeaponmaster: number; lastCleaveRoll: number; lastCleaveCharge: number }
+interface WarriorState { lastWeaponmaster: number; lastCleaveRoll: number; lastCleaveCharge: number; extraSwing: boolean }
 const states = new WeakMap<Combat, WarriorState>();
 
 // ---------------------------------------------------------------- stances
@@ -125,6 +125,16 @@ const talent = (key: keyof Talents, name: string) => ({
   learned: (c: Combat) => T(c)[key] > 0,
 });
 const note = (c: Combat, text: string, kind: 'proc' | 'resource' = 'proc') => c.emit('note', { text, kind });
+
+/** Weaponmaster (Sword)'s extra main-hand swing, which Weaponmaster itself does not hear (WoWSims). */
+function weaponmasterSwing(c: Combat, u: Unit): void {
+  const s = states.get(c)!;
+  s.extraSwing = true;
+  c.count('weaponmaster');
+  note(c, 'Weaponmaster!');
+  c.extraAttack(u);
+  s.extraSwing = false;
+}
 
 /** Charge and Intercept: between 8 and 25 yards. */
 function dashRange(c: Combat, t: Unit | null, min: number): string | null {
@@ -240,9 +250,13 @@ const abilities: Ability[] = [
     description: () => `Deals ${D.execute.base} damage plus ${D.execute.perRage} per extra rage; uses all your rage, but a miss, dodge or parry keeps the extra. Only below 20% health.`,
     use: (c, t) => {
       const extra = c.player.resource;
-      // Execute's cast makes an attack roll of its own before the damage; landing, it rolls Windfury Totem, and the
-      // damage can roll it again once the totem's 0.1 sec have passed (WoWSims 161a620). Nothing else hears that roll.
-      if (c.raid.has('windfury') && landed(c.rollSpecial(t!, 'execute'))) c.rollWindfuryTotem(t!);
+      // Execute's cast makes an attack of its own before the damage: it always lands and deals no damage, so every cast
+      // rolls Windfury Totem and Weaponmaster (Sword), and the damage rolls both again, the totem once its 0.1 sec have
+      // passed (WoWSims 0bc8bf0, EV-0272). Nothing else hears that attack. Its Weaponmaster roll leaves the yard's 0.2 sec
+      // between procs (its once-a-Whirlwind rule) alone: WoWSims has no such wait, and the damage rolls on its own.
+      c.rollWindfuryTotem(t!);
+      const wm = T(c).weaponmaster;
+      if (wm && c.stats.mainHand.type === 'sword' && roll(c, wm)) weaponmasterSwing(c, t!);
       // A miss, dodge or parry costs the base rage alone: the extra rage stays, and none of the base comes back (WoWSims).
       if (landed(strike(c, t!, 'execute', D.execute.base + D.execute.perRage * extra, { refund: false }))) {
         c.player.resource = Math.max(0, c.player.resource - extra);
@@ -313,7 +327,7 @@ const abilities: Ability[] = [
     id: 'sunderArmor', name: 'Sunder Armor', icon: 'sunderArmor', gcd: D.gcd, target: 'enemy', range: 'melee',
     animation: 'strike2',
     cost: (c) => D.sunderArmor.cost - T(c).improvedSunderArmor - focused(c),
-    description: () => `Reduces the target's armor by ${D.sunderArmor.armor} per stack, up to ${D.sunderArmor.stacks}, for ${D.sunderArmor.duration} sec. Cannot crit. Does not stack with Expose Armor: the stronger one applies.`,
+    description: () => `Reduces the target's armor by ${D.sunderArmor.armor} per stack, up to ${D.sunderArmor.stacks}, for ${D.sunderArmor.duration} sec. Cannot crit. A rogue's Expose Armor takes it off.`,
     use: (c, t) => {
       const u = t!;
       const outcome = c.rollSpecial(u, 'sunderArmor');
@@ -516,7 +530,8 @@ const abilities: Ability[] = [
       p.health += extra;
       c.applyAura(p, {
         id: 'lastStand', name: 'Last Stand', icon: 'lastStand', duration: D.lastStand.duration,
-        onRemove: (cc) => { cc.player.maxHealth -= extra; cc.player.health = Math.min(cc.player.health, cc.player.maxHealth); },
+        // The fade takes the added health away again, down to 1 at the lowest (WoWSims 0bc8bf0, EV-0235).
+        onRemove: (cc) => { cc.player.maxHealth -= extra; cc.player.health -= Math.max(0, Math.min(extra, cc.player.health - 1)); },
       });
     },
   },
@@ -579,7 +594,7 @@ const ABILITY_SOURCES = ['heroicStrike', 'cleave', 'bloodthirst', 'mortalStrike'
 function prepare(c: Combat): void {
   const t = T(c);
   const p = c.player;
-  states.set(c, { lastWeaponmaster: -Infinity, lastCleaveRoll: -Infinity, lastCleaveCharge: -Infinity });
+  states.set(c, { lastWeaponmaster: -Infinity, lastCleaveRoll: -Infinity, lastCleaveCharge: -Infinity, extraSwing: false });
   p.maxResource = D.maxRage;
   p.regenPerSecond = 0;
   p.decayPerSecond = D.decayOutOfCombat * (t.angerManagement ? 0.7 : 1);
@@ -628,7 +643,6 @@ function prepare(c: Combat): void {
   // counts as a main-hand swing for rage and Unbridled Wrath (WoWSims 161a620). Heroic Strike and each target a Cleave
   // hits roll Unbridled Wrath too, and no other ability does (WoWSims c5b3805, from logs). Its rage makes 5 threat a
   // rage that no stance scales (WoWSims 4269136, from logs).
-  let extra = false;
   c.onHit.push((hit: Hit) => {
     const hand = hit.hand ?? 'main';
     const swingHit = hit.white || hit.source === 'windfuryTotem';
@@ -645,14 +659,10 @@ function prepare(c: Combat): void {
     const cleave = hit.source === 'cleave';
     const rolled = cleave && s.lastCleaveRoll === c.t;
     if (cleave) s.lastCleaveRoll = c.t;
-    if (!extra && wm && w?.type === 'sword' && hit.source !== 'shieldSlam' && hit.source !== 'shieldBash'
+    if (!s.extraSwing && wm && w?.type === 'sword' && hit.source !== 'shieldSlam' && hit.source !== 'shieldBash'
       && !rolled && c.t - s.lastWeaponmaster >= D.weaponmasterIcd && roll(c, wm)) {
-      extra = true;
       s.lastWeaponmaster = c.t;
-      c.count('weaponmaster');
-      note(c, 'Weaponmaster!');
-      c.extraAttack(hit.target);
-      extra = false;
+      weaponmasterSwing(c, hit.target);
     }
     // Bloodthrill: only main-hand white swings and the queued Heroic Strike or Cleave (Forever logs, Oct 21).
     const swing = (hit.white && hand === 'main') || hit.source === 'heroicStrike' || hit.source === 'cleave';
@@ -817,10 +827,12 @@ function suggest(c: Combat): string | null {
     if (can('bloodthirst')) return 'bloodthirst';
     if (can('mortalStrike')) return 'mortalStrike';
     if (targets > 1 && can('thunderClap')) return 'thunderClap';
-    const demo = c.aura(t, 'demoralizingShout');
-    if ((!demo || demo.end - c.t <= 6) && can('demoralizingShout')) return 'demoralizingShout';
+    // Since 0bc8bf0 the Thunder Clap refresh comes before Demoralizing Shout, with Sunder Armor building to 5 between them.
     const tc = c.aura(t, 'thunderClap');
     if ((!tc || tc.end - c.t <= 6) && can('thunderClap')) return 'thunderClap';
+    if ((!sunder || (sunder.stacks ?? 0) < 5) && can('sunderArmor')) return 'sunderArmor';
+    const demo = c.aura(t, 'demoralizingShout');
+    if ((!demo || demo.end - c.t <= 6) && can('demoralizingShout')) return 'demoralizingShout';
     if (bs && bs.end - c.t <= 10 && rage >= 10) return 'battleShout';
     const slamSoon = c.cooldownLeft('shieldSlam').left < 1.5;
     if (!rend && !slamSoon && can('rend')) return 'rend';
@@ -828,6 +840,8 @@ function suggest(c: Combat): string | null {
     if (!hsQueued && targets === 1 && rage >= 20) return 'heroicStrike';
     if (!hsQueued && targets > 1 && rage >= 40) return 'cleave';
     if (rage < 90 && ready('bloodrage')) return 'bloodrage';
+    // Then Sunder Armor as a filler, for its threat, without a shield or with Shield Slam 1.5 sec away or more (0bc8bf0).
+    if ((!hasShield(c) || !slamSoon) && can('sunderArmor')) return 'sunderArmor';
     return null;
   }
 
@@ -932,7 +946,7 @@ function chances(c: Combat): { title: string; rows: [string, string][] }[] {
   if (oh) rage.push(['Off hand per landed swing', `${swingRage(c, 'off', false).toFixed(1)} rage`]);
   rage.push(
     ['Misses, dodges, parries, Heroic Strike swings', '0 rage'],
-    ['Per hit taken: normal / crit / crushing blow (before armor and blocks)', [1, 2, 1.5].map((m) => incomingRage(m * c.enemyAttacks.damage * (1 + 1 / 6 + c.enemyAttacks.ap / 2478)).toFixed(1)).join(' / ') + ' rage'],
+    ['Per hit taken: normal / crit / crushing blow (before armor and blocks)', [1, 2, 1.5].map((m) => incomingRage(m * c.enemyMeanHit()).toFixed(1)).join(' / ') + ' rage'],
     ['Hits you dodge, parry or that miss you', '0 rage'],
     ['Kept when changing stance', `${D.rage.tacticalMastery + 5 * tl.improvedTacticalMastery} rage`],
   );
@@ -1012,7 +1026,7 @@ export const warrior: Spec = {
   className: 'Warrior',
   specName: 'WoW Forever',
   resource: 'rage',
-  tankDamage: 3000,
+  tankDamage: 6260,
   abilities,
   stats: FURY_STATS,
   rules: BOSS_RULES,
@@ -1034,7 +1048,7 @@ export const warrior: Spec = {
     Rage in WoW Forever is normalized: each landed white swing gives a fixed amount from your weapon's speed (3.46 per second of speed with a one-hander, 4.5 with a two-hander, half for the off hand), doubled on a crit. Misses, dodges, parries and Heroic Strike swings give none. Abilities do not give rage.
     Heroic Strike and Cleave replace your next main-hand swing: press once to queue it; pressing again does not cancel it in WoW Forever. Slam has a cast and restarts your swing. Changing stance keeps up to 10 rage (25 with Improved Tactical Mastery).
     Overpower opens for 5 sec after the dummy dodges; Revenge for 5 sec after you block, dodge or parry. Execute only works below 20% health: in Settings, start the dummy at 15% and lock its health to practice it.
-    For Protection the dummy attacks you: its hits give you rage from their damage before armor, blocks and stances (Forever's measured rule: about 27 per hit, 55 on a crit, 41 on a crushing blow from the default dummy; nothing when it misses or you dodge or parry), blocks open Revenge and Shield Block gives 2 sure blocks. Your health is locked by default; unlock it to practice Shield Wall and Last Stand.
+    For Protection the dummy attacks you: its hits give you rage from their damage before armor, blocks and stances (Forever's measured rule: about 55 per hit, 109 on a crit, 82 on a crushing blow from the default dummy, WoWSims' raid boss; nothing when it misses or you dodge or parry), blocks open Revenge and Shield Block gives 2 sure blocks. Your health is locked by default; unlock it to practice Shield Wall and Last Stand.
     This is a practice tool: crit, proc and rage numbers follow WoW Forever; damage is an approximation.`,
   look: { clothColor: 0x7a1f1f, leatherColor: 0x4a4f57, hood: false, plate: true },
   sources: [

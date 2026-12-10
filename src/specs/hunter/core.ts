@@ -120,7 +120,10 @@ const needsPet = (c: Combat) => (c.pet.out ? null : 'You have no pet out (Lone W
 
 // -------------------------------------------------------------------- pet
 const petAp = (c: Combat) => D.pet.apBase + D.pet.apShare * Math.max(c.attackPower(), c.rangedAttackPower(null));
-/** A Raptor swings every 2 s; only a Cat carries Faster Attack, 1.2 s (WoWSims 4269136). */
+/**
+ * A Raptor swings every 2 s; only a Cat carries Faster Attack: II (+25%), 1.6 s, in WoWSims 0bc8bf0's Beast Mastery, or VI
+ * (+67%), 1.2 s (WoWSims 4269136).
+ */
 const petSpeed = (c: Combat) => Number(c.options.petSpeed ?? 2);
 const petName = (c: Combat) => (petSpeed(c) < 2 ? 'Cat' : 'Raptor');
 /**
@@ -163,7 +166,10 @@ function petSwing(c: Combat): void {
   s.petSwing = null;
   const u = c.pet.target;
   if (!c.pet.attacking || !u || u.health <= 0) return;
-  petAttack(c, u, 'petMelee', between(c, D.pet.min, D.pet.max) + petAp(c) / 7, true);
+  // A Cat's faster swing deals less a swing and the same a second: the damage over 1 + its attack speed, here speed / 2
+  // (WoWSims pets.go applyAttackSpeed). Hunter Pet Scaling takes 17% off the white swing (WoWSims 0bc8bf0, EV-0280).
+  const base = (between(c, D.pet.min, D.pet.max) + petAp(c) / 7) * (petSpeed(c) / 2) * D.pet.autoAttack;
+  petAttack(c, u, 'petMelee', base, true);
   s.petNext = c.t + petSpeed(c) / (c.aura(c.player, 'frenzy') ? D.pet.frenzy.speed : 1);
   s.petSwing = c.schedule(s.petNext, () => petSwing(c));
 }
@@ -452,10 +458,11 @@ export const ABILITIES: Ability[] = [
   {
     id: 'striderKick', name: 'Strider Kick', icon: 'striderKick', gcd: D.gcd, target: 'enemy', range: 'melee',
     animation: 'strike2',
-    // Oct 15: Resourcefulness lowers its mana cost.
-    cost: trapCost(D.striderKick.mana), cooldown: D.striderKick.cooldown,
+    // Oct 15: Resourcefulness lowers its mana cost. Its category cooldown is Aimed Shot's and Multi-Shot's (WoWSims 0bc8bf0):
+    // it holds both for 8 sec, and either holds it for 6 sec.
+    cost: trapCost(D.striderKick.mana), cooldown: D.striderKick.cooldown, cooldownGroup: 'aimedMulti',
     ...talent('striderKick', 'Strider Kick'),
-    description: () => `A kick for 100% of normalized weapon damage; you run 30% faster for 3 sec.`,
+    description: () => `A kick for 100% of normalized weapon damage; you run 30% faster for 3 sec. Shares a cooldown with Aimed Shot and Multi-Shot: it holds them for ${D.striderKick.cooldown} sec, and either holds it for ${D.aimedShot.cooldown} sec.`,
     use: (c, t) => {
       meleeStrike(c, t!, 'striderKick', normalizedMelee(c));
       c.applyAura(c.player, { id: 'striderKick', name: 'Strider Kick', icon: 'striderKick', duration: 3, speed: 1.3 });
@@ -489,6 +496,39 @@ export const ABILITIES: Ability[] = [
           c.applyAura(u, {
             id: 'immolationTrap', name: 'Immolation Trap', icon: 'immolationTrap', duration: tr.ticks * tr.period, period: tr.period,
             onTick: (cc) => cc.deal({ target: u, source: 'immolationTrap', outcome: 'hit', school: 'fire', amount: Math.round(tick * state(cc).allDamage * cc.auraProduct('damageDone')), white: false, periodic: true }),
+          });
+        }
+      });
+    },
+  },
+  {
+    id: 'explosiveTrap', name: 'Explosive Trap', icon: 'local:spell_fire_selfdestruct', gcd: D.gcd, target: 'self', animation: 'cast',
+    cost: trapCost(D.explosiveTrap.mana), cooldownGroup: 'fireTrap',
+    cooldown: (c) => D.explosiveTrap.cooldown * (1 - 0.2 * T(c).survivalistsDiscipline),
+    description: (c) => {
+      const x = D.explosiveTrap;
+      const clever = 1 + [0, 0.15, 0.3][T(c).cleverTraps];
+      return `A trap at your feet: it explodes for ${Math.round(x.min * clever)} to ${Math.round(x.max * clever)} Fire damage plus ${x.rap * 100}% of ranged attack power on every enemy within ${x.area} yards, then burns the ground for ${Math.round(x.tick * x.ticks * clever)} more over ${x.ticks * x.period} sec. It shares the fire trap cooldown with Immolation Trap, arms about 1 sec after you place it, and the dummy has to be within ${D.immolationTrap.radius} yards when you place it. For two or more targets.`;
+    },
+    use: (c) => {
+      const x = D.explosiveTrap;
+      const tr = D.immolationTrap;
+      // It lies where you stand: it springs on an enemy within reach when placed, and its blast and ground effect take every
+      // enemy within 10 yards of it (WoWSims 0bc8bf0 traps.go). Clever Traps raises both (row 19239, all effects).
+      if (!c.targets.some((u) => u.health > 0 && c.inRange(u, tr.radius))) return;
+      const caught = c.targets.filter((u) => u.health > 0 && c.inRange(u, x.area));
+      const clever = 1 + [0, 0.15, 0.3][T(c).cleverTraps];
+      let delay = tr.arming + c.random() * tr.check;
+      if (c.random() < tr.lateCheck) delay += tr.check;
+      c.schedule(c.t + delay, () => {
+        for (const u of caught.filter((v) => v.health > 0)) {
+          // The blast rolls on the spell table, where a hunter has no hit, and crits with spell crit (OutcomeMagicHitAndCrit).
+          const outcome: Outcome = roll(c, c.rules.spellMiss) ? 'resist' : roll(c, c.spellCritChance()) ? 'crit' : 'hit';
+          const amount = magicAmount(c, 'explosiveTrap', (between(c, x.min, x.max) + x.rap * c.rangedAttackPower(u)) * clever, outcome);
+          c.deal({ target: u, source: 'explosiveTrap', outcome, school: 'fire', amount, white: false, spell: true });
+          c.applyAura(u, {
+            id: 'explosiveTrap', name: 'Explosive Trap', icon: 'local:spell_fire_selfdestruct', duration: x.ticks * x.period, period: x.period,
+            onTick: (cc) => cc.deal({ target: u, source: 'explosiveTrap', outcome: 'hit', school: 'fire', amount: Math.round(x.tick * clever * state(cc).allDamage * cc.auraProduct('damageDone')), white: false, periodic: true }),
           });
         }
       });
@@ -536,6 +576,7 @@ export function prepare(c: Combat): void {
   for (const id of ['aimedShot', 'multiShot']) mult(id, 1 + 0.05 * t.barrage);
   mult('serpentSting', 1 + [0, 0.06, 0.13, 0.2][t.improvedStings]);
   for (const id of [...RANGED_SHOTS, 'arcaneShot', 'serpentSting']) c.mod.critMultiplierFor[id] = c.rules.critMultiplier + 0.06 * t.mortalShots;
+  c.mod.critMultiplierFor.explosiveTrap = c.rules.spellCritMultiplier;
   for (const id of MELEE_ABILITIES) {
     c.mod.critMultiplierFor[id] = c.rules.critMultiplier + 0.06 * t.predatorsEdge;
     c.mod.critFor[id] = 2 * t.savageStrikes;
@@ -544,7 +585,7 @@ export function prepare(c: Combat): void {
   c.mod.critMultiplierFor.raptorStrike = 1 + (c.rules.critMultiplier - 1) * (1 + 0.06 * t.predatorsEdge) ** 2;
   c.mod.offHand = 1 + 0.1 * t.predatorsEdge;
 
-  if (!b.pet && t.loneWolf) c.applyAura(p, { id: 'loneWolf', name: 'Lone Wolf', icon: 'loneWolf', duration: Infinity, damageDone: 1.2 });
+  if (!b.pet && t.loneWolf) c.applyAura(p, { id: 'loneWolf', name: 'Lone Wolf', icon: 'loneWolf', duration: Infinity, damageDone: D.loneWolf });
   if (b.pet && t.focusedFire) c.applyAura(p, { id: 'focusedFire', name: 'Focused Fire', icon: 'focusedFire', duration: Infinity, damageDone: 1 + 0.01 * t.focusedFire });
   // Before the pull: your aspect and Trueshot Aura are up.
   aspect(c, b.melee ? 'aspectOfTheBeast' : 'aspectOfTheHawk');

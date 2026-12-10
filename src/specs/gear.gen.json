@@ -19,7 +19,15 @@
     "min": 37,
     "max": 69,
     "speed": 1.5
-   }
+   },
+   "attributes": {
+    "strength": 253,
+    "agility": 173,
+    "stamina": 181,
+    "intellect": 31,
+    "spirit": 68
+   },
+   "attackHaste": 0.02
   },
   "options": {}
  },
@@ -37,7 +45,15 @@
     "max": 233,
     "speed": 3.6
    },
-   "offHand": null
+   "offHand": null,
+   "attributes": {
+    "strength": 272,
+    "agility": 173,
+    "stamina": 209,
+    "intellect": 31,
+    "spirit": 52
+   },
+   "attackHaste": 0.02
   },
   "options": {}
  },
@@ -57,8 +73,15 @@
    },
    "offHand": null,
    "shield": true,
+   "attributes": {
+    "strength": 260,
+    "agility": 151,
+    "stamina": 306,
+    "intellect": 27,
+    "spirit": 57
+   },
    "tank": {
-    "health": 4599,
+    "health": 6299,
     "armor": 6514,
     "defense": 318,
     "dodge": 9.3,
@@ -85,8 +108,15 @@
    },
    "offHand": null,
    "shield": true,
+   "attributes": {
+    "strength": 289,
+    "agility": 120,
+    "stamina": 238,
+    "intellect": 31,
+    "spirit": 68
+   },
    "tank": {
-    "health": 3889,
+    "health": 4979,
     "armor": 6017,
     "defense": 300,
     "dodge": 6,
@@ -111,7 +141,15 @@
     "max": 233,
     "speed": 3.6
    },
-   "offHand": null
+   "offHand": null,
+   "attributes": {
+    "strength": 267,
+    "agility": 178,
+    "stamina": 209,
+    "intellect": 31,
+    "spirit": 52
+   },
+   "attackHaste": 0.02
   },
   "options": {}
  },
@@ -134,6 +172,13 @@
     "min": 37,
     "max": 69,
     "speed": 1.5
+   },
+   "attributes": {
+    "strength": 84,
+    "agility": 338,
+    "stamina": 193,
+    "intellect": 39,
+    "spirit": 74
    }
   },
   "options": {}
@@ -158,15 +203,22 @@
     "min": 37,
     "max": 69,
     "speed": 1.3
+   },
+   "attributes": {
+    "strength": 84,
+    "agility": 341,
+    "stamina": 193,
+    "intellect": 39,
+    "spirit": 74
    }
   },
   "options": {}
  },
  "rogue-mutilate": {
   "stats": {
-   "attackPower": 580,
-   "crit": 18.8,
-   "hit": 9.2,
+   "attackPower": 575,
+   "crit": 18.6,
+   "hit": 8.2,
    "spellCrit": 8,
    "expertise": 0.5,
    "mainHand": {
@@ -182,30 +234,43 @@
     "min": 37,
     "max": 69,
     "speed": 1.3
+   },
+   "attributes": {
+    "strength": 84,
+    "agility": 307,
+    "stamina": 188,
+    "intellect": 39,
+    "spirit": 91
    }
   },
   "options": {}
  },
  "rogue-hemo": {
   "stats": {
-   "attackPower": 683,
-   "crit": 18.8,
-   "hit": 10.3,
-   "spellCrit": 7,
-   "expertise": 0.5,
+   "attackPower": 680,
+   "crit": 19.7,
+   "hit": 11.3,
+   "spellCrit": 8,
    "mainHand": {
-    "name": "Felstriker",
-    "type": "dagger",
-    "min": 54,
-    "max": 101,
-    "speed": 1.7
+    "name": "Persuader",
+    "type": "mace",
+    "min": 89,
+    "max": 167,
+    "speed": 2.8
    },
    "offHand": {
-    "name": "Distracting Dagger",
-    "type": "dagger",
+    "name": "Flurry Axe",
+    "type": "axe",
     "min": 37,
     "max": 69,
-    "speed": 1.3
+    "speed": 1.5
+   },
+   "attributes": {
+    "strength": 84,
+    "agility": 338,
+    "stamina": 193,
+    "intellect": 39,
+    "spirit": 74
    }
   },
   "options": {}
@@ -225,6 +290,13 @@
     "speed": 3.2
    },
    "offHand": null,
+   "attributes": {
+    "strength": 70,
+    "agility": 395,
+    "stamina": 161,
+    "intellect": 141,
+    "spirit": 82
+   },
    "rangedAttackPower": 1062,
    "ranged": {
     "name": "Bloodseeker",
@@ -258,6 +330,13 @@
     "speed": 3.8
    },
    "offHand": null,
+   "attributes": {
+    "strength": 62,
+    "agility": 361,
+    "stamina": 211,
+    "intellect": 123,
+    "spirit": 77
+   },
    "rangedAttackPower": 1090,
    "ranged": {
     "name": "Deep Jungle Rifle",
@@ -297,6 +376,15 @@
     "max": 69,
     "speed": 1.3
    },
+   "attributes": {
+    "strength": 62,
+    "agility": 327,
+    "stamina": 177,
+    "intellect": 137,
+    "spirit": 77
+   },
+   "attackHaste": 0.03,
+   "castHaste": 0.01,
    "rangedAttackPower": 926,
    "ranged": {
     "name": "Satyr's Bow",
@@ -306,7 +394,7 @@
     "speed": 2.4
    },
    "ammoDps": 17.5,
-   "rangedHaste": 1.15
+   "rangedHaste": 1.1845
   },
   "options": {
    "mana": 3495,
@@ -320,7 +408,7 @@
    "attackPower": 20,
    "crit": 10,
    "hit": 6,
-   "spellCrit": 10.4,
+   "spellCrit": 10.5,
    "spellPower": 400,
    "spellPowerBySchool": {
     "arcane": 20
@@ -333,11 +421,18 @@
     "speed": 1.8
    },
    "offHand": null,
-   "health": 2620
+   "attributes": {
+    "strength": 30,
+    "agility": 35,
+    "stamina": 143,
+    "intellect": 314,
+    "spirit": 171
+   },
+   "health": 3235
   },
   "options": {
-   "mana": 5553,
-   "spirit": 166,
+   "mana": 5643,
+   "spirit": 171,
    "mp5": 8,
    "revelation": 1
   }
@@ -362,7 +457,14 @@
     "speed": 3.2
    },
    "offHand": null,
-   "health": 2550
+   "attributes": {
+    "strength": 30,
+    "agility": 35,
+    "stamina": 136,
+    "intellect": 311,
+    "spirit": 166
+   },
+   "health": 3130
   },
   "options": {
    "mana": 5598,
@@ -380,7 +482,7 @@
    "spellPower": 350,
    "spellPowerBySchool": {
     "fire": 100,
-    "frost": 136
+    "frost": 116
    },
    "mainHand": {
     "name": "Elemental Mage Staff",
@@ -391,7 +493,16 @@
     "speed": 3.2
    },
    "offHand": null,
-   "health": 2550
+   "attributes": {
+    "strength": 30,
+    "agility": 35,
+    "stamina": 136,
+    "intellect": 306,
+    "spirit": 166
+   },
+   "attackHaste": 0.01,
+   "castHaste": 0.01,
+   "health": 3130
   },
   "options": {
    "mana": 5523,
@@ -418,7 +529,14 @@
     "speed": 1.8
    },
    "offHand": null,
-   "health": 2724
+   "attributes": {
+    "strength": 48,
+    "agility": 47,
+    "stamina": 149,
+    "intellect": 232,
+    "spirit": 137
+   },
+   "health": 3369
   },
   "options": {
    "mana": 4573,
@@ -446,7 +564,14 @@
     "speed": 2.9
    },
    "offHand": null,
-   "health": 3024
+   "attributes": {
+    "strength": 48,
+    "agility": 47,
+    "stamina": 179,
+    "intellect": 209,
+    "spirit": 157
+   },
+   "health": 3819
   },
   "options": {
    "mana": 4228,
@@ -471,7 +596,14 @@
     "speed": 2.9
    },
    "offHand": null,
-   "health": 2834
+   "attributes": {
+    "strength": 48,
+    "agility": 47,
+    "stamina": 160,
+    "intellect": 227,
+    "spirit": 157
+   },
+   "health": 3534
   },
   "options": {
    "mana": 4498,
@@ -495,7 +627,14 @@
     "speed": 1.8
    },
    "offHand": null,
-   "health": 2774
+   "attributes": {
+    "strength": 48,
+    "agility": 47,
+    "stamina": 154,
+    "intellect": 239,
+    "spirit": 137
+   },
+   "health": 3444
   },
   "options": {
    "mana": 4678,
@@ -520,7 +659,14 @@
     "speed": 2.9
    },
    "offHand": null,
-   "health": 2994
+   "attributes": {
+    "strength": 48,
+    "agility": 47,
+    "stamina": 176,
+    "intellect": 230,
+    "spirit": 157
+   },
+   "health": 3774
   },
   "options": {
    "mana": 4543,
@@ -549,7 +695,14 @@
     "speed": 2.9
    },
    "offHand": null,
-   "health": 2357
+   "attributes": {
+    "strength": 35,
+    "agility": 40,
+    "stamina": 114,
+    "intellect": 193,
+    "spirit": 173
+   },
+   "health": 2827
   },
   "options": {
    "mana": 3991,
@@ -577,7 +730,14 @@
     "speed": 3.2
    },
    "offHand": null,
-   "health": 2197
+   "attributes": {
+    "strength": 34,
+    "agility": 38,
+    "stamina": 98,
+    "intellect": 229,
+    "spirit": 224
+   },
+   "health": 2587
   },
   "options": {
    "mana": 4531,
@@ -605,7 +765,15 @@
     "max": 233,
     "speed": 3.6
    },
-   "offHand": null
+   "offHand": null,
+   "attributes": {
+    "strength": 221,
+    "agility": 81,
+    "stamina": 186,
+    "intellect": 166,
+    "spirit": 86
+   },
+   "attackHaste": 0.02
   },
   "options": {
    "mana": 3722,
@@ -633,7 +801,14 @@
     "max": 233,
     "speed": 3.6
    },
-   "offHand": null
+   "offHand": null,
+   "attributes": {
+    "strength": 215,
+    "agility": 74,
+    "stamina": 193,
+    "intellect": 174,
+    "spirit": 86
+   }
   },
   "options": {
    "mana": 3842,
@@ -644,34 +819,42 @@
  },
  "paladin-prot": {
   "stats": {
-   "attackPower": 604,
-   "crit": 5.2,
-   "hit": 3.3,
-   "spellCrit": 5.9,
-   "spellPower": 80,
+   "attackPower": 466,
+   "crit": 6.5,
+   "hit": 5,
+   "spellCrit": 7.2,
+   "expertise": 4.3,
+   "spellPower": 280,
    "mainHand": {
-    "name": "Dark Iron Destroyer",
-    "type": "axe",
-    "min": 71,
-    "max": 134,
-    "speed": 2.4
+    "name": "Sageblade",
+    "type": "sword",
+    "min": 39,
+    "max": 73,
+    "speed": 1.8
    },
    "offHand": null,
    "shield": true,
+   "attributes": {
+    "strength": 153,
+    "agility": 95,
+    "stamina": 286,
+    "intellect": 161,
+    "spirit": 101
+   },
    "tank": {
-    "health": 3841,
-    "armor": 6862,
-    "defense": 371,
-    "dodge": 8.1,
+    "health": 5691,
+    "armor": 6370,
+    "defense": 351,
+    "dodge": 7.5,
     "parry": 7.8,
-    "block": 7.8,
-    "blockValue": 54
+    "block": 9,
+    "blockValue": 86
    }
   },
   "options": {
-   "mana": 2462,
-   "spirit": 82,
-   "mp5": 0,
+   "mana": 3647,
+   "spirit": 101,
+   "mp5": 8,
    "revelation": 0
   }
  },
@@ -694,7 +877,14 @@
     "speed": 2.9
    },
    "offHand": null,
-   "health": 3280
+   "attributes": {
+    "strength": 84,
+    "agility": 55,
+    "stamina": 218,
+    "intellect": 226,
+    "spirit": 143
+   },
+   "health": 4270
   },
   "options": {
    "mana": 4630,
@@ -705,26 +895,35 @@
  },
  "shaman-enhancement": {
   "stats": {
-   "attackPower": 512,
-   "crit": 12,
-   "hit": 6,
-   "spellCrit": 12.6,
-   "spellPower": 173,
+   "attackPower": 492,
+   "crit": 11.7,
+   "hit": 7,
+   "spellCrit": 12.5,
+   "expertise": 1,
+   "spellPower": 244,
    "mainHand": {
-    "name": "The Blackrock Slicer",
-    "type": "axe",
+    "name": "The Unstoppable Force",
+    "type": "mace",
     "twoHand": true,
-    "min": 159,
-    "max": 239,
-    "speed": 4
+    "min": 152,
+    "max": 255,
+    "speed": 3.6
    },
    "offHand": null,
-   "health": 3190
+   "attributes": {
+    "strength": 189,
+    "agility": 78,
+    "stamina": 210,
+    "intellect": 250,
+    "spirit": 112
+   },
+   "attackHaste": 0.02,
+   "health": 4150
   },
   "options": {
-   "mana": 4210,
-   "spirit": 103,
-   "mp5": 10,
+   "mana": 4990,
+   "spirit": 112,
+   "mp5": 12,
    "revelation": 0
   }
  },
@@ -764,10 +963,10 @@
  },
  "druid-cat": {
   "stats": {
-   "attackPower": 897,
-   "crit": 20.6,
-   "hit": 3.4,
-   "spellCrit": 8.5,
+   "attackPower": 940,
+   "crit": 20.3,
+   "hit": 2,
+   "spellCrit": 9.7,
    "mainHand": {
     "name": "Cat attack (The Unstoppable Force, 56.6 DPS)",
     "type": "fist",
@@ -777,56 +976,128 @@
    },
    "offHand": null,
    "attributes": {
-    "strength": 214,
-    "agility": 293,
-    "stamina": 195,
-    "intellect": 99,
+    "strength": 247,
+    "agility": 278,
+    "stamina": 203,
+    "intellect": 145,
     "spirit": 126
    }
   },
   "options": {
-   "mana": 2449,
+   "mana": 3139,
    "spirit": 126,
-   "mp5": 0,
+   "mp5": 8,
+   "revelation": 0
+  }
+ },
+ "druid-hybrid": {
+  "stats": {
+   "attackPower": 745,
+   "crit": 11.7,
+   "hit": 2,
+   "spellCrit": 6.4,
+   "expertise": 1.1,
+   "spellPower": 23,
+   "mainHand": {
+    "name": "Cat attack (The Unstoppable Force, 56.6 DPS)",
+    "type": "fist",
+    "min": 45,
+    "max": 68,
+    "speed": 1
+   },
+   "offHand": null,
+   "attributes": {
+    "strength": 218,
+    "agility": 155,
+    "stamina": 344,
+    "intellect": 95,
+    "spirit": 112
+   }
+  },
+  "options": {
+   "mana": 2389,
+   "spirit": 112,
+   "mp5": 8,
    "revelation": 0
   }
  },
  "druid-bear": {
   "stats": {
-   "attackPower": 546,
-   "crit": 18.5,
-   "hit": 2.7,
-   "spellCrit": 7.6,
-   "spellPower": 16,
+   "attackPower": 566,
+   "crit": 7.1,
+   "hit": 1.3,
+   "spellCrit": 3.4,
+   "expertise": 1.1,
+   "spellPower": 23,
    "mainHand": {
-    "name": "Bear attack (Premier Grand Marshal's Battle Hammer, 61.5 DPS)",
+    "name": "Bear attack (Unyielding Maul, 53.1 DPS)",
     "type": "mace",
-    "min": 123,
-    "max": 185,
+    "min": 106,
+    "max": 159,
     "speed": 2.5
    },
    "offHand": null,
    "attributes": {
-    "strength": 186,
-    "agility": 272,
-    "stamina": 280,
-    "intellect": 105,
-    "spirit": 122
+    "strength": 183,
+    "agility": 123,
+    "stamina": 325,
+    "intellect": 95,
+    "spirit": 112
    },
    "tank": {
-    "health": 4938,
-    "armor": 6759,
-    "defense": 305,
-    "dodge": 16.8,
+    "health": 7012,
+    "armor": 10739,
+    "defense": 378,
+    "dodge": 10.3,
     "parry": 0,
     "block": 0,
     "blockValue": 0
    }
   },
   "options": {
-   "mana": 2539,
-   "spirit": 122,
-   "mp5": 0,
+   "mana": 2389,
+   "spirit": 112,
+   "mp5": 8,
+   "revelation": 0
+  }
+ },
+ "druid-bear-hybrid": {
+  "stats": {
+   "attackPower": 614,
+   "crit": 9.7,
+   "hit": 2,
+   "spellCrit": 4.4,
+   "expertise": 1.1,
+   "spellPower": 23,
+   "mainHand": {
+    "name": "Bear attack (Unyielding Maul, 53.1 DPS)",
+    "type": "mace",
+    "min": 106,
+    "max": 159,
+    "speed": 2.5
+   },
+   "offHand": null,
+   "attributes": {
+    "strength": 200,
+    "agility": 155,
+    "stamina": 342,
+    "intellect": 95,
+    "spirit": 112
+   },
+   "tank": {
+    "health": 7280,
+    "armor": 10172,
+    "defense": 340,
+    "dodge": 9.4,
+    "parry": 0,
+    "block": 0,
+    "blockValue": 0
+   }
+  },
+  "options": {
+   "mana": 2389,
+   "spirit": 112,
+   "mp5": 8,
    "revelation": 0
   }
  }

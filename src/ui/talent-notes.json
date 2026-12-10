@@ -199,7 +199,7 @@
     "change": "New active (see abilities.swiftJudgement)."
    },
    "improvedRighteousFury": {
-    "change": "Reworked: -2/4/6% damage taken while Righteous Fury is up (Classic: +threat)."
+    "change": "Reworked: -4/8/12% damage taken while Righteous Fury is up since build 71309 (-3/6/9% before; Classic: +threat)."
    },
    "stoicism": {
     "new": true
@@ -343,7 +343,7 @@
    },
    "loneWolf": {
     "new": true,
-    "change": "New 11-point milestone: +20% damage with all attacks while no pet is active."
+    "change": "New 11-point milestone: +15% damage with all attacks while no pet is active (20% before build 71309)."
    },
    "trueshotAura": {
     "change": "Moved from row 7 to row 4; ranged AP only, 100 at rank 5."
@@ -466,10 +466,10 @@
     "change": "15 Energy off Eviscerate."
    },
    "aggression": {
-    "change": "5/10/15%, Sinister Strike and Eviscerate only."
+    "change": "10/20/30% since build 71309 (5/10/15% before), Sinister Strike and Eviscerate only."
    },
    "dualWieldSpecialization": {
-    "change": "2 points: 25/50% off-hand damage."
+    "change": "2 points: 50/100% off-hand damage since build 71309 (25/50% before)."
    },
    "hackAndSlash": {
     "new": true
@@ -626,7 +626,7 @@
    },
    "improvedMindFlay": {
     "new": true,
-    "change": "New: +10/20% damage, +5/10 yd, weaker slow."
+    "change": "New: +18/35% damage per tick, compounding (10/20% before build 71309), +5/10 yd, weaker slow."
    },
    "darkInspiration": {
     "new": true
@@ -635,7 +635,7 @@
     "change": "16-point talent: 30 s, 1 min cooldown, party healing."
    },
    "shadowWeaving": {
-    "change": "Personal, +2% per stack (was a 3%/stack raid debuff)."
+    "change": "Personal, +3% per stack since build 71309 (2% before; a 3% raid debuff in Classic)."
    },
    "silence": {
     "change": "No longer requires Improved Psychic Scream."
@@ -703,7 +703,7 @@
    },
    "callOfThunder": {
     "new": true,
-    "change": "Replaced Lava Burst in November: +5% crit on LB and CL."
+    "change": "Replaced Lava Burst in November: +5% crit on LB and CL; since build 71309 also half their mana cost."
    },
    "lightningOverload": {
     "new": true,
@@ -713,7 +713,7 @@
     "change": "Moved to row 6, requires Call of Thunder; 20% crit bonus per point (5 ranks)."
    },
    "lightningMastery": {
-    "change": "Elemental Mastery, renamed in November: Lava Burst is gone."
+    "change": "Elemental Mastery, renamed in November: Lava Burst is gone. 2 min cooldown since build 71309."
    },
    "earthsGrasp": {
     "change": "Moved from Elemental to Enhancement row 1."
@@ -763,7 +763,7 @@
    },
    "maelstromWeapon": {
     "new": true,
-    "change": "New: stacks that make Lightning Bolt faster and cheaper. Chance doubled in November."
+    "change": "New: stacks that make Lightning Bolt faster and cheaper, 3-15% stronger at 1-5 stacks (December); 5/5 also +9% spell hit. Chance doubled in November."
    },
    "rageOfTheFarseer": {
     "new": true,
@@ -1280,7 +1280,7 @@
    },
    "naturalReaction": {
     "new": true,
-    "change": "New: +1% dodge per point and 20% per point to gain 5 Rage on a dodge."
+    "change": "New: +2% dodge per point (1% before build 71309) and 20% per point to gain 5 Rage on a dodge."
    },
    "mangle": {
     "new": true,

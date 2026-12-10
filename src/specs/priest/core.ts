@@ -91,7 +91,7 @@ function spellDamage(c: Combat, t: Unit, id: string, school: School, base: numbe
   return Math.max(1, Math.round(d));
 }
 
-/** Shadow Weaving: each landed Shadow damage spell can add a stack (+2 % of your Shadow damage, 5 stacks, 15 s). */
+/** Shadow Weaving: each landed Shadow damage spell can add a stack (+3 % of your Shadow damage, 5 stacks, 15 s). */
 function weave(c: Combat, t: Unit): void {
   const sw = T(c).shadowWeaving;
   if (!sw || !roll(c, [0, 33, 67, 100][sw])) return;
@@ -154,7 +154,7 @@ export const ABILITIES: Ability[] = [
       id: 'mindFlay', name: 'Mind Flay', icon: 'mindFlay',
       cost: cost(D.mindFlay.mana, 'shadow'),
       ...talent('mindFlay', 'Mind Flay'),
-      description: (c) => `A ${D.mindFlay.duration} sec channel: ${D.mindFlay.ticks} ticks of ${D.mindFlay.tick} Shadow damage plus spell power, one per second. All or nothing: one hit roll for the whole channel.${T(c).improvedMindFlay ? ` Improved Mind Flay: each tick ${10 * T(c).improvedMindFlay}% stronger than the one before, so let it finish.` : ''} Another spell after the GCD clips it. Range ${D.mindFlay.range} yards.`,
+      description: (c) => `A ${D.mindFlay.duration} sec channel: ${D.mindFlay.ticks} ticks of ${D.mindFlay.tick} Shadow damage plus spell power, one per second. All or nothing: one hit roll for the whole channel.${T(c).improvedMindFlay ? ` Improved Mind Flay: each tick ${Math.round(D.improvedMindFlay[T(c).improvedMindFlay] * 100)}% stronger than the one before, so let it finish.` : ''} Another spell after the GCD clips it. Range ${D.mindFlay.range} yards.`,
       use: (c) => { useInnerFocus(c); },
     }),
     requirements: (c) => (T(c).mindFlay ? null : 'Requires the Mind Flay talent'),
@@ -172,8 +172,8 @@ export const ABILITIES: Ability[] = [
       onTick: (c, t, tick) => {
         const u = t!;
         const outcome: Outcome = critRoll(c, 'shadow') ? 'crit' : 'hit';
-        // Improved Mind Flay (Oct 15): each tick stronger than the one before (gs compounds it).
-        const ramp = (1 + D.improvedMindFlay * T(c).improvedMindFlay) ** (tick - 1);
+        // Improved Mind Flay: each tick stronger than the one before, compounded (WoWSims 0bc8bf0 mind_flay.go).
+        const ramp = (1 + D.improvedMindFlay[T(c).improvedMindFlay]) ** (tick - 1);
         const amount = Math.round(spellDamage(c, u, 'mindFlay', 'shadow', D.mindFlay.tick, D.mindFlay.coeff, outcome) * ramp);
         c.deal({ target: u, source: 'mindFlay', outcome, school: 'shadow', amount, white: false, spell: true });
         if (tick === D.mindFlay.ticks) inspire(c);
@@ -382,7 +382,7 @@ export function chances(c: Combat): { title: string; rows: [string, string][] }[
     ['Crit damage', shadowform(c) ? '2.0x for Shadow spells in Shadowform, 1.5x otherwise' : '1.5x'],
   ];
   const procs: [string, string][] = [];
-  if (tl.shadowWeaving) procs.push(['Shadow Weaving per landed Shadow spell', `${[0, 33, 67, 100][tl.shadowWeaving]}%: +2% of your Shadow damage, 5 stacks, 15 s`]);
+  if (tl.shadowWeaving) procs.push(['Shadow Weaving per landed Shadow spell', `${[0, 33, 67, 100][tl.shadowWeaving]}%: +${D.shadowWeaving.perStack * 100}% of your Shadow damage, 5 stacks, 15 s`]);
   if (tl.searingLight && tl.holyNova) procs.push(['Holy Purpose per Holy Fire tick (free Holy Nova)', `${[0, 5, 10][tl.searingLight]}%`]);
   if (c.raid.has('judgementOfWisdom')) procs.push(['Judgement of Wisdom: +59 mana', '50% per landed direct spell']);
   return [
@@ -392,7 +392,7 @@ export function chances(c: Combat): { title: string; rows: [string, string][] }[
       title: 'Rhythm',
       rows: [
         ['Global cooldown', '1.5 s, shorter with casting haste (1.0 s floor)'],
-        ['Mind Flay', `3 ticks over 3 s, not sped up by haste; ${D.mindFlay.range} yards${tl.improvedMindFlay ? `; ticks x${[1, 2, 3].map((n) => ((1 + D.improvedMindFlay * tl.improvedMindFlay) ** (n - 1)).toFixed(2)).join(' / ')}` : ''}`],
+        ['Mind Flay', `3 ticks over 3 s, not sped up by haste; ${D.mindFlay.range} yards${tl.improvedMindFlay ? `; ticks x${[1, 2, 3].map((n) => ((1 + D.improvedMindFlay[tl.improvedMindFlay]) ** (n - 1)).toFixed(2)).join(' / ')}` : ''}`],
         ['Mind Blast cooldown', `${D.mindBlast.cooldown - 0.5 * tl.improvedMindBlast} s`],
         ['Mana regeneration now', `${regen(c).toFixed(1)} per second (Spirit stops 5 s after you spend mana${tl.meditation ? `; Meditation keeps ${[0, 17, 33, 50][tl.meditation]}%` : ''})`],
       ],

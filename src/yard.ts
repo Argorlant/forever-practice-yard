@@ -94,12 +94,14 @@ function loadPrefs(): Prefs {
 let refillRows = !load(PREFS_KEY);
 let prefs = loadPrefs();
 const persist = () => save(PREFS_KEY, prefs);
-const PATCH = '2026-11-30.1';
+const PATCH = '2026-12-10.1';
 // The builds' gear follows WoWSims Forever: a sheet nobody edited moves to its build's new one, a sheet of your own stays.
 if (prefs.patch !== PATCH && isOldSheet(prefs.stats)) {
   const build = spec.builds?.find((b) => b.id === prefs.options.build);
   if (build) { prefs.stats = structuredClone(build.stats); Object.assign(prefs.options, build.options ?? {}); }
 }
+// The boss's swing moved to WoWSims' raid target (0bc8bf0): a base swing still at the old default follows it.
+if (prefs.patch !== PATCH && prefs.tank.damage === 3000 && spec.tankDamage) prefs.tank.damage = spec.tankDamage;
 // Talents of your own saved for older trees would read as other talents now.
 if (prefs.options.talents && prefs.options.talentsTree !== treeVersion(classKey(spec.className))) prefs.options.talents = '';
 

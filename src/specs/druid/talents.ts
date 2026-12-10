@@ -6,7 +6,7 @@
 import type { Binding, Stats } from '../../engine/types';
 import { decodeTalents, talentSplit, talentSummary } from '../common';
 import { gearOptions } from '../gear';
-import { BALANCE_STATS, BEAR_STATS, CAT_STATS, GS_BEAR_STATS, GS_CAT_STATS } from './data';
+import { BALANCE_STATS, BEAR_STATS, CAT_STATS, GS_BEAR_STATS, GS_CAT_STATS, HYBRID_BEAR_STATS, HYBRID_CAT_STATS } from './data';
 
 const TREES = [
   ['starlightWrath', 'genesis', 'moonglow', 'moonAndStars', 'naturesMajesty', 'naturesReach', 'improvedEntanglingRoots',
@@ -53,7 +53,7 @@ export interface Build {
   stats: Stats;
   bar: Binding[];
   tank?: boolean;
-  options?: Record<string, number>;
+  options?: Record<string, number | boolean>;
 }
 
 const KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8',
@@ -71,11 +71,18 @@ export const WS = 'wowsims/forever';
 /** Builds with no equivalent in WoWSims Forever: they stay, for whoever practises them, re-spent for the Oct 30 trees. */
 const COMMUNITY = 'community, from gunba/wow-forever-sim, re-spent for the Oct 30 trees';
 export const BUILDS: Build[] = [
-  { id: 'cat', spec: 'cat', name: 'Feral Cat', talentString: '050021-53200032123012125001-055', source: WS, stats: CAT_STATS, bar: CAT_BAR, options: { mana: gearOptions('druid-cat').mana } },
-  { id: 'hybrid-cat', spec: 'cat', name: 'Hybrid', talentString: '050012-50230302123110125011-055', source: WS, stats: CAT_STATS, bar: CAT_BAR, options: { mana: gearOptions('druid-cat').mana } },
+  // WoWSims 0bc8bf0's Cat set: no Wolfshead Helm, and Idol of the Dream in the relic slot.
+  { id: 'cat', spec: 'cat', name: 'Feral Cat', talentString: '050021-53200032123012125001-055', source: WS, stats: CAT_STATS, bar: CAT_BAR,
+    options: { mana: gearOptions('druid-cat').mana, wolfshead: false, howlingIdol: false, idolOfTheDream: true, idolOfFerocity: false } },
+  // Its Hybrid set (0bc8bf0): tank pieces and Idol of Ferocity, which turns on the list's Ferocity Hybrid tuning.
+  { id: 'hybrid-cat', spec: 'cat', name: 'Hybrid', talentString: '050012-50230302123110125011-055', source: WS, stats: HYBRID_CAT_STATS, bar: CAT_BAR,
+    options: { mana: gearOptions('druid-hybrid').mana, wolfshead: false, howlingIdol: false, idolOfTheDream: false, idolOfFerocity: true } },
   { id: 'cat-feral', spec: 'cat', name: 'Feral, deeper (Natural Shapeshifter)', talentString: '-55220132023012125011-05503', source: COMMUNITY, stats: GS_CAT_STATS, bar: CAT_BAR, options: { mana: 3000 } },
-  { id: 'bear', spec: 'bear', name: 'Bear tank', talentString: '050022-5023030212310112501-055', source: WS, stats: BEAR_STATS, bar: BEAR_BAR, tank: true },
-  { id: 'hybrid-bear', spec: 'bear', name: 'Hybrid', talentString: '050012-50230302123110125011-055', source: WS, stats: BEAR_STATS, bar: BEAR_BAR, tank: true },
+  // WoWSims 0bc8bf0's Default build (47793950a): the Bear talents on the Bear set, no Wolfshead Helm, Idol of Brutality.
+  { id: 'bear', spec: 'bear', name: 'Bear tank', talentString: '-50230332123110125511-055', source: WS, stats: BEAR_STATS, bar: BEAR_BAR, tank: true,
+    options: { wolfshead: false, idolOfBrutality: true } },
+  { id: 'hybrid-bear', spec: 'bear', name: 'Hybrid', talentString: '050012-50230302123110125011-055', source: WS, stats: HYBRID_BEAR_STATS, bar: BEAR_BAR, tank: true,
+    options: { wolfshead: false, idolOfBrutality: true } },
   { id: 'bear-deep', spec: 'bear', name: 'Bear tank, deeper', talentString: '01-5502233212310212551-05', source: COMMUNITY, stats: GS_BEAR_STATS, bar: BEAR_BAR, tank: true },
   // WoWSims 933a712's default build (defaults.siml, 46c53a2e6): Dreamstate 2, Heart of the Wild 5 and no Subtlety since
   // 4269136's. The community Balance build it now nearly matches is retired: a saved choice of it opens this one.

@@ -9,6 +9,9 @@ import { sheet } from '../gear';
 /** WoWSims Forever's gear. The sheets marked GS are the older sims', for the community builds. */
 export const CAT_STATS = sheet('druid-cat');
 export const BEAR_STATS = sheet('druid-bear');
+// Since 0bc8bf0 each feral page has a Hybrid set of its own: tank pieces, with Idol of Ferocity (cat) or Brutality (bear).
+export const HYBRID_CAT_STATS = sheet('druid-hybrid');
+export const HYBRID_BEAR_STATS = sheet('druid-bear-hybrid');
 export const BALANCE_STATS = sheet('druid-balance');
 
 /**
@@ -64,21 +67,33 @@ export const DATA = {
   omen: { ppm: 2, icd: 10 },          // provisional: 2 procs per minute (fs), 10 s internal cooldown
   judgementOfWisdom: { chance: 50, mana: 59 },
   catThreat: 0.71,
+  // Idol of Ferocity: Claw and Rake cost 2 Energy less (27851, on their shared class flag).
+  idolOfFerocity: { energy: 2 },
   // Talents the sheets leave out (WoWSims 933a712). Heart of the Wild per point: Intellect +2 %, Cat Form Strength +2 %,
   // Bear and Dire Bear Form Stamina +4 % (17003). Predatory Strikes: 50 % of your level per point as attack power in
-  // Cat, Bear and Dire Bear Form (16972). Strength is 2 attack power, Stamina 10 health, Intellect 15 mana and 0.0167 %
-  // spell crit (the gear tool's druid rates).
+  // Cat, Bear and Dire Bear Form (16972). Strength is 2 attack power, Stamina 15 health (WoWSims f56d0f214, the Dec 1
+  // hotfix), Intellect 15 mana and 0.0167 % spell crit (the gear tool's druid rates).
   heartOfTheWild: { intellect: 0.02, strength: 0.02, stamina: 0.04 },
   predatoryStrikes: { levelShare: 0.5, level: 60 },
-  perAttribute: { strengthAp: 2, staminaHealth: 10, intellectMana: 15, intellectSpellCrit: 0.0167 },
+  perAttribute: { strengthAp: 2, staminaHealth: 15, intellectMana: 15, intellectSpellCrit: 0.0167 },
+  // Dodge in every form, 2 % a point: Feral Swiftness (17002) and Natural Reaction (417051, since build 71309).
+  feralSwiftness: { dodge: 2 },
+  naturalReaction: { dodge: 2 },
+  // Thick Hide per point: 1 base armor per level and 1 per defense skill above 300 (2/3 before build 71309, curve
+  // 16929), base armor that Dire Bear Form multiplies by 4.6 as it does the gear's (WoWSims 0bc8bf0 applyThickHide).
+  thickHide: { perLevel: 1, perDefense: 1, level: 60, direBear: 4.6 },
   // Bear
   bearGcd: 1.5,
   bearRagePerSwing: 3.46 * 2.5 * 1.3, // confirmed: 11.25 per landed swing (the two-hand rate at a 2.5 s swing)
   bearCritFactor: 2,                   // +100 % since 8 Oct
-  maul: { cost: 15, bonus: 128, threat: 1.75 },
-  primalBite: { cost: 20, cooldown: 6, bonus: 77, threat: 3 },
-  lacerate: { cost: 15, tick: 15, period: 3, duration: 15, stacks: 5, hitPerStack: 0.1, threat: 10 / 3 },   // hit and ticks (WoWSims, from logs)
+  // Threat multiples of the Dec 4 class tuning (WoWSims 0bc8bf0; Maul measured in EV-0268, the others in EV-0034).
+  maul: { cost: 15, bonus: 128, threat: 1.2 },
+  primalBite: { cost: 20, cooldown: 6, bonus: 77, threat: 2.1 },
+  // The hit is 20 % of weapon damage per stack since build 71309 (was 10 %); the hit threatens x1.5, the ticks x2.3.
+  lacerate: { cost: 15, tick: 15, period: 3, duration: 15, stacks: 5, hitPerStack: 0.2, threat: 1.5, tickThreat: 2.3 },
   swipe: { cost: 20, base: 83, apRatio: 0.03, targets: 3, threat: 1.75 },
+  // Idol of Brutality: Maul and Swipe cost 2 rage less (28855, on their shared class flag).
+  idolOfBrutality: { rage: 2 },
   demoralizingRoar: { cost: 10, apReduction: 204, duration: 30, threat: 100 },
   enrage: { now: 10, perSecond: 2, duration: 10, cooldown: 60 },
   frenziedRegeneration: { cooldown: 180, duration: 10, ragePerSecond: 10 },

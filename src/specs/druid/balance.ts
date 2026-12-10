@@ -148,8 +148,6 @@ const abilities: Ability[] = [
       const cast = starfireCast(c);
       useClearcasting(c);
       const ec = c.aura(c.player, 'eclipse');
-      // A Starfire spent on Revelation with no Eclipse charge (the review leaves it out of its Eclipse share).
-      if (!ec && c.aura(c.player, 'revelation')) c.count('revelationStarfires');
       if (ec) {
         c.count('eclipseStarfires');
         if ((ec.stacks ?? 1) <= 1) c.removeAura(c.player, 'eclipse'); else ec.stacks = (ec.stacks ?? 1) - 1;
@@ -257,9 +255,8 @@ function prepare(c: Combat): void {
 
 // ------------------------------------------------------------- rotation
 /**
- * WoWSims 4269136's Balance list (defaults.siml). Left out, as the yard has no fight length or Hurricane: Innervate by
- * the time left, Moonfire in the last 2.5 s, no dots in the last 8 s, Spellblasting against a mana potion, Hurricane and
- * multidotting. The site's Innervate (under 40 %) and mana potion stay.
+ * WoWSims 0bc8bf0's Balance list (defaults.siml). Left out, as the yard has no fight length, offensive potion or
+ * Hurricane: Moonfire in the last 2.5 s, no dots in the last 8 s, the offensive potion, runes, Hurricane and multidotting.
  */
 function suggest(c: Combat): string | null {
   const t = c.target;
@@ -274,24 +271,20 @@ function suggest(c: Combat): string | null {
   const second = opener.get(c) === 1 && c.casting?.id !== 'wrath' && !c.aura(t, 'moonfire') && !c.aura(t, 'insectSwarm');
   if (!p.inCombat || second) return 'wrath';
   if (!c.manaLocked) {
+    // The mana potion under 80 % mana (WoWSims 0bc8bf0, e844d9500), then Innervate under 40 %.
+    if (p.resource / p.maxResource < 0.8 && ready('manaPotion')) return 'manaPotion';
     if (p.resource / p.maxResource < 0.4 && ready('innervate')) return 'innervate';
-    if (p.resource <= p.maxResource - D.manaPotion.max && p.resource <= 1500 && ready('manaPotion')) return 'manaPotion';
   }
   // Short on mana: skip what you cannot pay for; Wrath (45 mana) keeps you casting.
   const afford = (id: string) => c.cost(c.ability(id)!) <= p.resource;
   // Moonfire and Insect Swarm when they are down.
   if (!c.aura(t, 'moonfire') && afford('moonfire')) return 'moonfire';
   if (tl.insectSwarm && !c.aura(t, 'insectSwarm') && c.casting?.id !== 'insectSwarm' && afford('insectSwarm')) return 'insectSwarm';
-  // Starfire with Revelation on fewer than 3 targets (a cast under way spends it).
-  const revelation = !!c.aura(p, 'revelation') && !c.casting;
-  if (revelation && c.targets.length < 3 && afford('starfire')) return 'starfire';
-  // Wrath when Moonfire or Insect Swarm would fall during it and Wrath can miss, so the landing Wrath renews Eclipse before
-  // the dot is recast; not with Revelation up, which would go on Wrath.
-  const falls = (id: string) => { const a = c.aura(t, id); return !!a && a.end - c.t <= wrathCast(c); };
+  // Starfire while Eclipse has a charge the Starfire being cast leaves, or while a Wrath that cannot miss is cast (it
+  // grants the charges); otherwise Wrath. The Revelation and falling-dot lines are gone (WoWSims 0bc8bf0, caad7f630).
   const hitCapped = c.rules.spellMiss - c.totalHit() <= 0;
-  if (!revelation && !hitCapped && (falls('moonfire') || falls('insectSwarm'))) return 'wrath';
-  // Starfire while Eclipse has a charge the Starfire being cast leaves, otherwise Wrath.
-  if (eclipseCharges(c) - (c.casting?.id === 'starfire' ? 1 : 0) >= 1 && afford('starfire')) return 'starfire';
+  const eclipse = eclipseCharges(c) - (c.casting?.id === 'starfire' ? 1 : 0) >= 1 || (hitCapped && c.casting?.id === 'wrath');
+  if (eclipse && afford('starfire')) return 'starfire';
   return 'wrath';
 }
 
@@ -336,8 +329,7 @@ function review(c: Combat): { label: string; value: string; good?: boolean }[] {
   if (time < 1) return [];
   const pctOf = (n: number) => `${Math.round(n * 100)}%`;
   const uptime = (key: string) => (k[key] ?? 0) / time;
-  // Starfires spent on Revelation with no Eclipse charge are the rotation's too: they count on neither side.
-  const starfires = (k.starfires ?? 0) - (k.revelationStarfires ?? 0);
+  const starfires = k.starfires ?? 0;
   const rows: { label: string; value: string; good?: boolean }[] = [
     { label: 'Moonfire uptime', value: pctOf(uptime('uptime:target:moonfire')), good: uptime('uptime:target:moonfire') >= 0.85 },
   ];
@@ -381,7 +373,7 @@ export const druidBalance: Spec = {
   help: `${CONTROLS}
     Spells have a cast bar; moving interrupts it. The global cooldown is 1.5 sec and shrinks with casting haste down to 1.0 sec.
     Starlight Wrath takes 0.5 sec off Wrath and Starfire (1.5 and 3.0 sec). A Wrath that does not miss gives two Eclipse charges; each one takes 0.5 sec off a Starfire (3.0 -> 2.5 sec), and Eclipse adds 20% to Wrath's crit chance. A spell crit gives Nature's Grace: 10% faster casts and a 10% shorter GCD for 3 sec.
-    Open with two Wraths before the pull. With Revelation on your weapon, spend its charge on Starfire. While you can still miss, a Wrath goes first when Moonfire or Insect Swarm would fall during it. Moonkin Form adds 10% to your Arcane and Nature damage.
+    Open with two Wraths before the pull. Starfire while Eclipse has a charge, and once you cannot miss, also after the Wrath you are casting (it brings the charges). A Major Mana Potion under 80% mana. Moonkin Form adds 10% to your Arcane and Nature damage.
     Moonfire and Insect Swarm ticks can crit and use your spell power each tick. Clearcasting makes your next Starfire, Moonfire or Insect Swarm free, never Wrath; Moonkin Form doubles its chance.
     Mana: Spirit regeneration stops for 5 sec after you spend mana (Reflection keeps half of it while casting), MP5 always counts. Judgement of Wisdom on the dummy gives mana back on your direct spells; Blessing of Wisdom and Mana Spring Totem add 7.2 and 5 mana per second (all three are on by default under Raid buffs and debuffs); Innervate and Major Mana Potions do the rest. You can lock your mana in Settings.
     This is a practice tool: hit, crit and proc chances follow WoW Forever; damage numbers are an approximation.`,

@@ -11,6 +11,7 @@ const D = DATA;
 const SHANK_ICON = 'cdn:ability_theblackarrow';
 const DEATH_MARK_ICON = 'cdn:ability_creature_cursed_02';
 const POISED_ICON = 'cdn:ability_rogue_fleetfooted';
+const BOOT_KNIFE_ICON = 'cdn:inv_sword_32';
 /** Talent ranks of the build chosen in Settings. */
 const T = (c: Combat): Talents => talentsFor(c.options.build, c.options.talents);
 const landed = (o: Outcome) => o === 'hit' || o === 'crit' || o === 'glance';
@@ -50,12 +51,11 @@ function normalized(c: Combat, hand: Hand = 'main'): number {
   return c.weaponDamage(hand, { normalizedSpeed: speed });
 }
 const mhDagger = (c: Combat) => c.stats.mainHand.type === 'dagger';
-/** Cold Blood: the next Sinister Strike, Backstab, Ambush, Mutilate or Eviscerate is a sure crit. */
-function useColdBlood(c: Combat): boolean {
-  if (!c.aura(c.player, 'coldBlood')) return false;
-  c.removeAura(c.player, 'coldBlood');
-  return true;
-}
+/**
+ * Cold Blood: the next Sinister Strike, Backstab, Ambush, Mutilate or Eviscerate is a sure crit. It is spent when that
+ * attack lands; a miss, dodge or parry keeps it (WoWSims 0bc8bf0).
+ */
+const coldBlood = (c: Combat) => !!c.aura(c.player, 'coldBlood');
 
 function note(c: Combat, text: string, kind: 'proc' | 'resource' = 'proc'): void {
   c.emit('note', { text, kind });
@@ -87,12 +87,14 @@ function sealFate(c: Combat, t: Unit): void {
 const NO_DEFENSE = new Set(['ambush', 'garrote']);
 /** A combo point builder that strikes with the main-hand weapon. */
 function builder(c: Combat, t: Unit, id: string, base: number, points = 1): Outcome {
-  const outcome = c.rollSpecial(t, id, { forceCrit: useColdBlood(c), noDodge: NO_DEFENSE.has(id) });
+  const cold = coldBlood(c);
+  const outcome = c.rollSpecial(t, id, { forceCrit: cold, noDodge: NO_DEFENSE.has(id) });
   if (!landed(outcome)) {
     c.refund(D.builderRefund);
     c.deal({ target: t, source: id, outcome, school: 'physical', amount: 0, white: false, hand: 'main' });
     return outcome;
   }
+  if (cold) c.removeAura(c.player, 'coldBlood');
   const amount = c.physicalDamage(t, id, base, outcome);
   c.deal({ target: t, source: id, outcome, school: 'physical', amount, white: false, hand: 'main', weaponStrike: true });
   addPoints(c, t, points);
@@ -112,7 +114,7 @@ function initiative(c: Combat, t: Unit): void {
 
 /**
  * A finisher that has to land. An avoided finisher keeps its combo points
- * (Blizzard, 1 Oct) and refunds nothing (provisional).
+ * (Blizzard, 1 Oct) and refunds 80% of what it cost (WoWSims 0bc8bf0, EV-0263).
  */
 function attackFinisher(c: Combat, t: Unit, id: string, opts: { forceCrit?: boolean } = {}): { cp: number; outcome: Outcome } | null {
   const outcome = c.rollSpecial(t, id, { forceCrit: opts.forceCrit });
@@ -212,11 +214,11 @@ const abilities: Ability[] = [
       ?? (c.stats.mainHand.type !== 'dagger' || c.stats.offHand?.type !== 'dagger' ? 'Requires a dagger in each hand' : null),
     usable: (c) => T(c).mutilate > 0 && c.stats.mainHand.type === 'dagger' && c.stats.offHand?.type === 'dagger',
     learned: (c) => T(c).mutilate > 0,
-    description: () => `Strike with both daggers, each for ${D.mutilate.percent * 100}% weapon damage plus ${Math.round(D.mutilate.bonus * D.mutilate.percent)}; 20% more if the target has your Deadly Poison. Awards 2 combo points.`,
+    description: () => `Strike with both daggers, each for ${D.mutilate.percent * 100}% weapon damage plus ${Math.round(D.mutilate.bonus * D.mutilate.percent)}; ${D.mutilate.poisonedBonus * 100}% more if the target has your Deadly Poison. Awards 2 combo points.`,
     use: (c, t) => {
       const u = t!;
       // Cold Blood: both hands crit; a Mutilate that misses outright keeps it (Oct 15, gs).
-      const cold = !!c.aura(c.player, 'coldBlood');
+      const cold = coldBlood(c);
       // One avoidance roll for both strikes; then each hand rolls its own crit.
       const parent = c.rollSpecial(u, 'mutilate', { forceCrit: cold });
       if (!landed(parent)) {
@@ -224,7 +226,7 @@ const abilities: Ability[] = [
         c.deal({ target: u, source: 'mutilate', outcome: parent, school: 'physical', amount: 0, white: false });
         return;
       }
-      if (cold) useColdBlood(c);
+      if (cold) c.removeAura(c.player, 'coldBlood');
       const poisoned = c.aura(u, 'deadlyPoison') ? 1 + D.mutilate.poisonedBonus : 1;
       let anyCrit = false;
       for (const [hand, source] of [['main', 'mutilate'], ['off', 'mutilateOH']] as [Hand, string][]) {
@@ -273,12 +275,14 @@ const abilities: Ability[] = [
     cost: (c) => D.eviscerate.cost - 15 * T(c).flawlessExecution,
     requirements: (c, t) => needsComboPoints(c, t),
     usable: hasPoints,
-    description: (c) => `Finishing move that causes ${D.eviscerate.min}-${D.eviscerate.max} damage plus ${D.eviscerate.perCp} and ${D.eviscerate.apPerCp * 100}% of attack power per combo point. 5 points: ${D.eviscerate.min + 5 * D.eviscerate.perCp}-${D.eviscerate.max + 5 * D.eviscerate.perCp} plus ${Math.round(c.stats.attackPower * D.eviscerate.apPerCp * 5)}.`,
+    description: (c) => `Finishing move that causes ${D.eviscerate.min}-${D.eviscerate.max} damage plus ${D.eviscerate.perCp} and ${+(D.eviscerate.apPerCp * 100).toFixed(2)}% of attack power per combo point. 5 points: ${D.eviscerate.min + 5 * D.eviscerate.perCp}-${D.eviscerate.max + 5 * D.eviscerate.perCp} plus ${Math.round(c.stats.attackPower * D.eviscerate.apPerCp * 5)}.`,
     use: (c, t) => {
       const u = t!;
       const cp = c.comboPointsOn(u);
-      const done = attackFinisher(c, u, 'eviscerate', { forceCrit: useColdBlood(c) });
+      const cold = coldBlood(c);
+      const done = attackFinisher(c, u, 'eviscerate', { forceCrit: cold });
       if (!done) return;
+      if (cold) c.removeAura(c.player, 'coldBlood');
       const e = D.eviscerate;
       const base = e.min + c.random() * (e.max - e.min) + cp * (e.perCp + e.apPerCp * c.stats.attackPower);
       const amount = c.physicalDamage(u, 'eviscerate', base, done.outcome);
@@ -325,11 +329,14 @@ const abilities: Ability[] = [
     cost: (c) => D.exposeArmor.cost - 5 * T(c).improvedExposeArmor,
     requirements: (c, t) => needsComboPoints(c, t),
     usable: hasPoints,
-    description: () => `Finishing move that reduces the target's armor by ${D.exposeArmor.perCp} per combo point for ${D.exposeArmor.duration} sec. Does not stack with Sunder Armor: the stronger one applies.`,
+    description: () => `Finishing move that reduces the target's armor by ${D.exposeArmor.perCp} per combo point for ${D.exposeArmor.duration} sec. Takes every Sunder Armor off the target, the raid's included.`,
     use: (c, t) => {
       const u = t!;
       const done = attackFinisher(c, u, 'exposeArmor');
       if (!done) return;
+      // Landing, it takes every Sunder Armor off the target, the raid's from Settings included (WoWSims 7780b14f1, EV-0256).
+      c.removeAura(u, 'sunderArmor');
+      c.removeAura(u, 'raidSunder');
       c.applyAura(u, { id: 'exposeArmor', name: 'Expose Armor', icon: 'exposeArmor', duration: D.exposeArmor.duration, armor: D.exposeArmor.perCp * done.cp, armorSlot: 'major' });
       const iea = T(c).improvedExposeArmor;
       if (iea && done.cp === 5) {
@@ -375,6 +382,8 @@ const abilities: Ability[] = [
       c.addResource(shankEnergy(c));
       if (tl.bootKnife && roll(c, D.shank.bootKnifeChance * tl.bootKnife)) {
         addPoints(c, u, D.shank.bootKnifePoints);
+        // Its buff: the next finisher costs 10 Energy less, for 10 sec (WoWSims 0bc8bf0, EV-0263).
+        c.applyAura(c.player, { id: 'bootKnife', name: 'Boot Knife', icon: BOOT_KNIFE_ICON, duration: D.shank.bootKnifeDuration });
         c.count('bootKnife');
         note(c, `Boot Knife +${D.shank.bootKnifePoints} combo points`);
       }
@@ -592,13 +601,20 @@ const abilities: Ability[] = [
   },
 ];
 
-// Poised is spent by the first ability that pays energy.
+// Poised is spent by the first ability that pays energy. Boot Knife's buff takes 10 Energy off the next finisher and is
+// spent as its cast completes, landed or not (WoWSims 0bc8bf0, EV-0263).
 const poisedDiscount = (c: Combat) => (c.aura(c.player, 'poised') ? D.poised.energy + D.poised.composure * T(c).composure : 0);
+const FINISHERS = new Set(['eviscerate', 'sliceAndDice', 'rupture', 'exposeArmor', 'kidneyShot', 'deathMark']);
+const bootKnifeDiscount = (c: Combat, id: string) => (FINISHERS.has(id) && c.aura(c.player, 'bootKnife') ? D.shank.bootKnifeEnergy : 0);
 for (const a of abilities) {
   const { cost, use } = a;
   if (!cost) continue;
-  a.cost = (c) => Math.max(0, cost(c) - poisedDiscount(c));
-  a.use = (c, t) => { use(c, t); c.removeAura(c.player, 'poised'); };
+  a.cost = (c) => Math.max(0, cost(c) - poisedDiscount(c) - bootKnifeDiscount(c, a.id));
+  a.use = (c, t) => {
+    use(c, t);
+    c.removeAura(c.player, 'poised');
+    if (FINISHERS.has(a.id)) c.removeAura(c.player, 'bootKnife');
+  };
 }
 
 // ----------------------------------------------------------------- setup
@@ -612,7 +628,8 @@ function prepare(c: Combat): void {
   c.mod.crit = t.malice;
   c.mod.hit = t.precision;
   c.mod.expertise = t.weaponExpertise;
-  c.mod.offHand = 1 + 0.25 * t.dualWieldSpecialization;
+  // Dual Wield Specialization: +50% off-hand damage a rank, so 2/2 strikes as hard as the main hand (WoWSims 0bc8bf0, EV-0261).
+  c.mod.offHand = 1 + 0.5 * t.dualWieldSpecialization;
   c.mod.armorIgnore = 0.03 * t.serratedBlades;
   c.mod.natureDamage = 1 + 0.04 * t.vilePoisons;
   c.player.maxResource = 100 + 5 * t.vigor;
@@ -620,7 +637,7 @@ function prepare(c: Combat): void {
   const lethality = c.rules.critMultiplier + 0.1 * t.lethality;
   for (const id of ['sinisterStrike', 'backstab', 'gouge', 'mutilate', 'mutilateOH', 'ghostlyStrike', 'hemorrhage']) c.mod.critMultiplierFor[id] = lethality;
   const add = (id: string, n: number) => { c.mod.damageFor[id] = (c.mod.damageFor[id] ?? 1) + n; };
-  for (const id of ['sinisterStrike', 'eviscerate']) add(id, 0.05 * t.aggression);
+  for (const id of ['sinisterStrike', 'eviscerate']) add(id, 0.1 * t.aggression);   // 10% a rank since build 71309 (WoWSims 0bc8bf0)
   add('eviscerate', D.coupDeGrace[t.coupDeGrace]);
   for (const id of ['backstab', 'garrote', 'ambush', 'mutilate', 'mutilateOH']) add(id, 0.04 * t.opportunity);
   add('rupture', 0.1 * t.serratedBlades);
@@ -675,15 +692,16 @@ function prepare(c: Combat): void {
   });
 
   // Death Mark stores a share of the physical damage you deal its target, twice that from Garrote and Rupture, and none
-  // of the poisons' (WoWSims 4269136, from logs). It stops at a limit that rises with combo points, attack power and
-  // crit, worked out as each hit is stored.
+  // of the poisons' (WoWSims 4269136, from logs) or of Windfury Totem's strikes (WoWSims 0bc8bf0, EV-0192). It stops at a
+  // limit that rises with combo points, attack power and crit, worked out as each hit is stored; Coup de Grace's factor
+  // and then 1.5 raise the limit (0bc8bf0).
   c.afterDamage.push((hit: Hit) => {
     const mark = c.aura(hit.target, 'deathMark');
-    if (!mark || hit.source === 'deathMark' || hit.amount <= 0 || hit.school !== 'physical') return;
+    if (!mark || hit.source === 'deathMark' || hit.source === 'windfuryTotem' || hit.amount <= 0 || hit.school !== 'physical') return;
     const m = D.deathMark;
     const cp = state(c).deathMarkPoints;
     const coup = 1 + D.coupDeGrace[t.coupDeGrace];
-    const limit = (m.capBase + m.capPerPoint * cp + m.capAp * cp * c.stats.attackPower) * (1 + (c.stats.crit + c.mod.crit) / 100) * coup;
+    const limit = (m.capBase + m.capPerPoint * cp + m.capAp * cp * c.stats.attackPower) * (1 + (c.stats.crit + c.mod.crit) / 100) * coup * m.capCoup;
     const stored = mark.value ?? 0;
     if (stored < limit) mark.value = Math.min(limit, stored + hit.amount * m.perPoint * cp * coup * (hit.source === 'garrote' || hit.source === 'rupture' ? 2 : 1));
   });
@@ -762,52 +780,53 @@ function suggest(c: Combat): string | null {
   if (!inCombat && !c.stealthed() && ready('stealth')) return 'stealth';
   if (exposeLow && cp === 5) return 'exposeArmor';
   if (c.stealthed() && cp <= 3 && tl.premeditation && ready('premeditation')) return 'premeditation';
-  // Since 4269136: with Improved Ambush, Ambush from Stealth or after Ghostly Strike, while Garrote has more than 7 sec
-  // to run when Ghostly Strike is talented; else Garrote when it is down.
-  const gsLeft = c.cooldownLeft('ghostlyStrike').left;
-  if (tl.improvedAmbush && unseen(c) && mhDagger(c) && (!tl.ghostlyStrike || garroteLeft > 7) && cp < 5) return 'ambush';
+  // Since 0bc8bf0 no build Ambushes: Garrote from Stealth or after Ghostly Strike, when it is down.
   if (unseen(c) && cp < 5 && !garrote) return 'garrote';
-  // Vanish for a Garrote that is down, or, at 3 points or fewer with an Ambush's energy, while Garrote outlasts Ghostly
-  // Strike's cooldown. WoWSims' list asks nothing more for the second; the yard asks that Stealth then opens an Ambush or
-  // a Premeditation, so that a build with neither keeps its Vanish.
+  // Vanish (0bc8bf0) while Garrote is down: with Garrote's energy, or, with Ghostly Strike talented, once Ghostly Strike
+  // is on cooldown and its opener is not up. WoWSims asks no combo points of the second, so at 5 points its Vanish opens
+  // nothing (Garrote waits for fewer); the yard asks that Stealth then opens the Garrote, so at 5 points the build keeps
+  // its Vanish.
   const vanishGarrote = !garrote && energy >= c.cost(c.ability('garrote')!) && cp < 5;
-  const opensSomething = (tl.improvedAmbush > 0 && mhDagger(c)) || (tl.premeditation > 0 && ready('premeditation'));
-  const vanishAmbush = opensSomething && (!tl.ghostlyStrike || garroteLeft >= gsLeft) && energy >= c.cost(c.ability('ambush')!) && cp <= 3;
-  if (inCombat && (vanishGarrote || vanishAmbush) && ready('vanish')) return 'vanish';
-  // Preparation once Vanish and every cooldown it resets that the build has are spent, at 85 energy or less.
+  const vanishGhostly = tl.ghostlyStrike > 0 && !garrote && !ready('ghostlyStrike') && !c.aura(p, 'ghostlyStrikeNext') && cp < 5;
+  if (inCombat && (vanishGarrote || vanishGhostly) && ready('vanish')) return 'vanish';
+  // Preparation (0bc8bf0) once every cooldown it resets that the build has is spent, Shank's included, at 75 energy or
+  // less, and with Death Mark talented only while Rupture is up.
   const spent = (key: keyof Talents, id: string) => !tl[key] || !ready(id);
-  if (tl.preparation && ready('preparation') && !ready('vanish') && spent('ghostlyStrike', 'ghostlyStrike') && spent('premeditation', 'premeditation')
-    && spent('coldBlood', 'coldBlood') && spent('bladeFlurry', 'bladeFlurry') && energy <= 85) return 'preparation';
+  if (tl.preparation && ready('preparation') && spent('ghostlyStrike', 'ghostlyStrike') && spent('premeditation', 'premeditation')
+    && spent('coldBlood', 'coldBlood') && spent('bladeFlurry', 'bladeFlurry') && energy <= 75 && !ready('shank')
+    && (!tl.deathMark || !!rupture)) return 'preparation';
   if (inCombat && tl.bladeFlurry && snd && energy >= D.bladeFlurry.cost && ready('bladeFlurry')) return 'bladeFlurry';
   if (inCombat && c.stats.offHand && ready('shank') && energy <= 80 && (!tl.bootKnife || cp <= 3)) return 'shank';
   if (inCombat && tl.adrenalineRush && energy <= 50 && snd && ready('adrenalineRush')) return 'adrenalineRush';
-  const teaDue = tl.deathMark ? energy <= 25 && !!c.aura(t, 'deathMark') : energy <= 15;
-  if (inCombat && c.options.thistleTea !== false && teaDue && (cp < 3 || exposeLow) && ready('thistleTea')) return 'thistleTea';
+  // Thistle Tea (0bc8bf0): at 15 energy or less under 5 points; with Death Mark talented at 25 or less, once Garrote and
+  // Rupture have 5 sec or less (or are down), at any points.
+  const teaDue = tl.deathMark ? energy <= 25 && garroteLeft <= 5 && ruptureLeft <= 5 : energy <= 15 && (cp < 5 || exposeLow);
+  if (inCombat && c.options.thistleTea !== false && teaDue && ready('thistleTea')) return 'thistleTea';
   if (tl.deathMark && cp >= 4 && ready('deathMark')) return 'deathMark';
   if (!exposeLow) {
-    if ((tl.bloodSplatter || tl.hemorrhage) && cp >= 3 && !c.aura(t, 'rupture') && !tl.flawlessExecution) return 'rupture';
-    if (cp >= 1 && !snd) return 'sliceAndDice';
+    // Rupture from 3 points, 4 with Death Mark talented (0bc8bf0).
+    if ((tl.bloodSplatter || tl.hemorrhage) && cp >= (tl.deathMark ? 4 : 3) && !rupture && !tl.flawlessExecution) return 'rupture';
+    // Slice and Dice only with Improved Slice and Dice (0bc8bf0).
+    if (cp >= 1 && !snd && tl.improvedSliceAndDice) return 'sliceAndDice';
     const eviscerate = c.cost(c.ability('eviscerate')!);
     // Cold Blood at 5 points, or 4 with Mutilate (WoWSims 4269136).
     if ((cp === 5 || (tl.mutilate && cp >= 4)) && energy >= eviscerate && tl.coldBlood && ready('coldBlood') && !c.aura(p, 'coldBlood') && !c.aura(p, 'elunesLight')) return 'coldBlood';
-    // Eviscerate at 5 points, 4 with Backstab and 3 with Mutilate (4269136), and with Serrated Blades only while Rupture
-    // has 3 sec or more.
-    if (!tl.deathMark && (cp >= 5 || (cp >= 4 && backstab) || (cp >= 3 && tl.mutilate)) && (!tl.serratedBlades || ruptureLeft >= 3)) return 'eviscerate';
+    // Eviscerate at 5 points, 4 with Backstab and 3 with Mutilate (4269136), or at any points with Cold Blood up; with
+    // Serrated Blades only while Rupture has 3 sec or more; with Death Mark talented only beside Flawless Execution, which
+    // also lifts Serrated Blades' wait (0bc8bf0).
+    if ((!tl.deathMark || tl.flawlessExecution) && (cp >= 5 || (cp >= 4 && backstab) || (cp >= 3 && tl.mutilate) || (cp > 0 && coldBlood(c)))
+      && (!tl.serratedBlades || ruptureLeft >= 3 || tl.flawlessExecution)) return 'eviscerate';
   }
-  if (cp >= 5) return null;
-  // Ghostly Strike while Garrote is about to fall, or, since 4269136, just after a fresh Garrote with Hemorrhage up for 2
-  // sec more.
-  const hemo = c.aura(t, 'hemorrhage');
-  const hemoLeft = hemo ? hemo.end - c.t : 0;
-  if (tl.ghostlyStrike && ready('ghostlyStrike') && (c.behind(t) || tl.dirtyDeeds) && (garroteLeft <= 4 || (garroteLeft >= 21 && hemoLeft >= 2))) return 'ghostlyStrike';
+  // At 5 points every builder waits, except Hemorrhage at 75 energy or more (0bc8bf0).
+  if (cp >= 5) return tl.hemorrhage && !backstab && energy >= 75 ? 'hemorrhage' : null;
+  // Ghostly Strike while Garrote is about to fall (0bc8bf0 drops the fresh-Garrote branch).
+  if (tl.ghostlyStrike && ready('ghostlyStrike') && (c.behind(t) || tl.dirtyDeeds) && garroteLeft <= 4) return 'ghostlyStrike';
   if (backstab && tl.hemorrhage && !c.aura(t, 'hemorrhage')) return 'hemorrhage';
   if (backstab) return c.aura(p, 'ghostlyStrikeNext') ? null : 'backstab';
   if (tl.mutilate) return 'mutilate';
-  // Hemorrhage saves its energy for Ghostly Strike and Garrote, unless energy would cap (75): it waits while Garrote has
-  // under 8 sec, while Ghostly Strike's opener is up, and while Ghostly Strike is ready with Garrote at 4 sec or less or
-  // fresh at 21 or more (4269136).
-  const timers = garroteLeft >= 8 && !c.aura(p, 'ghostlyStrikeNext') && (!ready('ghostlyStrike') || (garroteLeft > 4 && garroteLeft < 21));
-  if (tl.hemorrhage) return timers || !tl.ghostlyStrike || energy >= 75 ? 'hemorrhage' : null;
+  // Hemorrhage saves its energy for Ghostly Strike and Garrote while Garrote has under 6 sec, unless energy would cap
+  // (75) (0bc8bf0).
+  if (tl.hemorrhage) return garroteLeft >= 6 || !tl.ghostlyStrike || energy >= 75 ? 'hemorrhage' : null;
   return 'sinisterStrike';
 }
 
@@ -832,7 +851,7 @@ function chances(c: Combat): { title: string; rows: [string, string][] }[] {
   if (tl.initiative) procs.push(['Initiative: +1 combo point from openers', `${[0, 33, 67, 100][tl.initiative]}%`]);
   if (tl.relentlessStrikes) procs.push(['Relentless Strikes: +25 energy', `${4 * tl.relentlessStrikes}% per combo point spent`]);
   if (tl.ruthlessness) procs.push(['Ruthlessness: +1 combo point after a finisher', `${20 * tl.ruthlessness}%`]);
-  if (tl.bootKnife) procs.push([`Boot Knife: +${D.shank.bootKnifePoints} combo points from Shank`, `${D.shank.bootKnifeChance * tl.bootKnife}%`]);
+  if (tl.bootKnife) procs.push([`Boot Knife: +${D.shank.bootKnifePoints} combo points from Shank, next finisher -${D.shank.bootKnifeEnergy} Energy`, `${D.shank.bootKnifeChance * tl.bootKnife}%`]);
   procs.push(poisonRow('Main-hand', c.options.poisonMH), poisonRow('Off-hand', c.options.poisonOH));
   procs.push(['Poisons: resisted / crit', `${pct(Math.max(0, r.spellMiss - hit))} / ${pct(c.stats.spellCrit + c.mod.crit)}`]);
   const builderCrit = (id: string) => pct(c.critChance(id));
@@ -931,7 +950,7 @@ export const rogue: Spec = {
     Click a dummy to target it, right-click to target and start attacking, Tab cycles targets, Esc clears it.
     On a phone, use the joystick to move and drag the screen to steer.
     Energy regenerates smoothly at 10 per second, as in WoW Forever (not in Classic's 20-every-2-seconds ticks).
-    Builders award combo points on your target; finishers spend them. An avoided builder refunds 80% of its energy; an avoided finisher keeps its combo points.
+    Builders award combo points on your target; finishers spend them. An avoided builder or finisher refunds 80% of its energy; an avoided finisher keeps its combo points.
     Attacking from the front can be parried; stay behind. Rupture, Garrote and Deadly Poison can crit, as in Forever.
     The yellow glow marks the next ability of the build's priority list. Procs call themselves out next to your character.
     In the rotation panel, a short review tracks the habits that matter: Slice and Dice uptime, energy wasted at full, Eviscerates at the right combo points and your procs.

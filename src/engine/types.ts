@@ -54,8 +54,11 @@ export interface Stats {
   rangedAttackPower?: number;
   /** Quiver or ammo pouch: ranged attack speed multiplier (1.15 = +15 %). */
   rangedHaste?: number;
-  /** The sheet's unbuffed attributes (gear tool, druid sheets), for talents that raise one by a share (Heart of the Wild). */
+  /** The sheet's unbuffed attributes (gear tool), for talents that raise one by a share (Heart of the Wild, Ancestral Knowledge). */
   attributes?: Attributes;
+  /** Attack speed and casting speed from gear enchants (Arcanum of Rapidity, Minor Haste), 0.01 = +1 %. */
+  attackHaste?: number;
+  castHaste?: number;
 }
 
 export interface Attributes {

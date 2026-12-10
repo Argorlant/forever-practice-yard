@@ -68,13 +68,14 @@ const PROT_BAR = bar(['holyStrike', 'judgement', 'holyShield', 'consecration', '
 const SHOCK_BAR = bar(['holyShock', 'holyStrike', 'judgement', 'sealOfCommand', 'divineFavor', 'consecration', 'exorcism', 'hammerOfWrath',
   'attack', 'sealOfRighteousness', 'manaPotion', 'layOnHands']);
 
-const WS = 'wowsims/forever';
+export const WS = 'wowsims/forever';
 /** A build with no equivalent in WoWSims Forever: it stays, for whoever practises it. */
 const COMMUNITY = 'community, from gunba/wow-forever-sim, re-spent for the Oct 30 trees';
 export const BUILDS: Build[] = [
   // WoWSims 4269136: Reverence's 2 points go into Precision 3/3.
   { id: 'ret', spec: 'ret', name: 'Retribution (Unsealed Wrath)', talentString: '050050002-503-05233011201301351', source: WS, stats: RET_STATS, bar: RET_BAR, options: { ...gearOptions('paladin-ret') } },
-  { id: 'prot', spec: 'prot', name: 'Protection', talentString: '050050002-05302102213301531-502', source: WS, stats: PROT_STATS, bar: PROT_BAR, tank: true, options: { ...gearOptions('paladin-prot') } },
+  // WoWSims 0bc8bf0's defaults.siml (7ffe5bc9a): the Holy tree empty, Toughness 3, Anticipation 5, Conviction 3, Sanctified Judgement 3.
+  { id: 'prot', spec: 'prot', name: 'Protection', talentString: '-05302102313501531-50233000201', source: WS, stats: PROT_STATS, bar: PROT_BAR, tank: true, options: { ...gearOptions('paladin-prot') } },
   { id: 'prot-shieldsworn', spec: 'prot', name: 'Protection (Shieldsworn), deeper', talentString: '-55302102513501531-0522', source: COMMUNITY, stats: GS_PROT_STATS, bar: PROT_BAR, tank: true, options: { mana: 4000, spirit: 100, mp5: 0 } },
   { id: 'shockadin', spec: 'shock', name: 'Shockadin', talentString: '05025210221001--0523330110130035', source: WS, stats: SHOCK_STATS, bar: SHOCK_BAR, options: { ...gearOptions('paladin-shock') } },
 ];

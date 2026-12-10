@@ -50,8 +50,9 @@ export const DATA = {
   spellMiss: 17,
   mindBlast: { mana: 350, cast: 1.5, cooldown: 8, min: 477, max: 504, coeff: 0.429 },
   mindFlay: { mana: 205, duration: 3, ticks: 3, tick: 130, coeff: 0.167, range: 20 },
-  // Oct 15: Improved Mind Flay makes each tick 10/20% stronger than the one before (gs compounds it: x1.0/1.2/1.44 at 2/2).
-  improvedMindFlay: 0.1,
+  // Improved Mind Flay by rank: each tick 18/35% stronger than the one before, compounded (x1 / 1.35 / 1.8225 at 2/2;
+  // WoWSims 0bc8bf0, a04bfc517: curve {10, 20} -> {18, 35}).
+  improvedMindFlay: [0, 0.18, 0.35],
   // Oct 15, Shadow row 4: Mind Blast and a full Mind Flay raise Spirit 3% per point for 10 sec.
   darkInspiration: { duration: 10, spirit: 0.03 },
   shadowWordPain: { mana: 470, ticks: 6, period: 3, tick: 127, coeff: 0.2 },
@@ -66,7 +67,7 @@ export const DATA = {
   holyFire: { mana: 255, cast: 3.5, min: 184, max: 232, coeff: 0.75, ticks: 5, period: 2, tick: 15, tickCoeff: 0.05 },
   holyNova: { mana: 750, min: 174, max: 200, coeff: 0.107, range: 10 },
   penance: { mana: 385, cooldown: 12, bolts: 3, duration: 2, damage: 92, coeff: 0.19, range: 36 },
-  shadowWeaving: { stacks: 5, duration: 15, perStack: 0.02 },
+  shadowWeaving: { stacks: 5, duration: 15, perStack: 0.03 },   // +3% a stack (WoWSims 0bc8bf0, a04bfc517; was 2%)
   holyPurpose: 10,
   manaPotion: { min: 1350, max: 2250, cooldown: 120 },
   spirit: 145,

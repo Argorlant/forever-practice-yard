@@ -5,7 +5,7 @@
 import type { Combat, Incoming } from '../../engine/combat';
 import type { Ability, Hit, Outcome, Unit } from '../../engine/types';
 import { DATA } from './data';
-import { talentsFor, type PaladinSpec, type Talents } from './talents';
+import { WS, buildById, talentsFor, type PaladinSpec, type Talents } from './talents';
 
 export const D = DATA;
 export const roll = (c: Combat, pct: number) => c.random() * 100 < pct;
@@ -130,7 +130,7 @@ function sealProc(c: Combat, t: Unit, seal: SealId, opts: { stored?: boolean } =
     const amount = holyDamage(c, t, 'sealOfCommand', c.weaponDamage('main') * k.weapon, k.coeff, outcome);
     c.deal({ target: t, source: 'sealOfCommand', outcome, school: 'holy', amount, white: false });
   } else {
-    // Seal of Fury: a little Holy damage; with a shield, half of it becomes an absorb.
+    // Seal of Fury: a little Holy damage; with a shield, all of it becomes an absorb (half before build 71309, WoWSims 0bc8bf0).
     const f = D.sealOfFury;
     const outcome: Outcome = roll(c, c.critChance('sealOfFury')) ? 'crit' : 'hit';
     const amount = holyDamage(c, t, 'sealOfFury', f.damage, f.coeff, outcome);
@@ -181,8 +181,8 @@ function judge(c: Combat, u: Unit): void {
   const seal = currentSeal(c)!;
   const sj = T(c).sanctifiedJudgement;
   if (sj && roll(c, [0, 33, 66, 100][sj])) {
-    // A share of the seal's base cost with its percent cost cut added on top, not taken off (gs Oct 21, measured).
-    const back = D[seal].mana * 0.2 * sj * (1 + 0.02 * T(c).benediction);
+    // 20 % a point of what the seal costs after Benediction (WoWSims 0bc8bf0, e39b82831, EV-0063).
+    const back = c.cost(c.ability(seal)!) * 0.2 * sj;
     c.addResource(back);
     c.count('sanctifiedMana', back);
   }
@@ -233,7 +233,7 @@ export const ABILITIES: Ability[] = [
     `Your white swings can deal ${D.sealOfCommand.weapon * 100}% of weapon damage as Holy damage: ${D.sealOfCommand.ppm} procs per minute (slow weapons proc more per swing), 1 sec internal cooldown.`,
     talent('sealOfCommand', 'Seal of Command')),
   seal('sealOfFury', D.sealOfFury.mana,
-    `Every landed white swing deals ${D.sealOfFury.damage} Holy damage plus spell power; with a shield, half of it becomes an absorb shield. Judgement of Fury taunts.`),
+    `Every landed white swing deals ${D.sealOfFury.damage} Holy damage plus spell power; with a shield, all of it becomes an absorb shield. Judgement of Fury taunts.`),
   {
     id: 'judgement', name: 'Judgement', icon: 'judgement', gcd: 0, target: 'enemy', range: D.judgement.range,
     animation: 'cast',
@@ -241,7 +241,7 @@ export const ABILITIES: Ability[] = [
     cooldown: (c) => D.judgement.cooldown - T(c).improvedJudgement,
     requirements: (c) => (currentSeal(c) ? null : 'You have no seal to judge'),
     usable: (c) => !!currentSeal(c),
-    description: (c) => `Unleashes your seal on the target; in WoW Forever the seal stays up. Off the global cooldown. They deal Holy damage: Command on the melee table, Righteousness and Fury on the ranged table since client 70938 (the same miss and crit in the yard: never dodged or parried, crits for double); Fury also taunts.${T(c).sanctifiedJudgement ? ` Sanctified Judgement gives back ${20 * T(c).sanctifiedJudgement}% of your seal's cost.` : ''}`,
+    description: (c) => `Unleashes your seal on the target; in WoW Forever the seal stays up. Off the global cooldown. They deal Holy damage: Command on the melee table, Righteousness and Fury on the ranged table since client 70938 (the same miss and crit in the yard: never dodged or parried, crits for double); Fury also taunts.${T(c).sanctifiedJudgement ? ` Sanctified Judgement gives back ${20 * T(c).sanctifiedJudgement}% of your seal's cost after Benediction.` : ''}`,
     use: (c, t) => {
       judge(c, t!);
       c.count('judgements');
@@ -359,7 +359,7 @@ export const ABILITIES: Ability[] = [
     animation: 'cast',
     cost: (c) => (c.aura(c.player, 'righteousFury') ? 0 : instant(D.righteousFury.mana)(c)),
     highlight: (c) => !!c.aura(c.player, 'righteousFury'),
-    description: (c) => `Your Holy damage causes ${Math.round((D.righteousFury.holyThreat - 1) * 100)}% more threat for 30 min.${T(c).improvedRighteousFury ? ` Improved Righteous Fury: you take ${3 * T(c).improvedRighteousFury}% less damage while it is up.` : ''} Press again to turn it off.`,
+    description: (c) => `All your threat is ${Math.round((D.righteousFury.threat - 1) * 100)}% higher, and your Holy damage's ${Math.round((D.righteousFury.holyThreat - 1) * 100)}% more on top, for 30 min.${T(c).improvedRighteousFury ? ` Improved Righteous Fury: you take ${Math.round(100 * D.improvedRighteousFury * T(c).improvedRighteousFury)}% less damage while it is up.` : ''} Press again to turn it off.`,
     use: (c) => {
       if (c.aura(c.player, 'righteousFury')) { c.removeAura(c.player, 'righteousFury'); return; }
       righteousFury(c);
@@ -444,7 +444,9 @@ function righteousFury(c: Combat): void {
   const irf = T(c).improvedRighteousFury;
   c.applyAura(c.player, {
     id: 'righteousFury', name: 'Righteous Fury', icon: 'righteousFury', duration: r.duration,
-    schoolThreat: { holy: r.holyThreat }, damageTaken: irf ? 1 - 0.03 * irf : undefined,   // 3 % a point since Oct 30
+    // All threat +80 % on top of Holy's +90 %: A_MOD_THREAT multiplies (WoWSims 0bc8bf0, build 71309). Improved Righteous
+    // Fury: 4 % less damage taken a point since build 71309 (3 % before).
+    threat: r.threat, schoolThreat: { holy: r.holyThreat }, damageTaken: irf ? 1 - D.improvedRighteousFury * irf : undefined,
   });
 }
 
@@ -463,7 +465,21 @@ export function prepare(c: Combat): void {
   // Conviction: +2 % crit per point with attacks and spells since Oct 30 (Holy Power adds healing crit only now).
   c.mod.crit = 2 * t.conviction;
   c.mod.spellCrit = 2 * t.conviction;
+  // Conviction's crit does not reach Hammer of Wrath, Judgement of Righteousness or Judgement of Fury while a melee weapon
+  // is equipped; Judgement of Command keeps it (WoWSims 0bc8bf0, EV-0249).
+  for (const id of ['hammerOfWrath', 'judgementOfRighteousness', 'judgementOfFury']) c.mod.critFor[id] = -2 * t.conviction;
   c.mod.hit = t.precision;
+  // WoWSims' sheets leave talents out, so Toughness's armor, Anticipation's defense and Divine Strength's Strength go on top
+  // (WoWSims 0bc8bf0); the older sims' sheet already counts them. Attributes come from your sheet, else the build's own
+  // sheet's; a sheet without them gets no Strength, and all its armor counts as the items'.
+  const b = buildById(c.options.build, specOf(c));
+  if (b.source === WS) {
+    const a = c.stats.attributes ?? b.stats.attributes;
+    // Toughness raises the armor from items, not Agility's 2 a point.
+    if (c.stats.tank) c.mod.tankArmorFlat += Math.max(0, c.stats.tank.armor - 2 * (a?.agility ?? 0)) * D.toughness * t.toughness;
+    c.mod.tankDefense += D.anticipation * t.anticipation;
+    c.mod.attackPower += (a?.strength ?? 0) * D.divineStrength * t.divineStrength * D.strengthAp;
+  }
   // Two-Handed Weapon Specialization: +2 % Physical and Holy damage per point (Holy since build 70755, in holyDamage) and
   // 7/14/20 % less threat with a two-hander. One-Handed Weapon Specialization is gone.
   const twoHand = twoHanded(c) ? t.twoHandedWeaponSpecialization : 0;
@@ -595,9 +611,10 @@ export function chances(c: Combat): { title: string; rows: [string, string][] }[
   if (tl.shieldSpecialization) procs.push([`Shield Specialization: ${D.shieldSpecialization.manaPct * 100}% of your mana on a block`, `${50 * tl.shieldSpecialization}%, 3 s cooldown${tl.shieldsworn ? '; Shieldsworn Holy Strikes skip the cooldown' : ''}`]);
   if (c.raid.has('judgementOfWisdom')) procs.push(['Judgement of Wisdom: +59 mana', '50% per landed hit or direct spell']);
   const spells: [string, string][] = [
-    ['Seal procs, Judgements, Holy Strike: crit (melee table)', pct(c.critChance('sealOfRighteousness'))],
+    [`Seal procs, ${tl.conviction ? 'Judgement of Command' : 'Judgements'}: crit (melee table)`, pct(c.critChance('sealOfRighteousness'))],
     ['Holy Strike crit', pct(c.critChance('holyStrike'))],
   ];
+  if (tl.conviction) spells.push(['Hammer of Wrath, Judgements of Righteousness and Fury: crit (Conviction does not reach them)', pct(c.critChance('judgementOfRighteousness'))]);
   if (tl.holyShock) {
     spells.push(['Holy Shock: miss / crit', `${pct(Math.max(0, r.spellMiss - hit - divineHit(c)))} / ${pct(c.spellCritChance())} (Divine Favor: 100%)`]);
   }

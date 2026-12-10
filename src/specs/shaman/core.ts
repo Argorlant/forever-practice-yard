@@ -36,6 +36,13 @@ export const maelstromStacks = (c: Combat) => c.aura(c.player, 'maelstromWeapon'
 const maelstromCut = (c: Combat) => (T(c).maelstromWeapon ? Math.min(1, D.maelstromWeapon.cut * maelstromStacks(c)) : 0);
 const maelstromPpm = (c: Combat) => D.maelstromWeapon.ppm[Math.max(0, T(c).maelstromWeapon - 1)];
 
+/**
+ * Spell hit: gear and Tidal Focus (melee shares them), plus Maelstrom Weapon's 1/3/5/7/9 % for spells alone (WoWSims
+ * 0bc8bf0, build 71309).
+ */
+export const spellHitChance = (c: Combat) => c.totalHit() + (T(c).maelstromWeapon ? D.maelstromWeapon.spellHit[T(c).maelstromWeapon - 1] : 0);
+const spellMissChance = (c: Combat) => Math.max(0, D.spellMiss - spellHitChance(c));
+
 function cost(id: string, base: number) {
   return (c: Combat) => {
     const tl = T(c);
@@ -45,6 +52,9 @@ function cost(id: string, base: number) {
     if ((SHOCKS.includes(id) || id === 'lightningShield') && tl.shamanisticFocus) cut += 0.45;
     if (TOTEMS.includes(id)) cut += 0.05 * tl.totemicFocus;
     let m = base * Math.max(0, 1 - cut);
+    // Call of Thunder halves Lightning Bolt's and Chain Lightning's mana, after Convection: WoWSims multiplies cost
+    // percentages (0bc8bf0, build 71309).
+    if ((id === 'lightningBolt' || id === 'chainLightning') && tl.callOfThunder) m *= 1 - D.callOfThunder.cost;
     if (id === 'lightningBolt') m *= 1 - maelstromCut(c);
     return Math.round(m);
   };
@@ -82,7 +92,7 @@ function spellHit(c: Combat, t: Unit, id: string, school: School, base: number, 
   opts: { charge?: boolean; scale?: number; direct?: boolean } = {}): { outcome: Outcome; amount: number } {
   const tl = T(c);
   const thunder = tl.callOfThunder && (id === 'lightningBolt' || id === 'chainLightning' || id === 'lightningOverload') ? D.callOfThunder.crit : 0;
-  const outcome: Outcome = roll(c, Math.max(0, D.spellMiss - c.totalHit())) ? 'resist' : roll(c, c.spellCritChance() + thunder) ? 'crit' : 'hit';
+  const outcome: Outcome = roll(c, spellMissChance(c)) ? 'resist' : roll(c, c.spellCritChance() + thunder) ? 'crit' : 'hit';
   let amount = 0;
   if (outcome !== 'resist') {
     let m = spellMult(c, t, id) * (opts.scale ?? 1);
@@ -190,7 +200,7 @@ function totem(id: string, auraId: string, slot: Slot, name: string, mana: numbe
 }
 
 function totemAttack(c: Combat, u: Unit, id: string, base: number, coeff: number): void {
-  const outcome: Outcome = roll(c, Math.max(0, D.spellMiss - c.totalHit())) ? 'resist' : roll(c, c.spellCritChance()) ? 'crit' : 'hit';
+  const outcome: Outcome = roll(c, spellMissChance(c)) ? 'resist' : roll(c, c.spellCritChance()) ? 'crit' : 'hit';
   const amount = outcome === 'resist' ? 0 : Math.max(1, Math.round((base + coeff * c.spellPowerFor('fire')) * spellMult(c, u, id)
     * (outcome === 'crit' ? elementalFury(c) : 1)));
   c.deal({ target: u, source: id, outcome, school: 'fire', amount, white: false });
@@ -220,10 +230,14 @@ export const ABILITIES: Ability[] = [
     castTime: castTime((c) => (D.lightningBolt.cast - alacrity(c) - mastery(c)) * (1 - maelstromCut(c))),
     resetsSwing: true,
     highlight: (c) => T(c).maelstromWeapon > 0 && maelstromStacks(c) >= D.maelstromWeapon.max,
-    description: (c) => `A ${(D.lightningBolt.cast - alacrity(c)).toFixed(1)} sec cast: ${D.lightningBolt.min}-${D.lightningBolt.max} Nature damage plus ${Math.round(D.lightningBolt.coeff * 100)}% of spell damage.${T(c).maelstromWeapon ? ' Each Maelstrom Weapon stack makes it faster and cheaper; at 5 stacks it is instant and free.' : ''}${T(c).lightningOverload ? ' Lightning Overload can cast a free copy for half damage.' : ''} A hardcast restarts your melee swing.`,
+    description: (c) => `A ${(D.lightningBolt.cast - alacrity(c)).toFixed(1)} sec cast: ${D.lightningBolt.min}-${D.lightningBolt.max} Nature damage plus ${Math.round(D.lightningBolt.coeff * 100)}% of spell damage.${T(c).callOfThunder ? ' Call of Thunder halves its mana.' : ''}${T(c).maelstromWeapon ? ` Each Maelstrom Weapon stack makes it faster and cheaper and adds ${Math.round(100 * D.maelstromWeapon.damage[T(c).maelstromWeapon - 1])}% damage; at 5 stacks it is instant and free.` : ''}${T(c).lightningOverload ? ' Lightning Overload can cast a free copy for half damage.' : ''} A hardcast restarts your melee swing.`,
     use: (c, t) => {
       const u = t!;
       const l = D.lightningBolt;
+      // Each Maelstrom Weapon stack adds 3/6/9/12/15 % (by rank) to the bolt's damage, set at the cast before the stacks
+      // come off: the Overload copy gets none (WoWSims 0bc8bf0, EV-0264).
+      const mw = T(c).maelstromWeapon;
+      const scale = mw ? 1 + D.maelstromWeapon.damage[mw - 1] * maelstromStacks(c) : 1;
       // A bolt that consumes five Maelstrom Weapon stacks keeps Clearcasting (WoWSims 4269136).
       const keep = maelstromStacks(c) >= D.maelstromWeapon.max;
       if (maelstromStacks(c)) {
@@ -232,7 +246,7 @@ export const ABILITIES: Ability[] = [
       }
       if (!keep) spendClearcasting(c, 'lightningBolt');
       const base = between(c, l.min, l.max);
-      if (hits(spellHit(c, u, 'lightningBolt', 'nature', base, l.coeff, { charge: true }).outcome)) overload(c, u, 'lightningBolt');
+      if (hits(spellHit(c, u, 'lightningBolt', 'nature', base, l.coeff, { charge: true, scale }).outcome)) overload(c, u, 'lightningBolt');
       rollClearcasting(c);
     },
   }),
@@ -243,8 +257,9 @@ export const ABILITIES: Ability[] = [
     cost: cost('chainLightning', D.chainLightning.mana), cooldown: (c) => (c.aura(c.player, 'elementalMastery') ? 0 : D.chainLightning.cooldown),
     castTime: castTime((c) => D.chainLightning.cast - alacrity(c)),
     resetsSwing: true,
-    highlight: (c) => !!c.aura(c.player, 'clearcasting'),
-    description: (c) => `A ${(D.chainLightning.cast - alacrity(c)).toFixed(1)} sec cast: ${D.chainLightning.min}-${D.chainLightning.max} Nature damage plus spell damage, then jumps to 2 more targets for 30% less each. 6 sec cooldown (none during Lightning Mastery). Best on Clearcasting (free).`,
+    // Elemental casts it whenever Lightning Mastery is down (WoWSims 0bc8bf0); Clearcasting makes it free.
+    highlight: (c) => !!c.aura(c.player, 'clearcasting') || (specOf(c) === 'elemental' && !c.aura(c.player, 'elementalMastery')),
+    description: (c) => `A ${(D.chainLightning.cast - alacrity(c)).toFixed(1)} sec cast: ${D.chainLightning.min}-${D.chainLightning.max} Nature damage plus spell damage, then jumps to 2 more targets for 30% less each. 6 sec cooldown (none during Lightning Mastery).${T(c).callOfThunder ? ' Call of Thunder halves its mana.' : ''} Clearcasting makes it free.`,
     use: (c, t) => {
       const u = t!;
       const k = D.chainLightning;
@@ -351,7 +366,7 @@ export const ABILITIES: Ability[] = [
     id: 'elementalMastery', name: 'Lightning Mastery', icon: 'cdn:spell_nature_unrelentingstorm', gcd: 0, target: 'self',
     cooldown: D.elementalMastery.cooldown,
     ...talent('lightningMastery', 'Lightning Mastery'),
-    description: () => `For ${D.elementalMastery.duration} sec Lightning Bolt casts 0.5 sec faster and Chain Lightning has no cooldown. Off the global cooldown; 3 min cooldown.`,
+    description: () => `For ${D.elementalMastery.duration} sec Lightning Bolt casts 0.5 sec faster and Chain Lightning has no cooldown. Off the global cooldown; ${D.elementalMastery.cooldown / 60} min cooldown.`,
     use: (c) => {
       c.applyAura(c.player, { id: 'elementalMastery', name: 'Lightning Mastery', icon: 'cdn:spell_nature_unrelentingstorm', duration: D.elementalMastery.duration });
       c.clearCooldown('chainLightning');
@@ -396,7 +411,8 @@ export const ABILITIES: Ability[] = [
   totem('strengthOfEarthTotem', 'strengthOfEarthTotem', 'earth', 'Strength of Earth Totem', D.strengthOfEarthTotem.mana,
     () => '+42 Strength (+84 attack power) for 5 min.', () => ({ attackPower: D.strengthOfEarthTotem.ap })),
   totem('stoneskinTotem', 'stoneskinTotem', 'earth', 'Stoneskin Totem', D.stoneskinTotem.mana,
-    () => 'Physical hits on you deal 30 less damage, for 5 min (here about 1% of the dummy\'s hits).', () => ({ damageTaken: 0.99 })),
+    (c) => `Physical hits on you deal 30 less damage, for 5 min (here about ${(100 * D.stoneskinTotem.reduction / Math.max(1, c.enemyMeanHit())).toFixed(1)}% of the dummy's mean hit).`,
+    (c) => ({ damageTaken: Math.max(0, 1 - D.stoneskinTotem.reduction / Math.max(1, c.enemyMeanHit())) })),
   totem('graceOfAirTotem', 'graceOfAirTotem', 'air', 'Grace of Air Totem', D.graceOfAirTotem.mana,
     () => `+77 Agility (+${D.graceOfAirTotem.crit.toFixed(1)}% melee crit) for 5 min. Since Oct 15 it stacks with another shaman's Windfury Totem; you still drop one Air totem, so with your own Windfury Weapon this is yours.`,
     () => ({ crit: D.graceOfAirTotem.crit })),
@@ -428,14 +444,20 @@ export function prepare(c: Combat): void {
   const tl = T(c);
   const p = c.player;
   totemSpots.set(c, {});
-  p.maxResource = Math.max(1, Number(c.options.mana ?? 4000));
+  const mana = Number(c.options.mana ?? 4000);
+  const ws = build(c).source === WS;
+  // WoWSims' sheets leave talents out: Ancestral Knowledge's +2 % Intellect a point goes on top, as mana and spell crit
+  // (WoWSims 0bc8bf0). It is a share of your sheet's Intellect, else the build's own sheet's; a sheet without it gets none.
+  const sheetIntellect = (c.stats.attributes ?? build(c).stats.attributes)?.intellect ?? 0;
+  const knowledge = ws ? sheetIntellect * D.ancestralKnowledge * tl.ancestralKnowledge : 0;
+  p.maxResource = Math.max(1, mana + Math.round(knowledge * D.perIntellect.mana));
   p.regenPerSecond = 0;
   c.manaLocked = !!c.options.lockMana;
   // Thundering Strikes: crit for every attack and spell. Tidal Focus: melee and spell hit.
   c.mod.crit += tl.thunderingStrikes;
-  c.mod.spellCrit += tl.thunderingStrikes;
-  // WoWSims' sheets leave out talents, so these two read its Intellect from the mana (1240 + 15 x Intellect); the older sheets already count them.
-  const intellect = build(c).source === WS ? Math.max(0, (p.maxResource - 1240) / 15) : 0;
+  c.mod.spellCrit += tl.thunderingStrikes + knowledge * D.perIntellect.spellCrit;
+  // These two read the sheet's Intellect from the mana (1240 + 15 x Intellect), plus Ancestral Knowledge's; the older sheets already count them.
+  const intellect = ws ? Math.max(0, (mana - 1240) / 15) + knowledge : 0;
   c.mod.attackPower += intellect * D.mentalDexterity[tl.mentalDexterity];
   c.mod.spellPower += intellect * D.mentalQuickness[tl.mentalQuickness];
   c.mod.hit += tl.tidalFocus;
@@ -496,7 +518,7 @@ export function prepare(c: Combat): void {
     // Flametongue Weapon: Fire damage on every landed hit, scaled by weapon speed.
     if (kind === 'flametongue') {
       const f = D.flametongueWeapon;
-      const outcome: Outcome = roll(c, Math.max(0, D.spellMiss - c.totalHit())) ? 'resist' : roll(c, c.spellCritChance()) ? 'crit' : 'hit';
+      const outcome: Outcome = roll(c, spellMissChance(c)) ? 'resist' : roll(c, c.spellCritChance()) ? 'crit' : 'hit';
       const amount = outcome === 'resist' ? 0 : Math.round((f.perSpeed * c.stats.mainHand.speed + f.coeff * c.spellPowerFor('fire')) * (1 + 0.05 * ew)
         * (outcome === 'crit' ? c.rules.spellCritMultiplier : 1));
       c.deal({ target: h.target, source: 'flametongueWeapon', outcome, school: 'fire', amount, white: false });
@@ -532,7 +554,7 @@ export function prepare(c: Combat): void {
   c.registerSource('lightningOverload', 'Lightning Overload', 'lightningOverload');
   c.registerSource('lightningShield', 'Lightning Shield', 'lightningShield');
   c.trackedTargetAuras.push('flameShock', 'stormstrike');
-  c.trackedAuras.push('searingTotem', 'magmaTotem', 'flurry', 'elementalDevastation');
+  c.trackedAuras.push('searingTotem', 'magmaTotem', 'flurry', 'elementalDevastation', 'elementalMastery');
 }
 
 // ------------------------------------------------------- practice helpers
@@ -550,7 +572,7 @@ export function chances(c: Combat): { title: string; rows: [string, string][] }[
   }
   if (c.raid.has('judgementOfWisdom')) procs.push(['Judgement of Wisdom: +59 mana', '50% per landed hit or direct spell']);
   const rows: [string, string][] = [
-    ['Spell miss (17% minus hit)', pct(Math.max(0, D.spellMiss - c.totalHit()))],
+    [`Spell miss (17% minus hit${tl.maelstromWeapon ? `; Maelstrom Weapon +${D.maelstromWeapon.spellHit[tl.maelstromWeapon - 1]}% for spells` : ''})`, pct(spellMissChance(c))],
     ['Spell crit', pct(c.spellCritChance())],
     ['Spell crit damage', `${elementalFury(c).toFixed(1)}x`],
   ];

@@ -58,9 +58,11 @@ export function omen(c: Combat, speed: number, opts: { mult?: number; icd?: numb
 export const clearcasting = (c: Combat) => !!c.aura(c.player, 'clearcasting');
 /** Spends Clearcasting (when the ability was free because of it). */
 export function useClearcasting(c: Combat): void {
-  // Poised is spent by the same strikes.
-  c.removeAura(c.player, 'poised');
-  if (!clearcasting(c)) return;
+  // Poised is spent by the same strikes, except a cast Clearcasting makes free, which keeps it (WoWSims 0bc8bf0, EV-0252).
+  if (!clearcasting(c)) {
+    c.removeAura(c.player, 'poised');
+    return;
+  }
   c.removeAura(c.player, 'clearcasting');
   c.count('clearcastingUsed');
 }
@@ -72,9 +74,10 @@ export const freeWithClearcasting = (base: (c: Combat) => number) => (c: Combat)
  * A bleed: ticks ignore armor, can crit and re-read attack power each tick
  * (Forever client flag). Rend and Tear counts (the target is bleeding),
  * Genesis adds 2 % periodic damage per point (1 % before the Oct 30 hotfix).
+ * `source` names the ticks apart from the hit when they threaten differently (Lacerate).
  */
 export function bleed(c: Combat, t: Unit, id: string, name: string, ticks: number, period: number,
-  perTick: (cc: Combat, stacks: number) => number, opts: { genesis?: number; stacks?: number } = {}): void {
+  perTick: (cc: Combat, stacks: number) => number, opts: { genesis?: number; stacks?: number; source?: string } = {}): void {
   const genesis = 1 + 0.02 * (opts.genesis ?? 0);   // 2 % a point since the Oct 30 hotfix (was 1 %)
   c.applyAura(t, {
     id, name, icon: id, duration: ticks * period, period, bleed: true, stacks: opts.stacks,
@@ -82,7 +85,7 @@ export function bleed(c: Combat, t: Unit, id: string, name: string, ticks: numbe
       const crit = cc.rollTickCrit(cc.critChance(id));
       const mult = cc.mod.physicalDamage * cc.auraProduct('damageDone') * (cc.mod.damageFor[id] ?? 1) * (1 + cc.mod.vsBleeding) * genesis;
       const amount = Math.round(perTick(cc, a.stacks ?? 1) * mult * (crit ? cc.mod.critMultiplierFor[id] ?? cc.rules.critMultiplier : 1));
-      cc.deal({ target: t, source: id, outcome: crit ? 'crit' : 'hit', school: 'physical', amount, white: false, periodic: true });
+      cc.deal({ target: t, source: opts.source ?? id, outcome: crit ? 'crit' : 'hit', school: 'physical', amount, white: false, periodic: true });
     },
   });
 }

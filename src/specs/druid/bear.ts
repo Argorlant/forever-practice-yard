@@ -17,6 +17,8 @@ const T = (c: Combat): Talents => talentsFor(c.options.build, 'bear', c.options.
 
 const RAGE_POTION = { min: 45, max: 75, ap: 120, duration: 20, cooldown: 120 };
 const THREAT_PER_RAGE = 5;
+/** The damage source of Lacerate's ticks, which threaten for their own multiple. */
+const LACERATE_TICKS = 'lacerateBleed';
 
 // ------------------------------------------------------------------- rage
 /** Rage from abilities and talents also makes threat: 5 per rage, times Bear Form's threat when it arrives (gs Oct 21). */
@@ -50,6 +52,8 @@ function strike(c: Combat, t: Unit, id: string, base: number, opts: { refund?: b
 }
 
 const lacerateStacks = (c: Combat, t: Unit | null) => (t ? c.aura(t, 'lacerate')?.stacks ?? 0 : 0);
+/** Idol of Brutality's 2 rage off Maul and Swipe. */
+const brutality = (c: Combat) => (c.options.idolOfBrutality ? D.idolOfBrutality.rage : 0);
 
 // ------------------------------------------------------------- abilities
 const abilities: Ability[] = [
@@ -57,7 +61,7 @@ const abilities: Ability[] = [
   {
     id: 'maul', name: 'Maul', icon: 'maul', gcd: 0, target: 'enemy', range: 'melee', onNextSwing: true,
     animation: 'cross',
-    cost: freeWithClearcasting((c) => D.maul.cost - T(c).ferocity),
+    cost: freeWithClearcasting((c) => D.maul.cost - T(c).ferocity - brutality(c)),
     description: () => `Your next swing deals weapon damage plus ${D.maul.bonus} and extra threat. Pressing it again does not cancel it. The rage is spent when it lands, and that swing gives no rage.`,
     use: (c, t) => {
       useClearcasting(c);
@@ -96,13 +100,17 @@ const abilities: Ability[] = [
       if (on) {
         on.stacks = stacks;
         c.setAuraEnd(u, 'lacerate', c.t + D.lacerate.duration);
-      } else bleed(c, u, 'lacerate', 'Lacerate', D.lacerate.duration / D.lacerate.period, D.lacerate.period, (_cc, n) => D.lacerate.tick * n, { genesis: T(c).genesis, stacks });
+      } else {
+        // The ticks threaten apart from the hit (WoWSims 0bc8bf0): they deal under their own name.
+        bleed(c, u, 'lacerate', 'Lacerate', D.lacerate.duration / D.lacerate.period, D.lacerate.period, (_cc, n) => D.lacerate.tick * n,
+          { genesis: T(c).genesis, stacks, source: LACERATE_TICKS });
+      }
     },
   },
   {
     id: 'swipe', name: 'Swipe', icon: 'swipe', gcd: D.bearGcd, target: 'enemy', range: 'melee', needsFacing: false,
     animation: 'hook',
-    cost: freeWithClearcasting((c) => D.swipe.cost - T(c).ferocity),
+    cost: freeWithClearcasting((c) => D.swipe.cost - T(c).ferocity - brutality(c)),
     description: (c) => `Swipe up to ${D.swipe.targets} nearby enemies for ${Math.round(D.swipe.base + D.swipe.apRatio * c.attackPower())} (${D.swipe.base} plus ${D.swipe.apRatio * 100}% of attack power).`,
     use: (c, t) => {
       useClearcasting(c);
@@ -219,12 +227,19 @@ function prepare(c: Combat): void {
     const wild = heartOfTheWild(c, t.heartOfTheWild, b.stats);
     p.maxHealth = p.health = p.maxHealth + Math.round(wild.stamina * D.perAttribute.staminaHealth);
     c.mod.attackPower += predatoryStrikes(t.predatoryStrikes);
+    // Feral Swiftness's and Natural Reaction's dodge, and Thick Hide's base armor by level and by defense above 300,
+    // which Dire Bear Form multiplies (WoWSims 0bc8bf0 applyThickHide).
+    c.mod.tankDodge = D.feralSwiftness.dodge * t.feralSwiftness + D.naturalReaction.dodge * t.naturalReaction;
+    const th = D.thickHide;
+    const defense = Math.max(0, (c.stats.tank?.defense ?? b.stats.tank?.defense ?? 300) - 300);
+    c.mod.tankArmorFlat = th.direBear * t.thickHide * (th.perLevel * th.level + th.perDefense * defense);
   }
 
   c.mod.crit = 3 * t.sharpenedClaws + 2 * t.naturesMajesty;
   c.mod.hit = 2 * t.naturesReach;
   c.mod.threat = D.bearThreat;
-  c.mod.threatFor = { maul: D.maul.threat, primalBite: D.primalBite.threat, lacerate: D.lacerate.threat, swipe: D.swipe.threat };
+  c.mod.threatFor = { maul: D.maul.threat, primalBite: D.primalBite.threat, lacerate: D.lacerate.threat, [LACERATE_TICKS]: D.lacerate.tickThreat, swipe: D.swipe.threat };
+  c.registerSource(LACERATE_TICKS, 'Lacerate (bleed)', 'lacerate');
   c.mod.physicalDamage = 1 + 0.02 * t.naturalist;   // Naturalist 2 % a point since the Oct 30 hotfix
   c.mod.vsBleeding = 0.03 * t.rendAndTear;
   c.mod.damageFor = { maul: 1 + 0.05 * t.savageFury, swipe: (1 + 0.05 * t.savageFury) * (1 + 0.1 * t.feralInstinct) };
@@ -281,14 +296,18 @@ function suggest(c: Combat): string | null {
   const rage = p.resource;
   const ready = (id: string) => c.cooldownLeft(id).left === 0 && (c.ability(id)?.usable?.(c) ?? true);
   const cost = (id: string) => c.cost(c.ability(id)!);
+  // The prepull (WoWSims 0bc8bf0): Enrage at -10 s, its only use now, and Maul queued at -0.15 s for the first swing.
+  // Out of combat stands for before the pull, as the yard's countdown is not the rotation's to read.
+  if (!p.inCombat) {
+    if (ready('druidEnrage')) return 'druidEnrage';
+    if (c.inRange(t) && !c.queuedSwing && rage >= cost('maul')) return 'maul';
+  }
   if (!p.autoAttacking && c.inRange(t)) return 'attack';
   const health = c.playerHealthLocked ? 1 : p.health / p.maxHealth;
   if (health <= 0.6 && ready('barkskin')) return 'barkskin';
-  // WoWSims Forever's single-target Bear list (c5b3805).
-  if (health < 0.25 && ready('frenziedRegeneration')) return 'frenziedRegeneration';
+  // WoWSims Forever's single-target Bear list (0bc8bf0).
+  if (health <= 0.28 && ready('frenziedRegeneration')) return 'frenziedRegeneration';
   const bite = tl.primalBite && ready('primalBite');
-  // Enrage when the global cooldown is up and Lacerate is short of rage.
-  if (p.inCombat && tl.lacerate && p.gcdEnd <= c.t && ready('druidEnrage') && rage < cost('lacerate')) return 'druidEnrage';
   if (faerieFireLeft(c, t) <= 0 && ready('faerieFire')) return 'faerieFire';
   const lac = c.aura(t, 'lacerate');
   // Demoralizing Shout from the raid does the same job.
@@ -296,11 +315,14 @@ function suggest(c: Combat): string | null {
   for (const a of t.auras.values()) if (a.apReduction) demoLeft = Math.max(demoLeft, a.end - c.t);
   if (demoLeft <= 0 && rage >= cost('demoralizingRoar')) return 'demoralizingRoar';
   // Maul is off the global cooldown: it goes in while the rest waits, leaving rage for a Primal Bite about to come up.
-  const maul = !c.queuedSwing && rage >= 20 && (!tl.primalBite || c.cooldownLeft('primalBite').left > 1.5 || rage - cost('maul') >= cost('primalBite'));
+  // Its cost is the only floor since 0bc8bf0 (the 20 rage minimum is gone).
+  const maul = !c.queuedSwing && rage >= cost('maul') && (!tl.primalBite || c.cooldownLeft('primalBite').left > 1.5 || rage - cost('maul') >= cost('primalBite'));
   if (maul && p.gcdEnd > c.t) return 'maul';
   if (bite && rage >= cost('primalBite')) return 'primalBite';
   if (others(c, t).length >= 1 && lac && rage >= cost('swipe')) return 'swipe';
   if (tl.lacerate && rage >= cost('lacerate')) return 'lacerate';
+  // Without the Lacerate talent Swipe is the filler (WoWSims 0bc8bf0, 829fd7932).
+  if (!tl.lacerate && rage >= cost('swipe')) return 'swipe';
   return maul ? 'maul' : null;
 }
 
@@ -311,7 +333,7 @@ function chances(c: Combat): { title: string; rows: [string, string][] }[] {
   const r = c.rules;
   const hit = c.totalHit();
   const tbl = c.enemyTable(c.target ?? c.targets[0]);
-  const avgHit = c.enemyAttacks.damage * (1 + 1 / 6 + c.enemyAttacks.ap / 2478);
+  const avgHit = c.enemyMeanHit();
   const procs: [string, string][] = [
     ['Clearcasting (Omen of Clarity): next ability free', `${pct(((D.omen.ppm * 2.5) / 60) * 100)} per landed hit, ${D.omen.icd} s cooldown (provisional)`],
   ];
@@ -381,23 +403,25 @@ export const druidBear: Spec = {
   specName: 'Feral Bear',
   resource: 'rage',
   tank: true,
-  tankDamage: 3000,
+  // WoWSims' raid target (0bc8bf0): a 6260 base swing.
+  tankDamage: 6260,
   form: () => 'bear',
   forms: { bear: { fur: 0x5a3b26, belly: 0x8a6a4a, eyes: 0xffd27a } },
   abilities,
   stats: BEAR_STATS,
   rules: BOSS_RULES,
-  builds: buildsFor('bear').map((b) => ({ id: b.id, label: buildLabel(b), name: b.name, source: b.source, talentString: b.talentString, stats: b.stats, bar: b.bar, tank: b.tank, trees: summary(talentsFor(b.id, 'bear')) })),
-  defaultOptions: { build: 'bear', wolfshead: true },
+  builds: buildsFor('bear').map((b) => ({ id: b.id, label: buildLabel(b), name: b.name, source: b.source, talentString: b.talentString, stats: b.stats, bar: b.bar, options: b.options, tank: b.tank, trees: summary(talentsFor(b.id, 'bear')) })),
+  defaultOptions: { build: 'bear', wolfshead: false, idolOfBrutality: true },
   options: [
     { key: 'wolfshead', name: 'Wolfshead Helm (+5 rage from Enrage)', kind: 'toggle' },
+    { key: 'idolOfBrutality', name: 'Idol of Brutality (Maul and Swipe cost 2 rage less)', kind: 'toggle' },
   ],
   sheet: { spellCrit: false, mainHand: 'Weapon (its DPS x 2.5 is your bear swing)' },
   bar: buildById('bear', 'bear').bar,
   welcome: 'Welcome to Feral Bear practice. The dummy hits back, so rage from damage taken, dodges and Frenzied Regeneration work as in the game. Primal Bite on cooldown, Lacerate as the filler and before its 5 stacks run out, Demoralizing Roar and Faerie Fire up, and Maul with spare rage.',
   help: `${CONTROLS}
-    Bear rage in WoW Forever is normalized: each landed white swing gives 11.25 rage (22.5 on a crit), every 2.5 sec. Misses, dodges, parries and the swing a Maul replaces give none. Hits you take give rage from their damage before armor and Barkskin (Forever's measured rule): about 27 for a normal hit from the default dummy, 55 for a crit, 41 for a crushing blow; a dodge gives none, except Natural Reaction's 5.
-    Maul replaces your next swing: press once to queue it; pressing again does not cancel it. Primal Bite has a 6 sec cooldown (Berserk is gone since the Oct 30 hotfix). Lacerate is a Feral talent since Oct 30; it stacks 5 times and its hit grows with the stacks.
+    Bear rage in WoW Forever is normalized: each landed white swing gives 11.25 rage (22.5 on a crit), every 2.5 sec. Misses, dodges, parries and the swing a Maul replaces give none. Hits you take give rage from their damage before armor and Barkskin (Forever's measured rule): about 55 for a normal hit from the default dummy (the sims' raid boss), 109 for a crit, 82 for a crushing blow; a dodge gives none, except Natural Reaction's 5.
+    Before the pull, Enrage (its only use in the sims' list now) and queue Maul for your first swing. Maul replaces your next swing: press once to queue it; pressing again does not cancel it. Primal Bite has a 6 sec cooldown (Berserk is gone since the Oct 30 hotfix). Lacerate is a Feral talent since Oct 30; it stacks 5 times and its hit grows with the stacks.
     The dummy attacks you: bears cannot parry or block, so dodge is your avoidance and crushing blows land 15% of the time. Your health is locked by default; unlock it to practice Frenzied Regeneration and Barkskin. Bear Form makes your damage cause 50% more threat.
     Clearcasting (Omen of Clarity) makes your next ability free. Blood Frenzy gives 5 rage on a crit, Natural Reaction 5 rage on a dodge.
     This is a practice tool: crit, proc and rage numbers follow WoW Forever; damage and threat are an approximation.`,

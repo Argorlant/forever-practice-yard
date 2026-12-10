@@ -29,8 +29,10 @@ const talent = (key: keyof Talents, name: string) => ({
 });
 
 const shredCost = (c: Combat) => D.shred.cost - 6 * T(c).shreddingAttacks;
-const clawCost = (c: Combat) => D.claw.cost - T(c).ferocity;
-const rakeCost = (c: Combat) => D.rake.cost - T(c).ferocity;
+/** Idol of Ferocity's 2 Energy off Claw and Rake. */
+const ferocityIdol = (c: Combat) => (c.options.idolOfFerocity ? D.idolOfFerocity.energy : 0);
+const clawCost = (c: Combat) => D.claw.cost - T(c).ferocity - ferocityIdol(c);
+const rakeCost = (c: Combat) => D.rake.cost - T(c).ferocity - ferocityIdol(c);
 const shiftingPowerMana = (c: Combat) => Math.round(D.shiftingPower.mana * (1 - 0.1 * T(c).naturalShapeshifter));
 const shiftingPowerCooldown = (c: Combat) => D.shiftingPower.cooldown - (c.options.howlingIdol ? 0.5 : 0);
 const shiftingPowerEnergy = (c: Combat) => D.shiftingPower.energy + (c.options.wolfshead ? 5 : 0);
@@ -297,8 +299,8 @@ function suggest(c: Combat): string | null {
   if (c.stealthed()) return 'ravage';
   if (!p.inCombat && ready('prowl')) return 'prowl';
   if (c.options.faerieFire && faerieFireLeft(c, t) <= 0 && ready('faerieFire')) return 'faerieFire';
-  // WoWSims Forever's single-target Cat list (c5b3805). The dummy does not die, so its fight-end Bites never come, and
-  // the fight is long: no short-fight Bite window. No Idol of Ferocity in the gear, so none of its tuning.
+  // WoWSims Forever's single-target Cat list (0bc8bf0). The dummy does not die, so its fight-end Bites never come, and
+  // the fight is long: no short-fight Bite window.
   const rip = c.aura(t, 'rip');
   const ripLeft = rip ? rip.end - c.t : 0;
   const cc = clearcasting(c);
@@ -306,28 +308,38 @@ function suggest(c: Combat): string | null {
   const shredding = tl.shreddingAttacks > 0;
   const behind = c.behind(t);
   const cost = (id: string) => c.cost(c.ability(id)!);
-  // A mid-fight Ferocious Bite (Predatory Discipline): 4 points with Blood Frenzy and 5 without, with Rip's 3 or 4 s
-  // left; it waits for 75 energy (45 on Clearcasting, 60 at 5 points or with two Blood Frenzy points and no Shredding
-  // Attacks), and builders pool for it meanwhile.
-  const biteWindow = !!tl.predatoryDiscipline && cp >= (bf ? 4 : 5) && ripLeft >= (bf ? 3 : 4);
-  const funded = cc ? energy >= 45 : energy >= 75 || ((cp >= 5 || (bf >= 2 && !shredding)) && energy >= 60);
+  // The Hybrid tunings: Ferocity with Idol of Ferocity worn, Howling when Shifting Power's cooldown is under 8 s (Howling
+  // Idol); both need Shifting Power and neither Blood Frenzy nor Shredding Attacks, Ferocity also Predatory Discipline.
+  const hybrid = !bf && !shredding && !!tl.shiftingPower;
+  const ferocityHybrid = hybrid && !!tl.predatoryDiscipline && !!c.options.idolOfFerocity;
+  const howlingHybrid = hybrid && shiftingPowerCooldown(c) < 8;
+  // A mid-fight Ferocious Bite (Predatory Discipline): 4 points with Blood Frenzy and 5 without, with Rip's 4 s left; it
+  // waits for 75 energy, 85 with one Blood Frenzy point and 65 with two (45 on Clearcasting; 60 at 5 points or with two
+  // Blood Frenzy points and no Shredding Attacks), and builders pool for it meanwhile (WoWSims 0bc8bf0, 829fd7932).
+  const biteWindow = !!tl.predatoryDiscipline && cp >= (bf ? 4 : 5) && ripLeft >= 4;
+  const funded = cc ? energy >= 45 : energy >= (bf === 0 ? 75 : bf === 1 ? 85 : 65) || ((cp >= 5 || (bf >= 2 && !shredding)) && energy >= 60);
   if (biteWindow && funded) return 'ferociousBite';
   const enoughMana = c.manaLocked || p.mana >= shiftingPowerMana(c);
-  if (tl.shiftingPower && energy <= 53 && ready('shiftingPower') && enoughMana) return 'shiftingPower';
+  // Shifting Power at 53 energy or less, 48 under the Howling tuning.
+  if (tl.shiftingPower && energy <= (howlingHybrid ? 48 : 53) && ready('shiftingPower') && enoughMana) return 'shiftingPower';
   if (c.options.thistleTea !== false && p.inCombat && energy <= 15 && ready('thistleTea')) return 'thistleTea';
   if (!c.manaLocked && p.inCombat && p.mana < shiftingPowerMana(c) && ready('manaPotion')) return 'manaPotion';
   // On Clearcasting, Shred from behind, Claw from the front.
   if (cc) return behind ? 'shred' : 'claw';
-  // Rip at 4 points, at 5 when one more builder still pays for it (no Blood Frenzy, or two points of it with Shifting Power).
+  // Rip at 4 points only with two Blood Frenzy points and no Shifting Power; otherwise at 5 when one more builder still
+  // pays for it (WoWSims 0bc8bf0).
   const builder = shredding ? 'shred' : 'claw';
-  const fifth = !bf || (bf >= 2 && !!tl.shiftingPower);
+  const fifth = !(bf >= 2 && !tl.shiftingPower);
   const oneMore = (!shredding || behind) && energy >= cost(builder) && energy + 10 >= cost(builder) + cost('rip');
   if (!rip && cp >= 4 && (!fifth || cp >= 5 || !oneMore)) return 'rip';
   if (!c.aura(t, 'rake')) return 'rake';
-  // A paid builder when it fits the pool: 60 energy, few points (under 4 without Blood Frenzy, under 3 with two of it),
-  // or one point of Blood Frenzy; never while pooling for a Bite.
+  // A paid builder when it fits the pool: under 4 points, or 60 energy (65 under the Ferocity tuning, 70 under the
+  // Howling one); never while pooling for a Bite (WoWSims 0bc8bf0).
   const pool = biteWindow && !funded;
-  const fits = !pool && (bf === 1 || energy >= 60 || (!bf && cp < 4) || (bf >= 2 && cp < 3));
+  const paid = ferocityHybrid || howlingHybrid
+    ? (ferocityHybrid && energy >= 65) || (howlingHybrid && energy >= 70)
+    : energy >= 60;
+  const fits = !pool && (cp < 4 || paid);
   if (shredding && behind && energy >= cost('shred') && fits) return 'shred';
   if (!shredding && energy >= cost('claw') && fits) return 'claw';
   // Claw stands in for a Shred that cannot go (from the front), at Shred's energy, unless pooling for a Bite.
@@ -412,7 +424,8 @@ export const druidCat: Spec = {
   builds: buildsFor('cat').map((b) => ({ id: b.id, label: buildLabel(b), name: b.name, source: b.source, talentString: b.talentString, stats: b.stats, bar: b.bar, options: b.options, trees: summary(talentsFor(b.id, 'cat')) })),
   defaultOptions: {
     build: 'cat', mana: gearOptions('druid-cat').mana, manaRegen: 8, lockMana: false,
-    wolfshead: true, howlingIdol: true, idolOfTheDream: false, thistleTea: true, faerieFire: true,
+    // WoWSims 0bc8bf0's Cat set: no Wolfshead Helm, Idol of the Dream in place of the Howling Idol.
+    wolfshead: false, howlingIdol: false, idolOfTheDream: true, idolOfFerocity: false, thistleTea: true, faerieFire: true,
   },
   defaultRaid: ['judgementOfWisdom', 'blessingOfWisdom', 'manaSpring'],
   prefsRevision: 2,
@@ -422,6 +435,7 @@ export const druidCat: Spec = {
     { key: 'wolfshead', name: 'Wolfshead Helm (+5 Energy from Shifting Power)', kind: 'toggle' },
     { key: 'howlingIdol', name: 'Howling Idol (Shifting Power cooldown -0.5 sec since Oct 15)', kind: 'toggle' },
     { key: 'idolOfTheDream', name: 'Idol of the Dream (Rip +2 sec)', kind: 'toggle' },
+    { key: 'idolOfFerocity', name: 'Idol of Ferocity (Claw and Rake cost 2 Energy less)', kind: 'toggle' },
     { key: 'mana', name: 'Mana pool', kind: 'number', step: 100 },
     { key: 'manaRegen', name: 'Mana regeneration per second', kind: 'number', step: 1 },
     { key: 'lockMana', name: 'Lock your mana (Shifting Power costs nothing)', kind: 'toggle' },
@@ -434,7 +448,7 @@ export const druidCat: Spec = {
     Shifting Power gives 40 Energy (45 with Wolfshead Helm) for 684 mana, every 8 sec (Oct 30 hotfix; Improved Shifting Power is gone), and cannot be used at full Energy. Mana is the second bar: Judgement of Wisdom on the dummy gives mana back on your hits, Blessing of Wisdom and Mana Spring Totem add 7.2 and 5 per second (all three are on by default under Raid buffs and debuffs), Major Mana Potions do the rest; you can also lock it.
     Clearcasting (Omen of Clarity, baseline) makes your next attack free. With Blood Frenzy a builder crit adds a combo point. Berserk is gone since the Oct 30 hotfix.
     Shred needs you behind the target; Claw works from any side. Ravage and Pounce open from Prowl. Rip and Rake ticks can crit and ignore armor. Ferocious Bite spends your extra Energy too, unless you have Predatory Discipline (Oct 30), which keeps it and still adds the damage.
-    The yellow glow follows the WoW Forever sims' cat list: Rip at 4+ points when it is missing, Ferocious Bite at 5 points while Rip has 5+ sec left, Shifting Power at 60 Energy or less, Shred.
+    The yellow glow follows the WoW Forever sims' cat list: Rip at 4 or 5 points when it is missing, Ferocious Bite at 4 points with Blood Frenzy (5 without) while Rip has 4+ sec left, Shifting Power at 53 Energy or less, Shred.
     This is a practice tool: crit and proc chances follow WoW Forever; damage numbers are an approximation.`,
   look: { clothColor: 0x2f4a2a, leatherColor: 0x4a3a28, hood: false },
   sources: SOURCES,

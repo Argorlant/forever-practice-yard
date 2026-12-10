@@ -61,9 +61,12 @@ export const DATA = {
   demonicSacrifice: { damage: 1.15, voidMana: 0.02, voidPeriod: 4, felhunterHealth: 0.03 },
   soulLink: 1.03,
   manaPotion: { min: 1350, max: 2250, cooldown: 120 },
-  // Demons (gs model): melee demons Str 129 / Agi 85, AP 2 x Str - 20 + 10 % of your spell power
+  // The Succubus' swing is WoWSims 0bc8bf0's Sayaad (pets.go): 0.698 of the level 60 creature dps over 2 s (72.54 since push
+  // 114836, 4f9dcac2b: 101.27 a swing), 21.5% either side, plus its own 186 attack power and 17% of your spell damage (the
+  // better of Shadow and Fire), /14 over the 2 s swing. Warlock Pet Scaling takes 17% off its white swings (push 114916,
+  // EV-0280); Lash of Pain, Firebolt and Demonic Brand keep theirs. Its crit is your spell crit, as its spells'.
   pet: {
-    apBase: 238, apShare: 0.1, spShare: 0.1, swing: 2, base: 113, crit: 3.27 + 85 / 20, command: 1.05,
+    swing: 2, swingMin: 79.5, swingMax: 123.04, apBase: 186, apShare: 0.17, autoAttack: 0.83, spShare: 0.1, command: 1.05,
     lashOfPain: { cooldown: 12, damage: 50, coeff: 0.429 },
     firebolt: { cast: 2, gap: 0.2, min: 41.5, max: 46.5, coeff: 0.571 },
     brand: { min: 65, max: 68, coeff: 0.078 },

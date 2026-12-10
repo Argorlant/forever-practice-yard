@@ -51,7 +51,8 @@ export const DATA = {
   // Hotfix of November (WoWSims' spell table): the highest ranks.
   lightningBolt: { mana: 220, cast: 2.5, min: 342, max: 381, coeff: 0.714, speed: 20 },
   chainLightning: { mana: 495, cast: 2.5, cooldown: 6, min: 494, max: 552, coeff: 0.714, jump: 0.7, targets: 3 },
-  callOfThunder: { crit: 5 },   // Lightning Bolt and Chain Lightning, Overload copies too
+  // Crit on Lightning Bolt and Chain Lightning, Overload copies too; since build 71309 it also halves their mana (WoWSims 0bc8bf0).
+  callOfThunder: { crit: 5, cost: 0.5 },
   shockCooldown: 6,
   earthShock: { mana: 450, min: 517, max: 545, coeff: 0.386, threat: 2, range: 20 },
   flameShock: { mana: 410, direct: 292, coeff: 0.214, tick: 80, tickCoeff: 0.1, ticks: 4, period: 3, range: 20 },
@@ -75,13 +76,17 @@ export const DATA = {
   clearcasting: { chance: 10, duration: 15 },
   elementalDevastation: { duration: 10 },
   // Lightning Mastery, the 31-point talent (Elemental Mastery before November; the id stays so saved bars keep their key).
-  // 15 s of Lightning Bolt 0.5 s faster and Chain Lightning off cooldown; 3 min.
-  elementalMastery: { cooldown: 180, duration: 15, castCut: 0.5 },
+  // 15 s of Lightning Bolt 0.5 s faster and Chain Lightning off cooldown; 2 min since build 71309 (WoWSims 0bc8bf0, was 3).
+  elementalMastery: { cooldown: 120, duration: 15, castCut: 0.5 },
   // Blizzard's notes double the chance and no row states it, so WoWSims doubles its measured 10 per minute.
-  maelstromWeapon: { ppm: [6, 7, 8, 9, 10], cut: 0.2, max: 5, duration: 30 },   // the talent's own rate a minute and 20% a stack at every rank (build 70888)
+  maelstromWeapon: { ppm: [6, 7, 8, 9, 10], cut: 0.2, max: 5, duration: 30,   // the talent's own rate a minute and 20% a stack at every rank (build 70888)
+    // Build 71309 (WoWSims 0bc8bf0, EV-0264): spell hit by rank, and Lightning Bolt damage per stack by rank.
+    spellHit: [1, 3, 5, 7, 9], damage: [0.03, 0.06, 0.09, 0.12, 0.15] },
   flurry: { charges: 3, duration: 15, haste: 0.06, icd: 0.5 },   // haste per point; charges spent at least 0.5 s apart
   mentalDexterity: [0, 0.5, 1, 1.5],                   // Intellect into attack power, by points
   mentalQuickness: [0, 0.15, 0.3],                     // Intellect into spell power, by points
+  ancestralKnowledge: 0.02,                            // +2 % Intellect a point (17485)
+  perIntellect: { mana: 15, spellCrit: 0.0169 },       // a shaman's mana and spell crit per Intellect at 60 (WoWSims CritPerIntMaxLevel)
   improvedStormstrike: { duration: 15, regen: 0.5 },
   // WoWSims reads the copies from their own rows (raised in the Nov 9 data).
   lightningOverload: {

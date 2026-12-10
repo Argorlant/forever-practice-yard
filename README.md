@@ -17,7 +17,7 @@ and Paladin trees (and moved or renamed a Hunter and a Priest talent); the site'
 from Wowhead's WoW Forever calculator (`tools/wowhead_trees.mjs`, data in `research/wowhead/`), and they match WoWSims
 Forever's talent order. The hotfixes of early November changed the Warrior, Shaman and Rogue trees again; those follow WoWSims
 Forever (`tools/wowsims_trees.mjs`), with its numbers and rotations for Warrior, Shaman, Hunter, Rogue and Warlock, and
-Druid's new numbers, its attack power scaling and the bear's threat (WoWSims at `933a712`, with its measurements from Forever combat logs). The Balance tree follows hotfix push 114344 of 25 November (Starlight Wrath, Moon and Stars, Dreamstate; Moonfury went into Moonkin Form). Builds marked **community** have no equivalent there: they come from older sims, re-spent where the
+Druid's new numbers, its attack power scaling and the bear's threat (WoWSims at `0bc8bf0`, with its measurements from Forever combat logs). The Balance tree follows hotfix push 114344 of 25 November (Starlight Wrath, Moon and Stars, Dreamstate; Moonfury went into Moonkin Form). Builds marked **community** have no equivalent there: they come from older sims, re-spent where the
 trees changed, and stay for whoever practises them.
 > **Speculative, built on the sims.** This site was made before WoW Forever's launch on 4 November 2026. The talents,
 > builds, rotations and numbers here follow the community sims ([WoWSims Forever](https://www.wowsims.com/forever/), our main source; the
@@ -34,7 +34,7 @@ values. Every number and its source is in [`research/rogue_forever.md`](research
 values marked provisional there are still unconfirmed for Forever.
 
 Pick a talent build from the WoW Forever sims in Settings: Combat Sinister Strike,
-Combat Backstab, Mutilate (Assassination and Combat), Subtlety Hemorrhage and Subtlety Backstab from WoWSims Forever, and older community builds.
+Combat Backstab, Mutilate (Assassination and Combat), Subtlety Death Mark and Subtlety Backstab from WoWSims Forever, and older community builds.
 Each build brings its talents, weapons, action bar and the sims' priority list for the "next
 ability" glow (the rotation helper: the Helper button turns it off to play from memory). Raid options: keep Expose Armor up (when no warrior applies Sunder Armor) and
 whether to use Thistle Tea.
