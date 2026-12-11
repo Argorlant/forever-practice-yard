@@ -1,16 +1,17 @@
 // The Onyxia encounter on screen (the rules are in src/encounters/onyxia.ts):
-// her and the whelps (built in code, or models of the player's own), the
-// lair, the simulated tank and healer, Flame Breath, the fireballs, the Deep
-// Breath's fire with its warning on the floor, the lava, her yells and emotes.
+// her and the whelps (built in code, or models of the player's own), the Lair
+// Guards, the lair, the simulated tank and healer, Flame Breath, Cleave, Wing
+// Buffet, the fireballs and their splash, the Deep Breath's fire with its
+// warning on the floor, Blast Nova's reach, the lava, her yells and emotes.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Combat } from './engine/combat';
 import type { CharacterLook, Unit } from './engine/types';
-import { CRACKS, FIRE_LINGERS, ROOM, type OnyxiaFight, type Point, type Review, type Whelp } from './encounters/onyxia';
+import { CRACKS, FIRE_LINGERS, ROOM, type Guard, type OnyxiaFight, type Point, type Review, type Whelp } from './encounters/onyxia';
 import { Character } from './scene/character';
 import type { Controls } from './scene/controls';
 import { ModelSource, type CustomModel } from './scene/custom-model';
-import { ModelDragon, ONYXIA_LOOK, ProceduralDragon, WHELP_LOOK, type DragonFigure, type DragonPose } from './scene/dragon';
+import { GUARD_LOOK, ModelDragon, ONYXIA_LOOK, ProceduralDragon, WHELP_LOOK, type DragonFigure, type DragonPose } from './scene/dragon';
 import type { EnemyView } from './scene/enemy';
 import { Lair } from './scene/lair';
 import type { Vfx } from './scene/vfx';
@@ -50,6 +51,10 @@ const ONYXIA_SCALE = 0.55;
 /** The dragon built in code: Onyxia's length and a whelp's, in meters. */
 const ONYXIA_LENGTH = 17;
 const WHELP_LENGTH = 2.2;
+/** A Lair Guard, built in code (ours). */
+const GUARD_LENGTH = 4.5;
+/** A fireball's splash, drawn where it lands (8 yards, as in onyxia.ts). */
+const SPLASH = 7.3;
 
 const v3 = (p: Point, y = 0) => new THREE.Vector3(p.x, y, p.z);
 
@@ -57,6 +62,9 @@ export class OnyxiaView {
   readonly lair = new Lair();
   private boss: DragonFigure;
   private whelps = new Map<Whelp, DragonFigure>();
+  private guards = new Map<Guard, DragonFigure>();
+  /** Blast Nova's reach on the floor around a guard while it casts (a practice aid; WoW shows the cast only). */
+  private novaRings = new Map<Guard, THREE.Mesh>();
   private tank: RaidBody | null = null;
   /** The whelp tanks at the caves, holding the whelps their groups kill. */
   private whelpTanks: { body: RaidBody; swing: number; clap: number }[] = [];
@@ -65,7 +73,7 @@ export class OnyxiaView {
   private stripe: THREE.Mesh | null = null;
   private deepBreath: { from: Point; to: Point; start: number; end: number; laid: number } | null = null;
   private breathFire = 0;
-  private landings: { at: number; pos: () => THREE.Vector3 }[] = [];
+  private landings: { at: number; pos: () => THREE.Vector3; splash: boolean }[] = [];
   private shake = 0;
   private t = 0;
   private lastPose = '';
@@ -172,12 +180,20 @@ export class OnyxiaView {
     return fig;
   }
 
-  /** The yard's list: her, then the whelps. */
+  /** A Lair Guard: always built in code, in its own colors. */
+  private newGuard(): DragonFigure {
+    const fig = new ProceduralDragon(GUARD_LENGTH, GUARD_LOOK);
+    this.d.scene.add(fig.root);
+    return fig;
+  }
+
+  /** The yard's list: her, then the whelps and the guards. */
   private syncEnemies(): void {
     const list = this.d.enemies;
     list.length = 0;
     list.push({ dummy: this.boss, unit: this.fight.boss });
     for (const [w, fig] of this.whelps) list.push({ dummy: fig, unit: w.unit });
+    for (const [g, fig] of this.guards) list.push({ dummy: fig, unit: g.unit });
   }
 
   private listen(): void {
@@ -189,16 +205,27 @@ export class OnyxiaView {
       if (windup) this.boss.act('breath');
       else this.breathFire = 1.1;
     });
+    f.on('cleave', () => {
+      this.boss.act('bite');
+      const b = f.boss;
+      vfx.wave(new THREE.Vector3(b.x + Math.sin(b.facing) * 9, 0.3, b.z + Math.cos(b.facing) * 9), 5, 0xd8d0c0, { flat: true, opacity: 0.45, duration: 0.35 });
+    });
+    f.on('wingBuffet', ({ windup }) => {
+      if (windup) { this.boss.act('liftoff'); return; }
+      const b = f.boss;
+      vfx.wave(new THREE.Vector3(b.x + Math.sin(b.facing) * 12, 0.3, b.z + Math.cos(b.facing) * 12), 10, 0xb8a080, { flat: true, opacity: 0.4 });
+    });
+    f.on('knockAway', () => this.boss.act('bite'));
     f.on('tailSweep', () => {
       this.boss.act('tail');
       const b = f.boss;
       vfx.wave(new THREE.Vector3(b.x - Math.sin(b.facing) * 9, 0.2, b.z - Math.cos(b.facing) * 9), 7, 0xb8a080, { flat: true, opacity: 0.5 });
     });
+    f.on('fireballCast', () => this.boss.act('spitFly'));
     f.on('fireball', ({ flight, atYou, at }) => {
-      this.boss.act(f.flight ? 'spitFly' : 'spit');
       const target = atYou ? () => this.d.playerPos().add(new THREE.Vector3(0, 1, 0)) : () => v3(at, 0.3);
       vfx.missile({ style: 'fire', from: this.boss.mouth(), to: target, duration: flight, size: 0.8 });
-      this.landings.push({ at: this.t + flight, pos: target });
+      this.landings.push({ at: this.t + flight, pos: target, splash: true });
     });
     f.on('deepBreath', (b) => {
       if (b.warn) this.warnStripe(b.from, b.to);
@@ -214,8 +241,36 @@ export class OnyxiaView {
       this.syncEnemies();
     });
     f.on('bite', (w) => this.whelps.get(w)?.act('bite'));
-    f.on('roar', () => {
-      this.boss.act('roar');
+    f.on('guards', (list) => {
+      for (const g of list) {
+        const fig = this.newGuard();
+        fig.root.position.set(g.unit.x, 0, g.unit.z);
+        fig.setPose('ground');
+        this.guards.set(g, fig);
+        vfx.flash(new THREE.Vector3(g.unit.x, 1.5, g.unit.z), 0xff7a30, 2.2, 0.5);
+      }
+      this.syncEnemies();
+    });
+    f.on('guardSwing', (g) => this.guards.get(g)?.act('bite'));
+    f.on('ignite', (g) => vfx.flash(new THREE.Vector3(g.unit.x, 1.6, g.unit.z), 0xff6a18, 1.4, 0.35));
+    f.on('blastNova', ({ guard, windup, radius }) => {
+      this.clearRing(guard);
+      if (windup) {
+        this.guards.get(guard)?.act('roar');
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(radius - 0.35, radius, 64),
+          new THREE.MeshBasicMaterial({ color: 0xff4a10, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+        );
+        ring.rotation.x = -Math.PI / 2;
+        this.d.scene.add(ring);
+        this.novaRings.set(guard, ring);
+      } else if (radius > 0) {
+        vfx.nova(this.floor(guard.unit.x, guard.unit.z), radius, 'fire');
+        vfx.flash(new THREE.Vector3(guard.unit.x, 1.5, guard.unit.z), 0xffa040, 3, 0.4);
+      }
+    });
+    f.on('roar', ({ windup }) => {
+      if (windup) { this.boss.act('roar'); return; }
       this.shake = 0.9;
     });
     f.on('lava', (on) => {
@@ -225,7 +280,7 @@ export class OnyxiaView {
         const n = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 2.5));
         for (let i = 0; i <= n; i++) {
           const k = i / n;
-          vfx.ground(this.floor(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k), 1.6, 'fire', 3);
+          vfx.ground(this.floor(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k), 1.6, 'fire', 1.5);
         }
       }
     });
@@ -266,13 +321,25 @@ export class OnyxiaView {
     this.stripe = null;
   }
 
+  private clearRing(g: Guard): void {
+    const ring = this.novaRings.get(g);
+    if (!ring) return;
+    ring.removeFromParent();
+    ring.geometry.dispose();
+    (ring.material as THREE.Material).dispose();
+    this.novaRings.delete(g);
+  }
+
   /** A point on the floor. */
   private floor(x: number, z: number): THREE.Vector3 { return new THREE.Vector3(x, this.d.groundAt(x, z), z); }
 
-  /** Asleep in her bed again: no whelps, no fire, the lava down. */
+  /** Asleep in her bed again: no whelps or guards, no fire, the lava down. */
   reset(): void {
     for (const fig of this.whelps.values()) fig.dispose();
     this.whelps.clear();
+    for (const g of [...this.novaRings.keys()]) this.clearRing(g);
+    for (const fig of this.guards.values()) fig.dispose();
+    this.guards.clear();
     this.clearStripe();
     this.deepBreath = null;
     this.breathFire = 0;
@@ -321,6 +388,28 @@ export class OnyxiaView {
       fig.setPose(dead ? 'dead' : Math.hypot(you.x - u.x, you.z - u.z) > 1.8 ? 'fly' : 'hover');
       fig.update(dt, t);
     }
+    // Lair Guards: walking to their whelp tank, fighting there, dropping dead; Blast Nova's reach glowing as they cast.
+    for (const [g, fig] of this.guards) {
+      if (!f.guards.includes(g)) {
+        this.clearRing(g);
+        fig.dispose();
+        this.guards.delete(g);
+        changed = true;
+        continue;
+      }
+      const u = g.unit;
+      fig.root.position.set(u.x, this.d.groundAt(u.x, u.z), u.z);
+      fig.root.rotation.y = u.facing;
+      fig.setPose(u.health <= 0 ? 'dead' : 'ground');
+      fig.update(dt, t);
+      const ring = this.novaRings.get(g);
+      if (ring) {
+        ring.position.set(u.x, this.d.groundAt(u.x, u.z) + 0.07, u.z);
+        const mat = ring.material as THREE.MeshBasicMaterial;
+        mat.opacity = Math.min(0.55, mat.opacity + dt * 0.3) * (0.75 + 0.25 * Math.sin(t * 9));
+        vfx.castGlow(new THREE.Vector3(u.x, 2.2, u.z), 'fire', dt);
+      }
+    }
     if (changed) this.syncEnemies();
 
     // The tank holds her nose to the wall; the healer watches you.
@@ -336,9 +425,12 @@ export class OnyxiaView {
     // The whelp tanks: swinging and Thunder Clapping while they hold whelps, facing the room otherwise.
     this.whelpTanks.forEach((wt, i) => {
       const h = ROOM.holders[i];
-      const held = f.whelps.filter((w) => w.holder === i && w.unit.health > 0 && Math.hypot(w.unit.x - h.x, w.unit.z - h.z) < 3);
+      const held = [
+        ...f.guards.filter((g) => g.holder === i && g.unit.health > 0 && Math.hypot(g.unit.x - h.x, g.unit.z - h.z) < 4).map((g) => g.unit),
+        ...f.whelps.filter((w) => w.holder === i && w.unit.health > 0 && Math.hypot(w.unit.x - h.x, w.unit.z - h.z) < 3).map((w) => w.unit),
+      ];
       wt.body.root.position.set(h.x, this.d.groundAt(h.x, h.z), h.z);
-      const look = held[0]?.unit ?? { x: 0, z: 0 };
+      const look = held[0] ?? { x: 0, z: 0 };
       wt.body.root.rotation.y = Math.atan2(look.x - h.x, look.z - h.z);
       wt.body.setLocomotion(held.length ? 'ready' : 'idle', 0);
       if (held.length) {
@@ -377,6 +469,8 @@ export class OnyxiaView {
       const p = l.pos();
       vfx.impact(p, 'fire', { crit: true });
       vfx.ground(this.floor(p.x, p.z), 2.2, 'fire', 1.6);
+      // The splash: everyone this close burns too.
+      if (l.splash) vfx.wave(this.floor(p.x, p.z).add(new THREE.Vector3(0, 0.15, 0)), SPLASH, 0xff6a20, { flat: true, opacity: 0.35, duration: 0.5 });
       return false;
     });
 

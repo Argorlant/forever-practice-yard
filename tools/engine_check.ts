@@ -22,7 +22,7 @@ import {
   canAdd, canRemove, decodeOrder, defaultOrder, encode, encodeOrder, isValid, levelFor, parseTalents, pointsOf, repairOrder,
 } from '../src/ui/talent-rules';
 import { animKey } from '../src/scene/custom-model';
-import { CRACKS, OnyxiaFight, ROOM } from '../src/encounters/onyxia';
+import { CRACKS, OnyxiaFight, ROOM, type Guard } from '../src/encounters/onyxia';
 import { holyDamage } from '../src/specs/paladin/core';
 import { petFocusRate, state as hunterState } from '../src/specs/hunter/core';
 import { spellHitChance } from '../src/specs/shaman/core';
@@ -1288,61 +1288,89 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
   for (const [name, want] of names) if (animKey(name) !== want) failures.push(`animation "${name}" reads as ${animKey(name)}, not ${want}`);
 }
 {
-  // Onyxia: the fight runs through its three phases; each mechanic hits where it should.
+  // Onyxia as Forever has her (13 kills on Warcraft Logs): three phases on the logs' timers; each mechanic hits where it should.
   const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const realRandom = Math.random;
   Math.random = seeded(7);
-  const fightAt = (x: number, z: number, locked: boolean, seconds = 900) => {
+  const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
+  const gaps = (xs: number[]) => xs.slice(1).map((x, i) => x - xs[i]);
+  const fightAt = (x: number, z: number, o: { locked?: boolean; seconds?: number; from?: 1 | 2 | 3; tankBot?: boolean } = {}) => {
     const c = new Combat(warrior);
-    const f = new OnyxiaFight(c, true);
+    const f = new OnyxiaFight(c, o.tankBot ?? true, o.from ?? 1);
     c.encounter = true;
-    c.playerHealthLocked = locked;
+    c.playerHealthLocked = o.locked ?? true;
     f.reset();
     const phases: number[] = [];
-    f.on('phase', (n) => phases.push(n));
+    const phaseAt: Record<number, number> = {};
+    const at: Record<string, number[]> = {};
+    const log = (e: string) => (at[e] ??= []).push(f.t);
+    f.on('phase', (n) => { phases.push(n); phaseAt[n] = f.t; });
+    f.on('cleave', () => log('cleave'));
+    f.on('tailSweep', () => log('tailSweep'));
+    f.on('fireballCast', () => log('fireballCast'));
+    f.on('breath', (d) => { if (!d.windup) log('flameBreath'); });
+    f.on('roar', (d) => { if (!d.windup) log('roar'); });
+    f.on('deepBreath', (d) => { if (d.warn) log('deepBreath'); });
+    const guards: Guard[] = [];
+    f.on('guards', (list) => { guards.push(...list); log('guards'); });
+    const waves: { t: number; n: number }[] = [];
+    f.on('whelps', (list) => waves.push({ t: f.t, n: list.length }));
     f.start();
     c.player.x = x; c.player.z = z;
-    for (let t = 0; t < seconds && !f.over; t += 0.05) { c.update(0.05); f.update(0.05); }
-    return { f, c, phases };
+    for (let t = 0; t < (o.seconds ?? 1500) && !f.over; t += 0.05) { c.update(0.05); f.update(0.05); }
+    const inPhase = (e: string, n: number) => (at[e] ?? []).filter((t) => t >= (phaseAt[n] ?? Infinity) && t < (phaseAt[n + 1] ?? Infinity));
+    return { f, c, phases, phaseAt, at, inPhase, guards, waves };
   };
-  // Standing still at the start with health locked: the raid brings her down through all three phases.
-  const idle = fightAt(ROOM.start.x, ROOM.start.z, true);
+  // Standing still at the start, at her side, with health locked: the raid brings her down through all three phases.
+  const idle = fightAt(ROOM.start.x, ROOM.start.z);
+  const r = idle.f.review;
   if (idle.phases.join() !== '1,2,3') failures.push(`Onyxia: phases ${idle.phases.join()}`);
-  if (!idle.f.review.won) failures.push('Onyxia: the raid did not bring her down');
-  if (idle.f.review.flameBreath || idle.f.review.tailSweep) failures.push('Onyxia: breath or tail reached the start, at her side');
-  if (idle.f.review.whelpsSpawned < 12 || idle.f.review.fears < 2) failures.push(`Onyxia: ${idle.f.review.whelpsSpawned} whelps, ${idle.f.review.fears} fears`);
-  // In front of her, where the tank stands, the breath lands; behind her, the tail.
-  const front = fightAt(0, 14, true, 40);
-  if (!front.f.review.flameBreath) failures.push('Onyxia: Flame Breath missed the front');
-  const back = fightAt(0, -8, true, 40);
-  if (!back.f.review.tailSweep) failures.push('Onyxia: Tail Sweep missed behind her');
-  // On a crack in phase three the lava burns; at her side, out of every breath line, nothing but whelps and fireballs.
-  const [a, b] = CRACKS[3];
-  const crack = fightAt((a.x + b.x) / 2, (a.z + b.z) / 2, true);
-  if (!crack.f.review.lava) failures.push('Onyxia: the lava missed a crack');
+  if (!r.won) failures.push('Onyxia: the raid did not bring her down');
+  // The first kills' median phases add up to 690 s; with you idle, a fortieth less damage.
+  if (r.time < 640 || r.time > 780) failures.push(`Onyxia: ${r.time.toFixed(0)} s idle, not about 707`);
+  if (r.flameBreath || r.cleave || r.wingBuffet || r.tailSweep) failures.push('Onyxia: her front or tail reached the start, at her side');
+  if (r.whelpsSpawned < 30 || r.fears < 5) failures.push(`Onyxia: ${r.whelpsSpawned} whelps, ${r.fears} fears`);
+  if (r.lava) failures.push('Onyxia: the lava reached the start, off the cracks');
+  // Her timers against the logs' 10th to 90th percentiles.
+  const p1Breaths = idle.inPhase('flameBreath', 1);
+  if (p1Breaths.length < 5 || p1Breaths.length > 9) failures.push(`Onyxia: ${p1Breaths.length} Flame Breaths in phase one (logs: 6 to 8)`);
+  const breathGap = med(gaps(p1Breaths)), cleaveGap = med(gaps(idle.inPhase('cleave', 1))), roarGap = med(gaps(idle.inPhase('roar', 3)));
+  if (!(breathGap >= 14.5 && breathGap <= 21.9)) failures.push(`Onyxia: Flame Breath every ${breathGap} s in phase one (logs: 17.4)`);
+  if (!(cleaveGap >= 7.1 && cleaveGap <= 11.1)) failures.push(`Onyxia: Cleave every ${cleaveGap} s in phase one (logs: 8.1)`);
+  if (!(roarGap >= 14.6 && roarGap <= 37.6)) failures.push(`Onyxia: Bellowing Roar every ${roarGap} s (logs: 19.5)`);
+  const firstFireball = (idle.at.fireballCast?.[0] ?? Infinity) + 3 - idle.phaseAt[2];
+  if (!(firstFireball >= 27 && firstFireball <= 32)) failures.push(`Onyxia: first fireball ${firstFireball.toFixed(1)} s after 65 % (logs: 28.5)`);
+  const wave1 = idle.waves[0];
+  if (!wave1 || wave1.n !== 12 || wave1.t - idle.phaseAt[2] < 13 || wave1.t - idle.phaseAt[2] > 19) failures.push(`Onyxia: first whelp wave ${JSON.stringify(wave1)} (logs: 12, 15 s after 65 %)`);
+  const guardsAt = (idle.at.guards?.[0] ?? Infinity) - idle.phaseAt[2];
+  if (idle.guards.length !== 2 || guardsAt < 30 || guardsAt > 40) failures.push(`Onyxia: ${idle.guards.length} Lair Guards ${guardsAt.toFixed(0)} s after 65 % (logs: 2, 33 s)`);
+  if (idle.guards.some((g) => g.diedAt === null || g.diedAt - guardsAt - idle.phaseAt[2] > 140)) failures.push('Onyxia: the raid did not kill the Lair Guards in about 102 s');
+  if (!idle.inPhase('deepBreath', 2).length) failures.push('Onyxia: no Deep Breath in phase two');
+  if (!r.fireball || !r.fireballSplash) failures.push(`Onyxia: ${r.fireball} fireballs at you, ${r.fireballSplash} splashes in the raid around you`);
   // The whelp tanks hold most whelps and their groups kill them; the loose ones keep biting an idle player.
-  if (idle.f.review.whelpsAtYou >= idle.f.review.whelpsSpawned / 2) failures.push(`Onyxia: ${idle.f.review.whelpsAtYou} of ${idle.f.review.whelpsSpawned} whelps came at you`);
-  if (idle.f.review.whelpsKilled < idle.f.review.whelpsSpawned - idle.f.review.whelpsAtYou) failures.push('Onyxia: the whelp groups did not kill the whelps they held');
-  if (idle.f.review.whelpBites < 20) failures.push(`Onyxia: loose whelps bit an idle player only ${idle.f.review.whelpBites} times`);
-  const wipe = fightAt(ROOM.start.x, ROOM.start.z, false);
-  // Phase two's Deep Breath: standing in the middle, on every line across the room, burns five or six times (wiki).
-  let line = fightAt(0, 0, true);
-  let breaths = 0;
-  for (let seed = 11; seed < 40; seed++) {
-    Math.random = seeded(seed);
-    const c = new Combat(warrior);
-    const f = new OnyxiaFight(c, true);
-    c.encounter = true;
-    f.reset();
-    breaths = 0;
-    f.on('deepBreath', (d) => { if (!d.warn) breaths++; });
-    f.start();
-    c.player.x = 0; c.player.z = 0;
-    for (let t = 0; t < 900 && !f.over; t += 0.05) { c.update(0.05); f.update(0.05); }
-    if (breaths) { line = { f, c, phases: [] }; break; }
-  }
-  const perBreath = line.f.review.deepBreath / Math.max(1, breaths);
-  if (!breaths || perBreath < 5 || perBreath > 6) failures.push(`Onyxia: Deep Breath hit the middle ${perBreath} times a breath (${breaths} breaths)`);
+  if (r.whelpsAtYou >= r.whelpsSpawned / 2) failures.push(`Onyxia: ${r.whelpsAtYou} of ${r.whelpsSpawned} whelps came at you`);
+  if (r.whelpsKilled < r.whelpsSpawned - r.whelpsAtYou) failures.push('Onyxia: the whelp groups did not kill the whelps they held');
+  if (r.whelpBites < 20) failures.push(`Onyxia: loose whelps bit an idle player only ${r.whelpBites} times`);
+  // In front of her, where the tank stands, the breath and Cleave land; behind her, the tail.
+  const front = fightAt(0, 14, { seconds: 40 });
+  if (!front.f.review.flameBreath || front.f.review.cleave < 3) failures.push(`Onyxia: ${front.f.review.flameBreath} Flame Breaths and ${front.f.review.cleave} Cleaves in front`);
+  const back = fightAt(0, -8, { seconds: 40 });
+  if (!back.f.review.tailSweep) failures.push('Onyxia: Tail Sweep missed behind her');
+  // Practice from phase three on a crack: the lava erupts with each roar. Holding her yourself, Knock Away throws you.
+  const [a, b] = CRACKS[3];
+  const crack = fightAt((a.x + b.x) / 2, (a.z + b.z) / 2, { from: 3, seconds: 150 });
+  if (crack.phases.join() !== '3' || crack.f.review.lava < 3 || crack.f.review.lava !== crack.f.review.fears) failures.push(`Onyxia from phase three: phases ${crack.phases.join()}, ${crack.f.review.lava} lava in ${crack.f.review.fears} fears`);
+  const tank = fightAt(ROOM.tank.x, ROOM.tank.z, { from: 3, seconds: 150, tankBot: false });
+  if (!tank.f.review.knockAway || !tank.f.review.tank) failures.push('Onyxia: Knock Away missed you holding her');
+  // Practice from phase two in the middle: each Deep Breath burns you once (logs: one hit each).
+  const middle = fightAt(0, 0, { from: 2 });
+  const breaths = middle.inPhase('deepBreath', 2).length;
+  if (middle.phases.join() !== '2,3' || !middle.f.review.won) failures.push(`Onyxia from phase two: phases ${middle.phases.join()}`);
+  if (!breaths || middle.f.review.deepBreath !== breaths) failures.push(`Onyxia: Deep Breath hit the middle ${middle.f.review.deepBreath} times in ${breaths} breaths`);
+  // Beside a Lair Guard, its Blast Nova; at the start, out of reach, none.
+  const spot = OnyxiaFight.guardSpot(1);
+  const guard = fightAt(spot.x + 3, spot.z + 3, { from: 2, seconds: 200 });
+  if (!guard.f.review.blastNova || r.blastNova) failures.push(`Onyxia: Blast Nova ${guard.f.review.blastNova} times beside a guard, ${r.blastNova} at the start`);
   // From the middle of the room a 30-yard spell reaches her at every spot she hovers at.
   {
     const c = new Combat(warrior);
@@ -1355,8 +1383,9 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
       if (c.inRange(f.boss)) failures.push('Onyxia: melee reaches her in the air');
     }
   }
+  const wipe = fightAt(ROOM.start.x, ROOM.start.z, { locked: false });
   Math.random = realRandom;
-  console.log(`Onyxia: ${idle.f.review.time.toFixed(0)} s idle with the raid, ${idle.f.review.whelpsSpawned} whelps, ${idle.f.review.fears} fears, ${perBreath} Deep Breath hits a breath in the middle; idle with real health: ${wipe.f.review.won ? 'survives' : `dies in phase ${wipe.f.review.phase}`}, bitten ${wipe.f.review.whelpBites} times by ${wipe.f.review.whelpsAtYou} loose whelps`);
+  console.log(`Onyxia: ${r.time.toFixed(0)} s idle with the raid (phases at ${idle.phaseAt[2].toFixed(0)} and ${idle.phaseAt[3].toFixed(0)} s), ${r.whelpsSpawned} whelps, ${r.fears} fears, ${r.fireball} fireballs and ${r.fireballSplash} splashes on you, ${breaths} Deep Breath from phase two; idle with real health: ${wipe.f.review.won ? 'survives' : `dies in phase ${wipe.f.review.phase}`}`);
 }
 // The whole spellbook: every ability of every spec, pressed alone against a dummy in reach, with resources to spare.
 {

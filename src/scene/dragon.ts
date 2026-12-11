@@ -23,6 +23,8 @@ export interface DragonFigure extends EnemyView {
 export interface DragonLook { scales: number; belly: number; wing: number; horn: number; eyes: number }
 export const ONYXIA_LOOK: DragonLook = { scales: 0x35303d, belly: 0x7a5434, wing: 0x5c2430, horn: 0xcbb994, eyes: 0xffa23a };
 export const WHELP_LOOK: DragonLook = { scales: 0x3a3442, belly: 0x6a4630, wing: 0x52202a, horn: 0xb8a684, eyes: 0xff8a2a };
+/** Onyxia's Lair Guards, drawn as rust-red dragonkin to tell them from the whelps (ours). */
+export const GUARD_LOOK: DragonLook = { scales: 0x5a2620, belly: 0x9a6a3a, wing: 0x6e2a1c, horn: 0xd8c8a0, eyes: 0xffc040 };
 
 const ACT_LENGTH: Record<DragonAct, number> = {
   breath: 2.6, spit: 0.8, spitFly: 3.5, tail: 0.9, roar: 1.6, liftoff: 1.2, land: 1.0, bite: 0.45, wound: 0.3,

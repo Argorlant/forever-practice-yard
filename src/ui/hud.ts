@@ -72,7 +72,7 @@ export interface HudCallbacks {
   rows(n: number): void;
   /** The rotation helper turned on or off with its button. */
   helper(on: boolean): void;
-  /** What you fight: 'dummies' or an encounter's id ('onyxia'). */
+  /** What you fight: 'dummies' or an encounter's id ('onyxia', or 'onyxia-p2' to start at phase two). */
   fight(id: string): void;
 }
 
@@ -80,6 +80,8 @@ export interface HudCallbacks {
 export const FIGHTS = [
   { id: 'dummies', label: 'Training dummies' },
   { id: 'onyxia', label: 'Onyxia' },
+  { id: 'onyxia-p2', label: 'Onyxia: phase 2' },
+  { id: 'onyxia-p3', label: 'Onyxia: phase 3' },
 ];
 
 export class Hud {

@@ -1,10 +1,18 @@
-// Onyxia, practiced alone: Classic's three phases with a simulated tank and
-// healer, and the rest of the raid as steady damage on her. Mechanics follow
-// warcraft.wiki.gg's "Onyxia (Classic)" page; where it gives no number (most
-// timers, whelp health, the fear's length, her health), the numbers here are
-// ours and the comments say so. Meters from the room's center, her bed; she
-// faces +Z, where the tank holds her. No drawing here: the yard's view reads
-// the state and listens to the events (src/encounter-view.ts).
+// Onyxia as WoW Forever has her, practiced alone: the Wrath-era fight at level
+// 60 (Lair Guards in phase two, Lava Eruption with the fears in phase three),
+// with a simulated tank, healer and whelp tanks, and the rest of the raid as
+// steady damage on her. Her timers and what her hits did come from 13 kills on
+// forever.warcraftlogs.com of December 9 and 10, 2026, and 20 more matched them.
+// The raid's pace (how long each phase lasts, how long the adds live) comes only
+// from those 20: first kills picked at random, after wipes, since speed-ranked
+// and farm kills are played differently (tools/wcl.mjs and
+// tools/wcl_onyxia_stats.mjs; research/onyxia_forever.md has the numbers): the
+// median, with the logs' 10th to 90th percentiles as the spread. Damage is what
+// raiders took after their armor and resistances, since nothing here mitigates
+// it. What logs cannot tell (reaches, cones, where things stand, which whelps
+// get loose) is ours, and the comments say so. Meters from the room's center,
+// her bed; she faces +Z, where the tank holds her. No drawing here: the yard's
+// view reads the state and listens to the events (src/encounter-view.ts).
 import type { Combat } from '../engine/combat';
 import type { Unit } from '../engine/types';
 
@@ -19,18 +27,33 @@ export interface Whelp {
   holder: number | null;
 }
 
+/** An Onyxian Lair Guard: out of a cave in phase two, held there by that cave's whelp tank while the raid kills it. */
+export interface Guard {
+  unit: Unit;
+  /** The whelp tank (ROOM.holders) that holds it. */
+  holder: number;
+  swingAt: number;
+  /** Its next Blast Nova starts then; while it casts, `novaEnd` is when it goes off. */
+  novaAt: number;
+  novaEnd: number | null;
+  igniteAt: number;
+  diedAt: number | null;
+}
+
 export type Pose = 'asleep' | 'ground' | 'takeoff' | 'flying' | 'landing' | 'dead';
 
-export interface Review {
+/** What can hit you, as the review counts it. */
+export type Mechanic = 'flameBreath' | 'cleave' | 'wingBuffet' | 'knockAway' | 'tailSweep' | 'deepBreath'
+  | 'fireball' | 'fireballSplash' | 'blastNova' | 'lava';
+
+export interface Review extends Record<Mechanic, number> {
   won: boolean;
   time: number;
   phase: number;
-  /** Times each mechanic hit you. */
-  flameBreath: number;
-  tailSweep: number;
-  deepBreath: number;
-  fireball: number;
-  lava: number;
+  /** The phase the practice started at. */
+  from: number;
+  /** You held her: her front is your place, and what hits you there is no mistake. */
+  tank: boolean;
   fears: number;
   whelpsSpawned: number;
   whelpsKilled: number;
@@ -44,18 +67,32 @@ interface Events {
   yell: string;
   emote: string;
   phase: number;
-  /** Flame Breath: `windup` as she rears up, then the fire. */
+  /** Flame Breath: `windup` as she rears up (two seconds), then the fire. */
   breath: { windup: boolean };
+  cleave: void;
+  /** Wing Buffet: `windup` (a second), then the gust in front of her. */
+  wingBuffet: { windup: boolean };
+  /** Knock Away: her tank flies back (you, if you hold her). */
+  knockAway: void;
   tailSweep: void;
-  /** A fireball leaves her mouth and lands in `flight` seconds: on you, or on someone else in the raid. */
+  /** She starts a fireball (three seconds)... */
+  fireballCast: void;
+  /** ...and it leaves her mouth, landing in `flight` seconds: on you, or on someone else in the raid. */
   fireball: { flight: number; atYou: boolean; at: Point };
-  /** Deep Breath: the warning, then her flight across with the fire behind her. */
+  /** Deep Breath: the warning as she breathes in, then her flight across with the fire behind her. */
   deepBreath: { from: Point; to: Point; warn: boolean; duration: number };
   whelps: Whelp[];
   bite: Whelp;
-  roar: void;
+  guards: Guard[];
+  guardSwing: Guard;
+  /** A guard's Blast Nova: `windup` for five seconds, then the blast, `radius` meters around it. */
+  blastNova: { guard: Guard; windup: boolean; radius: number };
+  /** Ignite Weapon: the guard's swings burn its tank. */
+  ignite: Guard;
+  /** Bellowing Roar: `windup` (a second and a half), then the fear. */
+  roar: { windup: boolean };
   lava: boolean;
-  /** Tail Sweep throws you sideways: where to, in meters. */
+  /** Tail Sweep and Knock Away throw you: where to, in meters. */
   knockback: Point;
   /** You run in terror for this long. */
   fear: number;
@@ -68,16 +105,16 @@ export const ROOM = {
   radius: 44,
   caves: [{ x: 41, z: 2 }, { x: -41, z: 2 }] as Point[],
   tank: { x: 0, z: 11 },
-  /** Where the whelp tanks hold the whelps, at each cave's mouth (the raid's whelp groups). */
+  /** Where the whelp tanks hold the whelps and the Lair Guards, at each cave's mouth. */
   holders: [{ x: 35, z: 2 }, { x: -35, z: 2 }] as Point[],
   healer: { x: -16, z: -24 },
   start: { x: -20, z: 1 },
-  /** Where she hovers in phase 2: six spots around the room (the wiki's six positions). */
+  /** Where she hovers in phase two: six spots around the room. */
   hover: 22,
   altitude: 12,
 };
 
-/** The floor's cracks (ours, drawn by the view): lava spews from them after each fear. Segments in meters. */
+/** The floor's cracks (ours, drawn by the view): lava erupts from them with each fear. Segments in meters. */
 export const CRACKS: [Point, Point][] = ([
   [{ x: 11, z: 14 }, { x: 19, z: 24 }], [{ x: -12, z: 15 }, { x: -21, z: 22 }],
   [{ x: 16, z: 2 }, { x: 28, z: 6 }], [{ x: -17, z: -3 }, { x: -29, z: -1 }],
@@ -87,20 +124,139 @@ export const CRACKS: [Point, Point][] = ([
   [{ x: 24, z: -9 }, { x: 31, z: -14 }], [{ x: -24, z: -12 }, { x: -29, z: -18 }],
 ] as [Point, Point][]).map(([a, b]) => [{ x: a.x * 1.3, z: a.z * 1.3 }, { x: b.x * 1.3, z: b.z * 1.3 }]);
 
-// Ours: her health for one player and a raid's steady damage, so the fight takes about four minutes.
-const HEALTH = 300_000;
-const RAID_DPS: Record<number, number> = { 1: 1100, 2: 550, 3: 1100 };
-/** Ours: the whelp groups' area damage on each whelp their tank holds (about fifteen seconds to kill one). */
-const WHELP_AOE = 110;
-// Wiki: phase two at 65 %, phase three at 40 %.
-const PHASE_2 = 0.65;
-const PHASE_3 = 0.40;
+/** The logs' 10th percentile, median and 90th percentile. */
+type Range = readonly [number, number, number];
 
-/** Seconds the Deep Breath's fire keeps burning where it has passed (ours). */
-export const FIRE_LINGERS = 2.8;
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+/** A draw between the 10th and 90th percentiles, half of them on each side of the median. */
+const spread = ([p10, med, p90]: Range) => (Math.random() < 0.5 ? rand(p10, med) : rand(med, p90));
+
+// Her health in the logs (forty players), and the raid's damage on her in each phase: the health the phase
+// takes (65 % to 40 % to none) over its median length in the 20 first kills (144, 286 and 260 seconds; 342
+// first kills ran a median of 713 seconds in all), less your share as one of forty. Your own damage comes on top.
+const HEALTH = 6_044_247;
+const RAID_DPS: Record<number, number> = {
+  1: ((0.35 * HEALTH) / 144) * (39 / 40),
+  2: ((0.25 * HEALTH) / 286) * (39 / 40),
+  3: ((0.4 * HEALTH) / 260) * (39 / 40),
+};
+// Logs: the ground abilities stop at 65 %, the fireballs at 40 %.
+const PHASE_2 = 0.65;
+const PHASE_3 = 0.4;
+/**
+ * Your health in the fight: what raiders of your class had at Onyxia in the logs (the median over 8 kills, with
+ * raid buffs and raid gear; tanks apart), since the yard's sheets have neither. Yours, if it is higher.
+ */
+const RAID_HEALTH: Record<string, number> = {
+  Druid: 5868, Hunter: 5883, Mage: 5020, Paladin: 6516, Priest: 5277, Rogue: 6203, Shaman: 5995, Warlock: 6244, Warrior: 7734,
+};
+/** Holding her: the logs' tanks (a shaman tank takes the warriors'). */
+const TANK_HEALTH: Record<string, number> = { Druid: 12653, Paladin: 10306, Warrior: 10709 };
+/** Her health when the practice starts at each phase. */
+const START: Record<1 | 2 | 3, number> = { 1: 1, 2: PHASE_2, 3: PHASE_3 };
+
+/** Cast times in the logs (begin to end), in seconds. */
+const CAST = { flameBreath: 2, wingBuffet: 1, roar: 1.5, fireball: 3, deepBreath: 5, blastNova: 5 };
+
+type GroundMove = 'cleave' | 'flameBreath' | 'tailSweep' | 'wingBuffet' | 'knockAway' | 'roar';
+const CAST_OF: Partial<Record<GroundMove, number>> = { flameBreath: CAST.flameBreath, wingBuffet: CAST.wingBuffet, roar: CAST.roar };
+/** On the ground: when each ability goes off, the first after the phase starts (65 % or 40 %), then between uses. */
+const GROUND: Record<1 | 3, Partial<Record<GroundMove, { first: Range; every: Range }>>> = {
+  1: {
+    cleave: { first: [3.8, 6.1, 6.6], every: [7.1, 8.1, 11.1] },
+    flameBreath: { first: [15.4, 18.6, 22.6], every: [14.5, 17.4, 21.9] },
+    tailSweep: { first: [17, 19.4, 20.6], every: [16.9, 18.3, 20.7] },
+    wingBuffet: { first: [14, 18, 20.4], every: [18.2, 24.3, 30.4] },
+  },
+  // In phase three the fears scatter the raid and her uses spread out.
+  3: {
+    roar: { first: [7.3, 11.7, 28.4], every: [14.6, 19.5, 37.6] },
+    cleave: { first: [14.8, 21.9, 44.6], every: [8.6, 14.6, 32.4] },
+    flameBreath: { first: [18.5, 30.6, 58.5], every: [12.1, 19.4, 37.6] },
+    tailSweep: { first: [28.6, 46.3, 54], every: [12.2, 21.8, 40.1] },
+    knockAway: { first: [25, 37.1, 67.5], every: [21.5, 31.2, 51] },
+  },
+};
+
+/** What each hit did to raiders, tanking or not (logs, after armor and resistances). */
+const HIT: Record<Mechanic | 'whelp', { tank: Range; other: Range }> = {
+  flameBreath: { tank: [5209, 5952, 6686], other: [4008, 5971, 6569] },
+  cleave: { tank: [2411, 2862, 3377], other: [3552, 5169, 6029] },
+  wingBuffet: { tank: [1135, 1443, 1872], other: [1558, 3416, 3659] },
+  knockAway: { tank: [2323, 2747, 3106], other: [2323, 2747, 3106] },
+  // The logs have the sweep on a tank once: the same for all.
+  tailSweep: { tank: [489, 629, 782], other: [489, 629, 782] },
+  fireball: { tank: [2802, 3058, 3312], other: [3191, 3354, 3559] },
+  fireballSplash: { tank: [2802, 3058, 3312], other: [3191, 3354, 3559] },
+  deepBreath: { tank: [4264, 4822, 5841], other: [4264, 4822, 5841] },
+  lava: { tank: [2041, 2382, 3402], other: [2268, 3024, 3402] },
+  blastNova: { tank: [1906, 2471, 3177], other: [2471, 2824, 3177] },
+  whelp: { tank: [93, 166, 222], other: [101, 194, 412] },
+};
+const PHYSICAL = new Set<Mechanic | 'whelp'>(['cleave', 'wingBuffet', 'knockAway', 'tailSweep', 'whelp']);
+const NAME: Record<Mechanic | 'whelp', string> = {
+  flameBreath: 'Flame Breath', cleave: 'Cleave', wingBuffet: 'Wing Buffet', knockAway: 'Knock Away', tailSweep: 'Tail Sweep',
+  deepBreath: 'Deep Breath', fireball: 'Fireball', fireballSplash: 'Fireball', blastNova: 'Blast Nova', lava: 'Lava Eruption',
+  whelp: 'Onyxian Whelp',
+};
+
+// Phase two (logs): the first fireball ends 28.5 s after 65 %; then one every three seconds, about six from a
+// spot, and nine seconds from the last at one spot to the first at the next.
+const FIRST_FIREBALL: Range = [27.7, 28.5, 31.2];
+const FIREBALLS_PER_SPOT: Range = [3, 6, 10];
+const SPOT_GAP: Range = [7.9, 9.1, 13.5];
+/** From her mouth to the target (logs: the cast's end to the hit). */
+const FIREBALL_FLIGHT: Range = [0.5, 0.7, 1.3];
+/** Ours: how often a fireball is at you. In the raid it is one in forty; here you are the one practicing. */
+const FIREBALL_AT_YOU = 0.12;
+/** It splashes everyone within 8 yards of where it lands (logs: the farthest splash near 8 yards). */
+const FIREBALL_SPLASH = 7.3;
+/**
+ * Deep Breath: about one move in eight (logs: 40 in 304 moves over 33 kills). 19 of the 20 first kills had
+ * one in phase two, so here there is always at least one: if none by 50 %, her next move is one.
+ */
+const BREATH_CHANCE = 0.13;
+/** Ours: her flight across while she breathes (the logs' hits come within 2.5 s of the cast). */
+const BREATH_FLIGHT = 3;
+/** Seconds the Deep Breath's fire stays on the floor after it passes: Heated Ground, which hurt no one in the logs. */
+export const FIRE_LINGERS = 2;
+
+// Whelps (logs): a wave about 15 s after 65 %, then about every 107 s; in phase three a wave about 60 s after
+// 40 %. Twelve in the first (11 or 12 in every kill); ten after (ours, from waves of 5 to 23).
+const WHELP_WAVES = { p2: [13, 15, 19] as Range, p3: [47, 60, 73] as Range, every: [96, 107, 128] as Range };
+const WHELP_HEALTH = 34_399;
+/** Ours: a loose whelp has a tenth of that, as you are the one killing it here. */
+const LOOSE_WHELP_HEALTH = 3_440;
+/** The whelp groups' area damage on each whelp their tank holds: it lives about 44 s, as in the first kills. */
+const WHELP_AOE = WHELP_HEALTH / 43.8;
+/** A whelp bites every 2.1 seconds (logs). */
+const WHELP_SWING = 2.1;
+
+/**
+ * Onyxian Lair Guards (logs): two, one from each cave, about 33 s after 65 % (in all 20 first kills; the
+ * fastest kills had none). The raid kills one in about 102 s. Ignite Weapon at once and every 23 s; the first Blast Nova
+ * starts about 22 s after it comes, then every 41 s.
+ */
+const GUARD = {
+  at: [30.7, 33.5, 39] as Range,
+  health: 472_079,
+  raidDps: (472_079 / 102) * (39 / 40),
+  firstNova: [20.3, 22.2, 24] as Range,
+  nova: [35.2, 41.3, 46.1] as Range,
+  ignite: [22.3, 23.1, 28] as Range,
+  /** Ours: Blast Nova's reach. */
+  radius: 10,
+};
+
+/** Bellowing Roar's fear lasts four seconds (logs: the longest the fear stays). */
+const FEAR = 4;
+/** Lava Eruption: the cracks erupt 0.5 to 1 s after the roar, while everyone flees (logs). */
+const LAVA_AFTER: Range = [0.5, 0.8, 1];
+/** How long it can catch you (logs: each burst within 0.8 s), and how long the view shows it (ours). */
+const LAVA_BURNS = 0.6;
+const LAVA_SHOWS = 1.5;
 
 const deg = Math.PI / 180;
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Is p within `half` radians of the direction `facing` from `from`, and within `range`? */
 function inCone(from: Point, facing: number, p: Point, half: number, range: number): boolean {
@@ -127,6 +283,7 @@ const spotOf = (i: number): Point => {
 export class OnyxiaFight {
   readonly boss: Unit;
   whelps: Whelp[] = [];
+  guards: Guard[] = [];
   pose: Pose = 'asleep';
   phase = 0;
   /** Seconds since the pull. */
@@ -136,33 +293,42 @@ export class OnyxiaFight {
   flight: { from: Point; to: Point; start: number; end: number; alt: [number, number] } | null = null;
   /** The Deep Breath's fire: it rolls from her spot to the far wall. */
   fire: { from: Point; to: Point; start: number; end: number } | null = null;
-  /** Lava spews from the cracks until then. */
-  lavaUntil = -1;
-  /** Flame Breath goes off then (she rears up before). */
-  breathAt: number | null = null;
-  review: Review = OnyxiaFight.emptyReview();
+  review: Review;
   over = false;
 
   private listeners = new Map<string, Set<(d: never) => void>>();
   private next: Record<string, number> = {};
+  /** The ground ability she is casting, and when it goes off. */
+  private casting: { move: GroundMove; end: number } | null = null;
+  /** Phase two: the fireball she is casting goes off then; how many she has thrown from this spot, of how many. */
+  private fireballEnd: number | null = null;
   private fireballs = 0;
-  private fireTick = 0;
+  private fireballsHere = 0;
+  private landings: { at: Point; atYou: boolean; lands: number }[] = [];
+  private breaths = 0;
+  private breathHit = false;
+  private firstWave = true;
+  private lavaUntil = -1;
+  private lavaBurnsUntil = -1;
   private lavaHit = false;
   private healAt = 0;
-  private roars = 0;
+  /** When her health crossed 40 %: phase three's timers count from then. */
+  private p3At: number | null = null;
 
-  /** `tankBot`: a simulated tank holds her (you are not a tank). */
-  constructor(private combat: Combat, readonly tankBot: boolean) {
+  /** `tankBot`: a simulated tank holds her (you are not a tank). `from`: the phase the practice starts at. */
+  constructor(private combat: Combat, readonly tankBot: boolean, readonly from: 1 | 2 | 3 = 1) {
     this.boss = {
       id: 100, name: 'Onyxia', level: 63, health: HEALTH, maxHealth: HEALTH, armor: 3731,
       auras: new Map(), x: 0, z: 0, facing: 0, radius: 5, stayDead: true,
     };
+    this.review = this.emptyReview();
   }
 
-  static emptyReview(): Review {
+  emptyReview(): Review {
     return {
-      won: false, time: 0, phase: 0, flameBreath: 0, tailSweep: 0, deepBreath: 0, fireball: 0, lava: 0, fears: 0,
-      whelpsSpawned: 0, whelpsKilled: 0, whelpsAtYou: 0, whelpsAtYouKilled: 0, whelpBites: 0,
+      won: false, time: 0, phase: 0, from: this.from, tank: !this.tankBot,
+      flameBreath: 0, cleave: 0, wingBuffet: 0, knockAway: 0, tailSweep: 0, deepBreath: 0, fireball: 0, fireballSplash: 0,
+      blastNova: 0, lava: 0, fears: 0, whelpsSpawned: 0, whelpsKilled: 0, whelpsAtYou: 0, whelpsAtYouKilled: 0, whelpBites: 0,
     };
   }
 
@@ -175,46 +341,77 @@ export class OnyxiaFight {
     this.listeners.get(type)?.forEach((fn) => (fn as (d: Events[K]) => void)(data));
   }
 
-  /** Everything the player can target: her and the whelps still alive (or just dead). */
-  get units(): Unit[] { return [this.boss, ...this.whelps.map((w) => w.unit)]; }
+  /** Everything the player can target: her, the whelps and the guards still alive (or just dead). */
+  get units(): Unit[] { return [this.boss, ...this.whelps.map((w) => w.unit), ...this.guards.map((g) => g.unit)]; }
 
-  /** Asleep in her bed again, full health, no whelps. */
+  /** Asleep in her bed again, at the health the practice starts with, no whelps, no guards. */
   reset(): void {
-    Object.assign(this.boss, { health: HEALTH, x: 0, z: 0, facing: 0, altitude: 0 });
+    Object.assign(this.boss, { health: Math.round(HEALTH * START[this.from]), x: 0, z: 0, facing: 0, altitude: 0 });
     this.boss.auras.clear();
     this.whelps = [];
+    this.guards = [];
     this.pose = 'asleep';
     this.phase = 0;
     this.t = 0;
     this.spot = 3;
     this.flight = this.fire = null;
-    this.lavaUntil = -1;
-    this.breathAt = null;
-    this.review = OnyxiaFight.emptyReview();
+    this.review = this.emptyReview();
     this.over = false;
     this.next = {};
+    this.casting = null;
+    this.fireballEnd = null;
     this.fireballs = 0;
-    this.roars = 0;
+    this.landings = [];
+    this.breaths = 0;
+    this.firstWave = true;
+    this.lavaUntil = this.lavaBurnsUntil = -1;
+    this.p3At = null;
     this.combat.targets = this.units;
+    const p = this.combat.player;
+    const cls = this.combat.spec.className;
+    const raid = this.tankBot ? RAID_HEALTH[cls] : TANK_HEALTH[cls] ?? TANK_HEALTH.Warrior;
+    if (raid && p.maxHealth < raid) p.maxHealth = p.health = raid;
   }
 
-  /** The pull: she wakes up and the tank takes her. */
+  /** The pull: she wakes up and the tank takes her; a practice from phase two has her take off at once. */
   start(): void {
     if (this.phase) return;
-    this.phase = 1;
+    this.healAt = 0;
+    if (this.from === 2) {
+      this.phase = 1;
+      this.takeOff();
+      return;
+    }
     this.pose = 'ground';
+    if (this.from === 3) {
+      this.phase = 3;
+      this.p3At = 0;
+      this.emit('yell', "It seems you'll need another lesson, mortals!");
+      this.emit('phase', 3);
+      this.groundTimers(3, 0);
+      this.next.whelps = spread(WHELP_WAVES.p3);
+      return;
+    }
+    this.phase = 1;
     this.emit('yell', 'How fortuitous. Usually, I must leave my lair in order to feed.');
     this.emit('phase', 1);
-    // Ours: the first breath and sweep come a little after the pull.
-    this.next = { breath: 12, tail: 7 };
-    this.healAt = 0;
+    this.groundTimers(1, 0);
+  }
+
+  /** The ground abilities' first uses, counted from `since`. */
+  private groundTimers(phase: 1 | 3, since: number): void {
+    for (const [move, timer] of Object.entries(GROUND[phase])) this.next[move] = since + spread(timer!.first);
   }
 
   private get you(): Point { return { x: this.combat.player.x, z: this.combat.player.z }; }
 
-  private hurt(what: 'flameBreath' | 'tailSweep' | 'deepBreath' | 'fireball' | 'lava', amount: number, source: string): void {
+  private hurt(what: Mechanic): void {
     this.review[what]++;
-    this.combat.hurtPlayer(Math.round(amount), source, what === 'tailSweep' ? 'physical' : 'magic');
+    this.hit(what);
+  }
+  private hit(what: Mechanic | 'whelp'): void {
+    const amount = spread(HIT[what][this.tankBot ? 'other' : 'tank']);
+    this.combat.hurtPlayer(Math.round(amount), NAME[what], PHYSICAL.has(what) ? 'physical' : 'magic');
   }
 
   update(dt: number): void {
@@ -225,87 +422,121 @@ export class OnyxiaFight {
     const you = this.you;
     if (c.player.health <= 0) { this.finish(false); return; }
 
-    // The rest of the raid wears her down (ours).
-    if (b.health > 0 && this.pose !== 'takeoff' && this.pose !== 'landing') c.damageUnit(b, RAID_DPS[this.phase] * dt);
+    // The rest of the raid wears her down, flying or not (logs: her health keeps falling as she takes off and lands).
+    if (b.health > 0) c.damageUnit(b, RAID_DPS[this.phase] * dt);
     if (b.health <= 0) { this.pose = 'dead'; this.finish(true); return; }
 
     const pct = b.health / b.maxHealth;
     if (this.phase === 1 && pct <= PHASE_2) this.takeOff();
-    else if (this.phase === 2 && pct <= PHASE_3 && this.pose === 'flying' && !this.flight) this.land();
+    else if (this.phase === 2 && pct <= PHASE_3) {
+      this.p3At ??= this.t;
+      // She lands once she is done moving.
+      if (this.pose === 'flying' && !this.flight) this.land();
+    }
 
     this.moveBoss(dt);
     if (this.pose === 'ground') this.groundPhase(you);
-    if (this.pose === 'flying' && this.phase === 2) this.airPhase();
-    this.burn(you, dt);
+    if (this.pose === 'flying' && this.phase === 2 && this.p3At === null) this.airPhase();
+    this.fireballsLand(you);
+    this.burn(you);
     this.lava(you);
+    this.waves();
     this.moveWhelps(dt, you);
+    this.moveGuards(dt, you);
     this.healer();
   }
 
   // ------------------------------------------------------------ phases
-  /** Phase one and three: Flame Breath in front, Tail Sweep behind; in three, Bellowing Roar and the lava. */
+  /** Phases one and three: what she does on the ground, each on its own timer; the cast ones one at a time. */
   private groundPhase(you: Point): void {
-    const b = this.boss;
     const t = this.t;
-    if (this.breathAt !== null && t >= this.breathAt) {
-      this.breathAt = null;
-      this.emit('breath', { windup: false });
-      // Wiki: "upwards of 4000" to everyone in front, far to the sides. The cone is ours.
-      if (inCone(b, b.facing, you, 42 * deg, 32)) this.hurt('flameBreath', rand(3600, 4100), 'Flame Breath');
+    if (this.casting && t >= this.casting.end) {
+      const move = this.casting.move;
+      this.casting = null;
+      this.resolve(move, you);
     }
-    if (t >= this.next.breath && this.breathAt === null) {
-      // Ours: every 15 seconds, after rearing up for 1.5.
-      this.breathAt = t + 1.5;
-      this.next.breath = t + 15;
-      this.emit('breath', { windup: true });
-    }
-    if (t >= this.next.tail) {
-      this.next.tail = t + rand(10, 13);
-      this.emit('tailSweep', undefined);
-      // Wiki: "very little damage (about 300) but sends the target flying sideways." Reach behind her is ours.
-      if (inCone(b, b.facing + Math.PI, you, 50 * deg, 15)) {
-        this.hurt('tailSweep', rand(270, 330), 'Tail Sweep');
-        const side = Math.sign((you.x - b.x) * Math.cos(b.facing) - (you.z - b.z) * Math.sin(b.facing)) || 1;
-        // Sideways (her right or left, whichever you were on) and a little back: 11 meters.
-        const sx = Math.cos(b.facing) * side, sz = -Math.sin(b.facing) * side;
-        const bx = -Math.sin(b.facing) * 0.4, bz = -Math.cos(b.facing) * 0.4;
-        this.emit('knockback', { x: (sx + bx) * 11, z: (sz + bz) * 11 });
-      }
-    }
-    if (this.phase === 3) {
-      if (this.next.roar === undefined) this.next.roar = t + 4;
-      if (t >= this.next.roar) this.roar();
-      // Wiki: "small groups" of "five or so" whelps, usually early in phase three.
-      if (this.next.p3whelps !== undefined && t >= this.next.p3whelps) {
-        delete this.next.p3whelps;
-        this.spawnWhelps(5, 2);
+    const table = GROUND[this.phase as 1 | 3];
+    for (const move of Object.keys(table) as GroundMove[]) {
+      const due = this.next[move];
+      if (due === undefined) continue;
+      const cast = CAST_OF[move] ?? 0;
+      if (t < due - cast) continue;
+      if (cast) {
+        // One cast at a time: this one waits for the other to go off.
+        if (this.casting) continue;
+        this.casting = { move, end: t + cast };
+        this.next[move] = t + cast + spread(table[move]!.every);
+        if (move === 'flameBreath') this.emit('breath', { windup: true });
+        else if (move === 'wingBuffet') this.emit('wingBuffet', { windup: true });
+        else if (move === 'roar') this.emit('roar', { windup: true });
+      } else {
+        this.next[move] = t + spread(table[move]!.every);
+        this.resolve(move, you);
       }
     }
   }
 
-  /** Bellowing Roar: everyone flees; when the fear ends, lava spews from the cracks. */
+  /** A ground ability goes off. The cones and reaches are ours. */
+  private resolve(move: GroundMove, you: Point): void {
+    const b = this.boss;
+    switch (move) {
+      case 'flameBreath':
+        this.emit('breath', { windup: false });
+        if (inCone(b, b.facing, you, 42 * deg, 32)) this.hurt('flameBreath');
+        break;
+      case 'cleave':
+        this.emit('cleave', undefined);
+        if (inCone(b, b.facing, you, 50 * deg, 16)) this.hurt('cleave');
+        break;
+      case 'wingBuffet':
+        this.emit('wingBuffet', { windup: false });
+        if (inCone(b, b.facing, you, 60 * deg, 22)) this.hurt('wingBuffet');
+        break;
+      case 'knockAway':
+        this.emit('knockAway', undefined);
+        // Her tank: you only if you hold her. Thrown back 8 meters (ours).
+        if (!this.tankBot && inCone(b, b.facing, you, 50 * deg, 16)) {
+          this.hurt('knockAway');
+          const d = Math.hypot(you.x - b.x, you.z - b.z) || 1;
+          this.emit('knockback', { x: ((you.x - b.x) / d) * 8, z: ((you.z - b.z) / d) * 8 });
+        }
+        break;
+      case 'tailSweep':
+        this.emit('tailSweep', undefined);
+        // Behind her, 15 meters (ours): thrown sideways (her right or left, whichever you were on) and a little back, 11 meters.
+        if (inCone(b, b.facing + Math.PI, you, 50 * deg, 15)) {
+          this.hurt('tailSweep');
+          const side = Math.sign((you.x - b.x) * Math.cos(b.facing) - (you.z - b.z) * Math.sin(b.facing)) || 1;
+          const sx = Math.cos(b.facing) * side, sz = -Math.sin(b.facing) * side;
+          const bx = -Math.sin(b.facing) * 0.4, bz = -Math.cos(b.facing) * 0.4;
+          this.emit('knockback', { x: (sx + bx) * 11, z: (sz + bz) * 11 });
+        }
+        break;
+      case 'roar':
+        this.roar();
+        break;
+    }
+  }
+
+  /** Bellowing Roar: everyone flees for four seconds, and the cracks erupt while they do. */
   private roar(): void {
-    // Wiki: "Sometimes there are 30 seconds between fears and sometimes as little as 10."
-    this.next.roar = this.t + rand(10, 30);
-    this.roars++;
-    this.emit('roar', undefined);
+    this.emit('roar', { windup: false });
     const c = this.combat;
     const immune = ['berserkerRage', 'fearWard', 'willOfTheForsaken'].some((id) => c.player.auras.has(id));
-    // Ours: three seconds of fear (the wiki says "a few seconds").
-    const fear = 3;
     if (!immune) {
       this.review.fears++;
-      c.fearedUntil = c.t + fear;
-      this.emit('fear', fear);
+      c.fearedUntil = c.t + FEAR;
+      this.emit('fear', FEAR);
     }
-    // Wiki: lava "immediately after the fear effect ends", for "a few seconds" (ours: three).
-    this.next.lava = this.t + fear;
+    this.next.lava = this.t + spread(LAVA_AFTER);
   }
 
+  /** Lava Eruption: anyone on a crack as it erupts, once. */
   private lava(you: Point): void {
     if (this.next.lava !== undefined && this.t >= this.next.lava) {
       delete this.next.lava;
-      this.lavaUntil = this.t + 3;
+      this.lavaUntil = this.t + LAVA_SHOWS;
+      this.lavaBurnsUntil = this.t + LAVA_BURNS;
       this.lavaHit = false;
       this.emit('lava', true);
     }
@@ -315,91 +546,115 @@ export class OnyxiaFight {
       this.emit('lava', false);
       return;
     }
-    // Wiki: "about 1,500 points of fire damage (unresisted)" to anyone on a crack; once per eruption.
-    if (!this.lavaHit && CRACKS.some(([a, b]) => distToSegment(you, a, b) < 1.8)) {
+    // Ours: a crack catches you within 1.8 meters.
+    if (!this.lavaHit && this.t < this.lavaBurnsUntil && CRACKS.some(([a, b]) => distToSegment(you, a, b) < 1.8)) {
       this.lavaHit = true;
-      this.hurt('lava', rand(1400, 1600), 'Lava');
+      this.hurt('lava');
     }
   }
 
-  /** At 65 %: she walks to the south end and takes off (wiki); whelps pour out of both caves. */
+  /** At 65 %: she leaves the tank, lifts off and flies to her first spot; whelps pour out, then the Lair Guards. */
   private takeOff(): void {
+    const t = this.t;
     this.phase = 2;
     this.emit('yell', "This meaningless exertion bores me. I'll incinerate you all from above!");
     this.emit('phase', 2);
     this.pose = 'takeoff';
-    this.breathAt = null;
+    this.casting = null;
     this.spot = 3;
-    this.flight = { from: { x: this.boss.x, z: this.boss.z }, to: spotOf(3), start: this.t, end: this.t + 4, alt: [0, ROOM.altitude] };
+    // Ours: twelve seconds to her first spot; the logs have her first fireball 28.5 s after 65 %.
+    this.flight = { from: { x: this.boss.x, z: this.boss.z }, to: spotOf(3), start: t, end: t + 12, alt: [0, ROOM.altitude] };
     this.combat.enemyAttacks.on = false;
-    // Wiki: "a large spawn" from each pit at the phase start, then "periodically" small ones (counts and timer ours).
-    // The whelp tanks at the caves take most of them; a few get loose and come at you.
-    this.spawnWhelps(8, 3);
-    this.next.whelps = this.t + 25;
-    this.next.fireball = this.t + 5.5;
+    this.next = {
+      fireball: t + spread(FIRST_FIREBALL),
+      whelps: t + spread(WHELP_WAVES.p2),
+      guards: t + spread(GUARD.at),
+    };
     this.fireballs = 0;
+    this.fireballsHere = Math.round(spread(FIREBALLS_PER_SPOT));
+    this.breaths = 0;
   }
 
-  /** Phase two: fireballs at you, five from each spot; then she moves on, and across the room she breathes. */
+  /** Phase two: fireballs back to back from where she hovers; then she moves on. */
   private airPhase(): void {
     const t = this.t;
-    if (t >= this.next.whelps) {
-      this.next.whelps = t + 25;
-      this.spawnWhelps(4, 1);
-    }
     if (this.flight) return;
-    if (t >= this.next.fireball && this.fireballs < 5) {
-      this.fireballs++;
-      // Ours: one every 3.5 seconds, a second in the air.
-      this.next.fireball = t + 3.5;
-      // Wiki: on "random players"; alone with the raid around you, two in five come at you (ours).
-      const atYou = Math.random() < 0.4;
-      const a = rand(0, Math.PI * 2), r = rand(6, 26);
-      this.emit('fireball', { flight: 1, atYou, at: atYou ? this.you : { x: Math.sin(a) * r, z: Math.cos(a) * r } });
-      if (atYou) this.next.fireballLands = t + 1;
+    if (this.fireballEnd === null) {
+      if (t < this.next.fireball - CAST.fireball) return;
+      this.fireballEnd = Math.max(this.next.fireball, t + CAST.fireball);
+      this.emit('fireballCast', undefined);
+      return;
     }
-    if (this.next.fireballLands !== undefined && t >= this.next.fireballLands) {
-      delete this.next.fireballLands;
-      // Wiki: "up to 3000" to the target.
-      this.hurt('fireball', rand(2200, 2900), 'Fireball');
+    if (t < this.fireballEnd) return;
+    this.fireballEnd = null;
+    this.throwFireball();
+    if (++this.fireballs < this.fireballsHere) {
+      this.next.fireball = t + CAST.fireball;
+      return;
     }
-    if (this.fireballs >= 5 && t >= this.next.fireball) this.moveOn();
+    this.moveOn();
   }
 
-  /** To the next spot, either way round, or across the room: a Deep Breath. */
+  /** A fireball: at you now and then (ours), else at someone in the raid around the room, where it may splash you. */
+  private throwFireball(): void {
+    const atYou = Math.random() < FIREBALL_AT_YOU;
+    const a = rand(0, Math.PI * 2), r = rand(6, 26);
+    const at = atYou ? this.you : { x: Math.sin(a) * r, z: Math.cos(a) * r };
+    const flight = spread(FIREBALL_FLIGHT);
+    this.emit('fireball', { flight, atYou, at });
+    this.landings.push({ at, atYou, lands: this.t + flight });
+  }
+
+  private fireballsLand(you: Point): void {
+    if (!this.landings.length) return;
+    this.landings = this.landings.filter((l) => {
+      if (this.t < l.lands) return true;
+      if (l.atYou) this.hurt('fireball');
+      else if (Math.hypot(you.x - l.at.x, you.z - l.at.z) <= FIREBALL_SPLASH) this.hurt('fireballSplash');
+      return false;
+    });
+  }
+
+  /** To the next spot, either way round; now and then a Deep Breath across the room. */
   private moveOn(): void {
-    const r = Math.random();
+    const t = this.t;
     const from = spotOf(this.spot);
-    if (r < 1 / 3) {
-      // Wiki: the emote, then a few seconds later she flies across and the fire rolls to the opposite wall.
+    this.fireballs = 0;
+    this.fireballsHere = Math.max(1, Math.round(spread(FIREBALLS_PER_SPOT)));
+    const pct = this.boss.health / this.boss.maxHealth;
+    if ((!this.breaths && pct <= 0.5) || Math.random() < BREATH_CHANCE) {
+      // The emote as she breathes in where she hovers (five seconds); then she flies across, the fire behind her to the far wall.
+      this.breaths++;
       const to = spotOf(this.spot + 3);
       const wall = { x: (to.x / ROOM.hover) * ROOM.radius, z: (to.z / ROOM.hover) * ROOM.radius };
       this.emit('emote', 'Onyxia takes in a deep breath...');
-      this.emit('deepBreath', { from, to: wall, warn: true, duration: 3 });
-      const go = this.t + 3;
+      this.emit('deepBreath', { from, to: wall, warn: true, duration: CAST.deepBreath });
+      const go = t + CAST.deepBreath;
       this.spot += 3;
-      this.flight = { from, to, start: go, end: go + 3.5, alt: [ROOM.altitude, ROOM.altitude] };
-      this.fire = { from, to: wall, start: go, end: go + 3.5 * (ROOM.radius + ROOM.hover) / (2 * ROOM.hover) };
+      this.flight = { from, to, start: go, end: go + BREATH_FLIGHT, alt: [ROOM.altitude, ROOM.altitude] };
+      this.fire = { from, to: wall, start: go, end: go + (BREATH_FLIGHT * (ROOM.radius + ROOM.hover)) / (2 * ROOM.hover) };
+      this.breathHit = false;
       this.next.breathGo = go;
     } else {
-      this.spot += r < 2 / 3 ? 1 : -1;
-      this.flight = { from, to: spotOf(this.spot), start: this.t, end: this.t + 3, alt: [ROOM.altitude, ROOM.altitude] };
+      // The logs' nine seconds from the last fireball to the next are the flight and the next cast.
+      this.spot += Math.random() < 0.5 ? 1 : -1;
+      const gap = spread(SPOT_GAP);
+      this.flight = { from, to: spotOf(this.spot), start: t, end: t + gap - CAST.fireball, alt: [ROOM.altitude, ROOM.altitude] };
     }
-    this.fireballs = 0;
-    this.next.fireball = (this.flight?.end ?? this.t) + 2;
+    this.next.fireball = this.flight.end + CAST.fireball;
   }
 
-  /** At 40 %: she lands in the middle of the room; the tank takes her back. */
+  /** Once below 40 % and done moving: she lands in the middle of the room and the tank takes her back. */
   private land(): void {
+    const since = this.p3At ?? this.t;
     this.phase = 3;
     this.emit('yell', "It seems you'll need another lesson, mortals!");
     this.emit('phase', 3);
     this.pose = 'landing';
+    this.fireballEnd = null;
     this.flight = { from: { x: this.boss.x, z: this.boss.z }, to: { x: 0, z: 0 }, start: this.t, end: this.t + 4, alt: [ROOM.altitude, 0] };
-    this.next.breath = this.t + 14;
-    this.next.tail = this.t + 9;
-    this.next.p3whelps = this.t + 12;
-    delete this.next.roar;
+    this.next = { whelps: since + spread(WHELP_WAVES.p3) };
+    this.groundTimers(3, since);
   }
 
   private moveBoss(dt: number): void {
@@ -441,41 +696,51 @@ export class OnyxiaFight {
     }
   }
 
-  /** The Deep Breath's fire: standing in it hurts every half second, five or six times on the way through (wiki). */
-  private burn(you: Point, dt: number): void {
+  /** The Deep Breath's fire: its front burns you once as it passes (logs: one hit each, nothing after). 14 meters wide (ours). */
+  private burn(you: Point): void {
     const f = this.fire;
     if (!f || this.t < f.start) return;
-    // The front rolls to the wall; each stretch burns a while after it passes (ours: long enough for the wiki's five or six hits).
     const k = (this.t - f.start) / (f.end - f.start);
     if (k > 1 + FIRE_LINGERS / (f.end - f.start)) { this.fire = null; return; }
+    if (this.breathHit || k > 1) return;
     const len = Math.hypot(f.to.x - f.from.x, f.to.z - f.from.z);
     const ux = (f.to.x - f.from.x) / len, uz = (f.to.z - f.from.z) / len;
     const along = (you.x - f.from.x) * ux + (you.z - f.from.z) * uz;
     const across = Math.abs((you.x - f.from.x) * uz - (you.z - f.from.z) * ux);
-    const front = Math.min(1, k) * len;
-    const tail = front - (FIRE_LINGERS / (f.end - f.start)) * len;
-    this.fireTick -= dt;
-    // Ours: the fire is 14 meters wide.
-    if (across < 7 && along >= Math.max(0, tail) && along <= front && this.fireTick <= 0) {
-      this.fireTick = 0.5;
-      this.hurt('deepBreath', rand(1250, 1450), 'Deep Breath');
+    const front = k * len;
+    if (across < 7 && along <= front && along >= front - 6) {
+      this.breathHit = true;
+      this.hurt('deepBreath');
     }
   }
 
-  // ------------------------------------------------------------ whelps
-  /** `n` whelps from both caves; `loose` of them come at you, the rest go to their cave's whelp tank. */
+  // ------------------------------------------------------------ adds
+  private waves(): void {
+    const t = this.t;
+    if (this.next.whelps !== undefined && t >= this.next.whelps) {
+      this.spawnWhelps(this.firstWave ? 12 : 10, this.firstWave ? 3 : 2);
+      this.firstWave = false;
+      this.next.whelps = t + spread(WHELP_WAVES.every);
+    }
+    if (this.next.guards !== undefined && t >= this.next.guards) {
+      delete this.next.guards;
+      this.spawnGuards();
+    }
+  }
+
+  /** `n` whelps from both caves; `loose` of them (ours) come at you, the rest go to their cave's whelp tank. */
   private spawnWhelps(n: number, loose: number): void {
     const list: Whelp[] = [];
-    // Which of them get loose: any, at random.
     const order = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - 0.5);
     const atYou = new Set(order.slice(0, loose));
     for (let i = 0; i < n; i++) {
       const side = i % 2;
       const cave = ROOM.caves[side];
+      const health = atYou.has(i) ? LOOSE_WHELP_HEALTH : WHELP_HEALTH;
       const unit: Unit = {
         id: 200 + this.review.whelpsSpawned, name: 'Onyxian Whelp', level: 60,
-        // Ours: the wiki gives no whelp numbers.
-        health: 1600, maxHealth: 1600, armor: 1200, auras: new Map(),
+        // The armor is ours.
+        health, maxHealth: health, armor: 1200, auras: new Map(),
         x: cave.x + rand(-2, 2), z: cave.z + rand(-3, 3), facing: 0, radius: 0.7, stayDead: true,
       };
       const w: Whelp = { unit, swingAt: this.t + rand(0.5, 1.5), diedAt: null, holder: atYou.has(i) ? null : side };
@@ -486,6 +751,29 @@ export class OnyxiaFight {
     }
     this.combat.targets = this.units;
     this.emit('whelps', list);
+  }
+
+  /** The two Lair Guards, one out of each cave, for that cave's whelp tank. */
+  private spawnGuards(): void {
+    const t = this.t;
+    const list: Guard[] = ROOM.caves.map((cave, side) => ({
+      unit: {
+        id: 900 + side, name: 'Onyxian Lair Guard', level: 62, health: GUARD.health, maxHealth: GUARD.health,
+        // The armor is ours.
+        armor: 3400, auras: new Map(), x: cave.x, z: cave.z, facing: 0, radius: 1.5, stayDead: true,
+      },
+      holder: side, swingAt: t + 2, novaAt: t + spread(GUARD.firstNova), novaEnd: null,
+      igniteAt: t + rand(0.5, 1.5), diedAt: null,
+    }));
+    this.guards.push(...list);
+    this.combat.targets = this.units;
+    this.emit('guards', list);
+  }
+
+  /** Where a guard stands: in front of its whelp tank, toward the room (ours). */
+  static guardSpot(holder: number): Point {
+    const h = ROOM.holders[holder];
+    return { x: h.x - Math.sign(h.x) * 2.8, z: h.z };
   }
 
   /**
@@ -522,11 +810,11 @@ export class OnyxiaFight {
         const h = ROOM.holders[w.holder];
         u.facing = Math.atan2(h.x - u.x, h.z - u.z);
         this.combat.damageUnit(u, WHELP_AOE * dt);
-        if (this.t >= w.swingAt) { w.swingAt = this.t + 1.5; this.emit('bite', w); }
+        if (this.t >= w.swingAt) { w.swingAt = this.t + WHELP_SWING; this.emit('bite', w); }
       } else if (this.t >= w.swingAt) {
-        w.swingAt = this.t + 1.5;
+        w.swingAt = this.t + WHELP_SWING;
         this.review.whelpBites++;
-        this.combat.hurtPlayer(Math.round(rand(140, 180)), 'Onyxian Whelp', 'physical');
+        this.hit('whelp');
         this.emit('bite', w);
       }
     }
@@ -534,10 +822,57 @@ export class OnyxiaFight {
     const before = this.whelps.length;
     this.whelps = this.whelps.filter((w) => w.diedAt === null || this.t - w.diedAt < 3);
     if (this.whelps.length !== before) changed = true;
-    if (changed) {
-      this.combat.targets = this.units;
-      if (this.combat.target && !this.combat.targets.includes(this.combat.target)) this.combat.target = null;
+    if (changed) this.retarget();
+  }
+
+  /** The guards walk to their whelp tank; held there, the raid kills them while they cast. */
+  private moveGuards(dt: number, you: Point): void {
+    if (!this.guards.length) return;
+    const t = this.t;
+    for (const g of this.guards) {
+      const u = g.unit;
+      if (u.health <= 0) {
+        g.diedAt ??= t;
+        if (g.novaEnd !== null) {
+          g.novaEnd = null;
+          this.emit('blastNova', { guard: g, windup: false, radius: 0 });
+        }
+        continue;
+      }
+      const spot = OnyxiaFight.guardSpot(g.holder);
+      const dx = spot.x - u.x, dz = spot.z - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.3) {
+        // Ours: they walk (4 m/s).
+        const step = Math.min(d, 4 * dt);
+        u.x += (dx / d) * step;
+        u.z += (dz / d) * step;
+        u.facing = Math.atan2(dx, dz);
+        continue;
+      }
+      const h = ROOM.holders[g.holder];
+      u.facing = Math.atan2(h.x - u.x, h.z - u.z);
+      this.combat.damageUnit(u, GUARD.raidDps * dt);
+      if (t >= g.swingAt) { g.swingAt = t + 2; this.emit('guardSwing', g); }
+      if (t >= g.igniteAt) { g.igniteAt = t + spread(GUARD.ignite); this.emit('ignite', g); }
+      if (g.novaEnd === null && t >= g.novaAt) {
+        g.novaEnd = t + CAST.blastNova;
+        g.novaAt += spread(GUARD.nova);
+        this.emit('blastNova', { guard: g, windup: true, radius: GUARD.radius });
+      } else if (g.novaEnd !== null && t >= g.novaEnd) {
+        g.novaEnd = null;
+        this.emit('blastNova', { guard: g, windup: false, radius: GUARD.radius });
+        if (Math.hypot(you.x - u.x, you.z - u.z) <= GUARD.radius) this.hurt('blastNova');
+      }
     }
+    const before = this.guards.length;
+    this.guards = this.guards.filter((g) => g.diedAt === null || t - g.diedAt < 3);
+    if (this.guards.length !== before) this.retarget();
+  }
+
+  private retarget(): void {
+    this.combat.targets = this.units;
+    if (this.combat.target && !this.combat.targets.includes(this.combat.target)) this.combat.target = null;
   }
 
   /** The healer: a heal when you are missing enough health (ours: a quarter of your health every 1.5 seconds). */
@@ -560,7 +895,7 @@ export class OnyxiaFight {
     this.review.phase = this.phase;
     this.combat.enemyAttacks.on = false;
     this.combat.fearedUntil = -Infinity;
-    // A win: the raid finishes the whelps still flying.
+    // A win: the raid finishes the whelps and guards still standing.
     if (won) {
       for (const w of this.whelps) {
         if (w.unit.health <= 0) continue;
@@ -568,6 +903,7 @@ export class OnyxiaFight {
         w.diedAt = this.t;
         this.review.whelpsKilled++;
       }
+      for (const g of this.guards) if (g.unit.health > 0) { g.unit.health = 0; g.diedAt = this.t; }
     }
     if (!won) this.emit('yell', 'Learn your place, mortal!');
     this.emit('end', this.review);

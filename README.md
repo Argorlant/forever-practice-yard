@@ -298,20 +298,28 @@ keys from the local selection. Personal map anchors and rotation are kept when t
 The default faction areas are smaller selected WMO exports, prepared with
 `node tools/prepare_training_area.mjs <export.glb> alliance` (or `horde`). See `research/training_areas.md` for source groups.
 
-**Encounters: Onyxia.** The menu at the top right switches from the training dummies to Onyxia, Classic's three-phase
-fight practiced alone (`src/encounters/onyxia.ts`): a simulated tank holds her (you hold her yourself as a tank spec or
-build), a simulated healer heals you, and the rest of the raid wears her down, so the fight takes a few minutes and you
-practice what happens around your rotation:
-- **Phase 1:** Flame Breath in front of her and Tail Sweep behind (it throws you aside): stand at her sides.
-- **Phase 2 (65 %):** she flies; fireballs, whelps pouring out of both caves (kill them: they bite you), and Deep
-  Breath: "Onyxia takes in a deep breath..." and the fire rolls across the room (a red band on the floor shows the line;
-  in it you are hit five or six times).
+**Encounters: Onyxia.** The menu at the top right switches from the training dummies to Onyxia as WoW Forever has her,
+the Wrath-era fight at level 60, practiced alone (`src/encounters/onyxia.ts`): a simulated tank holds her (you hold her
+yourself as a tank spec or build), a simulated healer heals you, whelp tanks hold the whelps and Lair Guards at the
+caves, and the rest of the raid wears her down at the pace of a raid's first kill (about twelve minutes), so you practice what happens
+around your rotation. You fight with the health raiders of your class had there (raid buffs and gear), or yours if higher. "Onyxia: phase 2" and "Onyxia: phase 3" start the practice there.
+- **Phase 1:** Cleave, Wing Buffet and Flame Breath in front of her, Tail Sweep behind (it throws you aside): stand at
+  her sides.
+- **Phase 2 (65 %):** she flies; fireballs back to back from six spots (each splashes everyone within 8 yards: spread
+  out), a wave of twelve whelps and more about every two minutes (kill the ones that come at you: they bite), two
+  Onyxian Lair Guards whose Blast Nova burns everyone near them (a red ring shows its reach), and now and then a Deep
+  Breath: "Onyxia takes in a deep breath..." and the fire rolls across the room (a red band on the floor shows the
+  line; at least one each phase two here).
 - **Phase 3 (40 %):** she lands; Bellowing Roar makes you flee (Berserker Rage, Fear Ward and Will of the Forsaken stop
-  it) and right after, lava spews from the floor's cracks.
+  it), and while everyone flees, Lava Eruption bursts from the floor's cracks: stand off them before she roars.
 
 Pull with PULL or by hitting her. At the end a review says how often each mechanic hit you, with a tip for each, and no
-damage numbers. The mechanics follow warcraft.wiki.gg's Onyxia (Classic) page; where it gives no number (her health,
-most timers, the whelps), the numbers are ours and the code says so. The lair, Onyxia and her whelps are built in code;
+damage numbers. Her timers and what her hits do come from 13 kills on forever.warcraftlogs.com (December 9 and 10,
+2026), and 20 more matched them. The raid's pace comes only from those 20: guilds' first kills, picked at random after
+wipes, since speed-ranked and farm kills are played differently. The logs are read through Warcraft Logs' API with
+`tools/wcl.mjs` and summed up by `tools/wcl_onyxia_stats.mjs` (`research/onyxia_forever.md`): medians, with the logs'
+spread. What logs cannot tell (cones, reaches, where things
+stand) is ours, and the code says so. The lair, Onyxia and her whelps are built in code;
 with your own models (Settings → Your own models: `creature/dragon/dragononyxia.m2`, `creature/dragonwhelp/dragonwhelp.m2`
 and, as Onyxia's lair, `world/wmo/dungeon/kl_onyxiaslair/kl_onyxiaslair.wmo`) it is her and her real lair, with her own
 animations (asleep in her bed, Lift Off, Hover, Fly, DragonTail, EmoteRoar, Death).

@@ -431,7 +431,8 @@ function applyEnemy(): void {
     combat.healthLocked = false;
     combat.startHealth = 1;
     combat.playerHealthLocked = false;
-    combat.enemyAttacks = { ...combat.enemyAttacks, on: false, speed: 2, damage: 3000 };
+    // Her swing on a tank (Warcraft Logs, Forever: before armor 7,750 to 9,700, every two seconds), with the engine's attack power share.
+    combat.enemyAttacks = { ...combat.enemyAttacks, on: false, speed: 2, damage: 5770 };
     combat.enemyAttacker = fight.boss;
     return;
   }
@@ -500,7 +501,7 @@ let fightView: OnyxiaView | null = null;
 /** You tank: a tank spec (bear, protection paladin, shaman tank) or a tank build (a protection warrior). */
 const tanking = () => !!spec.tank || !!spec.builds?.find((b) => b.id === prefs.options.build)?.tank;
 
-/** Training dummies, or an encounter: Onyxia, with a simulated tank (unless you are one) and healer. */
+/** Training dummies, or an encounter: Onyxia (from the pull, or from phase two or three), with a simulated tank (unless you are one) and healer. */
 function setFight(id: string): void {
   if ((prefs.encounter ?? 'dummies') !== id) { prefs.encounter = id; persist(); }
   hud.setFight(id);
@@ -511,13 +512,14 @@ function setFight(id: string): void {
     combat.encounter = false;
     combat.enemyAttacker = null;
   }
-  if (id === 'onyxia') {
+  const onyxiaFrom = ({ onyxia: 1, 'onyxia-p2': 2, 'onyxia-p3': 3 } as const)[id as 'onyxia'];
+  if (onyxiaFrom) {
     // Her lair and the dragons arrive the first time you go to her.
     const arriving = Promise.all(fightSlots.map((slot) => slot.start()));
     if (sceneUp && fightSlots.some((slot) => slot.loading)) void whileLoading("Loading Onyxia's lair…", arriving);
     for (const d of dummies) d.dummy.root.removeFromParent();
     dummies.length = 0;
-    fight = new OnyxiaFight(combat, !tanking());
+    fight = new OnyxiaFight(combat, !tanking(), onyxiaFrom);
     combat.encounter = true;
     fightView = new OnyxiaView(fight, {
       scene: world.scene, camera: world.camera, vfx, hud, floaters, controls, combat, enemies: dummies, modelUrl: MODEL_URL,
@@ -559,7 +561,7 @@ function startFight(): void {
   if (previewForm) return;
   if (!fight || fight.phase) return;
   fight.start();
-  if (!fight.tankBot) {
+  if (!fight.tankBot && fight.pose === 'ground') {
     combat.enemyAttacks.on = true;
     combat.enemyAttacker = fight.boss;
   }
@@ -737,7 +739,7 @@ const settings = new SettingsDialog(app, spec, prefs, combat, (what) => {
   // Rows 3 and 4 take what the new build can use and has no button for.
   if (what === 'build') fillExtraRows(prefs.bar, combat);
   // A tank build tanks Onyxia itself: the fight starts over with or without the simulated tank.
-  if (what === 'build' && fight) setFight('onyxia');
+  if (what === 'build' && fight) setFight(prefs.encounter ?? 'onyxia');
   if (what === 'enemy') applyEnemy();
   hud.setRows(prefs.barRows);
   hud.setMeterVisible(prefs.meter);
