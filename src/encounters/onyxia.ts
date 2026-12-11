@@ -181,22 +181,25 @@ const CAST = { flameBreath: 2, wingBuffet: 1, roar: 1.5, fireball: 3, deepBreath
 
 type GroundMove = 'cleave' | 'flameBreath' | 'tailSweep' | 'wingBuffet' | 'knockAway' | 'roar';
 const CAST_OF: Partial<Record<GroundMove, number>> = { flameBreath: CAST.flameBreath, wingBuffet: CAST.wingBuffet, roar: CAST.roar };
-/** On the ground: when each ability goes off, the first after the phase starts (65 % or 40 %), then between uses. */
-const GROUND: Record<1 | 3, Partial<Record<GroundMove, { first: Range; every: Range }>>> = {
-  1: {
-    cleave: { first: [3.8, 6.1, 6.6], every: [7.1, 8.1, 11.1] },
-    flameBreath: { first: [15.4, 18.6, 22.6], every: [14.5, 17.4, 21.9] },
-    tailSweep: { first: [17, 19.4, 20.6], every: [16.9, 18.3, 20.7] },
-    wingBuffet: { first: [14, 18, 20.4], every: [18.2, 24.3, 30.4] },
-  },
+/**
+ * On the ground: when each ability goes off, the first after the phase starts (65 % or 40 %), then between uses.
+ * Lists, not objects: she checks them in this order in every build of the yard (the addon's Lua has no key order).
+ */
+const GROUND: Record<1 | 3, [GroundMove, { first: Range; every: Range }][]> = {
+  1: [
+    ['cleave', { first: [3.8, 6.1, 6.6], every: [7.1, 8.1, 11.1] }],
+    ['flameBreath', { first: [15.4, 18.6, 22.6], every: [14.5, 17.4, 21.9] }],
+    ['tailSweep', { first: [17, 19.4, 20.6], every: [16.9, 18.3, 20.7] }],
+    ['wingBuffet', { first: [14, 18, 20.4], every: [18.2, 24.3, 30.4] }],
+  ],
   // In phase three the fears scatter the raid and her uses spread out.
-  3: {
-    roar: { first: [7.3, 11.7, 28.4], every: [14.6, 19.5, 37.6] },
-    cleave: { first: [14.8, 21.9, 44.6], every: [8.6, 14.6, 32.4] },
-    flameBreath: { first: [18.5, 30.6, 58.5], every: [12.1, 19.4, 37.6] },
-    tailSweep: { first: [28.6, 46.3, 54], every: [12.2, 21.8, 40.1] },
-    knockAway: { first: [25, 37.1, 67.5], every: [21.5, 31.2, 51] },
-  },
+  3: [
+    ['roar', { first: [7.3, 11.7, 28.4], every: [14.6, 19.5, 37.6] }],
+    ['cleave', { first: [14.8, 21.9, 44.6], every: [8.6, 14.6, 32.4] }],
+    ['flameBreath', { first: [18.5, 30.6, 58.5], every: [12.1, 19.4, 37.6] }],
+    ['tailSweep', { first: [28.6, 46.3, 54], every: [12.2, 21.8, 40.1] }],
+    ['knockAway', { first: [25, 37.1, 67.5], every: [21.5, 31.2, 51] }],
+  ],
 };
 
 /** What each hit did to raiders, tanking or not (logs, after armor and resistances). */
@@ -292,10 +295,26 @@ const LAVA_SHOWS = 1.5;
 
 const deg = Math.PI / 180;
 
+/** A distance on the floor, as the addon's Lua computes it, to the last bit (Math.hypot can differ in it). */
+const dist = (dx: number, dz: number) => Math.sqrt(dx * dx + dz * dz);
+
+/** 0 to n − 1 in a random order, each order as likely (Fisher–Yates). */
+function shuffled(n: number): number[] {
+  const order: number[] = [];
+  for (let i = 0; i < n; i++) order.push(i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const k = order[i];
+    order[i] = order[j];
+    order[j] = k;
+  }
+  return order;
+}
+
 /** Is p within `half` radians of the direction `facing` from `from`, and within `range`? */
 function inCone(from: Point, facing: number, p: Point, half: number, range: number): boolean {
   const dx = p.x - from.x, dz = p.z - from.z;
-  const d = Math.hypot(dx, dz);
+  const d = dist(dx, dz);
   if (d > range) return false;
   if (d < 0.01) return true;
   const cos = (dx * Math.sin(facing) + dz * Math.cos(facing)) / d;
@@ -306,7 +325,7 @@ function distToSegment(p: Point, a: Point, b: Point): number {
   const vx = b.x - a.x, vz = b.z - a.z;
   const len2 = vx * vx + vz * vz || 1;
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / len2));
-  return Math.hypot(p.x - (a.x + vx * t), p.z - (a.z + vz * t));
+  return dist(p.x - (a.x + vx * t), p.z - (a.z + vz * t));
 }
 
 const spotOf = (i: number): Point => {
@@ -452,7 +471,7 @@ export class OnyxiaFight {
 
   /** The ground abilities' first uses, counted from `since`. */
   private groundTimers(phase: 1 | 3, since: number): void {
-    for (const [move, timer] of Object.entries(GROUND[phase])) this.next[move] = since + spread(timer!.first);
+    for (const [move, timer] of GROUND[phase]) this.next[move] = since + spread(timer.first);
   }
 
   private get you(): Point { return { x: this.combat.player.x, z: this.combat.player.z }; }
@@ -504,7 +523,7 @@ export class OnyxiaFight {
     if (!this.phase || this.over || h.amount <= 0) return;
     // Phase two from 25 s after 65 %, as the logs' table; phase three from the landing.
     const ph = this.phase === 3 ? 3 : this.phase === 2 && this.p2At !== null && this.t >= this.p2At + 25 ? 2 : 0;
-    if (!ph) return;
+    if (ph === 0) return;
     const u = h.target;
     const kind = u === this.boss ? 'ony' : this.guards.some((g) => g.unit === u) ? 'guard' : this.whelps.some((w) => w.unit === u) ? 'whelp' : null;
     if (kind) this.review.share[ph][kind] += h.amount;
@@ -564,8 +583,7 @@ export class OnyxiaFight {
       this.casting = null;
       this.resolve(move, you);
     }
-    const table = GROUND[this.phase as 1 | 3];
-    for (const move of Object.keys(table) as GroundMove[]) {
+    for (const [move, timer] of GROUND[this.phase as 1 | 3]) {
       const due = this.next[move];
       if (due === undefined) continue;
       const cast = CAST_OF[move] ?? 0;
@@ -574,12 +592,12 @@ export class OnyxiaFight {
         // One cast at a time: this one waits for the other to go off.
         if (this.casting) continue;
         this.casting = { move, end: t + cast };
-        this.next[move] = t + cast + spread(table[move]!.every);
+        this.next[move] = t + cast + spread(timer.every);
         if (move === 'flameBreath') this.emit('breath', { windup: true });
         else if (move === 'wingBuffet') this.emit('wingBuffet', { windup: true });
         else if (move === 'roar') this.emit('roar', { windup: true });
       } else {
-        this.next[move] = t + spread(table[move]!.every);
+        this.next[move] = t + spread(timer.every);
         this.resolve(move, you);
       }
     }
@@ -606,7 +624,7 @@ export class OnyxiaFight {
         // Her tank: you only if you hold her. Thrown back 8 meters (ours).
         if (!this.tankBot && inCone(b, b.facing, you, 50 * deg, 16)) {
           this.hurt('knockAway');
-          const d = Math.hypot(you.x - b.x, you.z - b.z) || 1;
+          const d = dist(you.x - b.x, you.z - b.z) || 1;
           this.emit('knockback', { x: ((you.x - b.x) / d) * 8, z: ((you.z - b.z) / d) * 8 });
         }
         break;
@@ -723,7 +741,7 @@ export class OnyxiaFight {
     this.landings = this.landings.filter((l) => {
       if (this.t < l.lands) return true;
       if (l.atYou) this.hurt('fireball');
-      else if (Math.hypot(you.x - l.at.x, you.z - l.at.z) <= FIREBALL_SPLASH) this.hurt('fireballSplash');
+      else if (dist(you.x - l.at.x, you.z - l.at.z) <= FIREBALL_SPLASH) this.hurt('fireballSplash');
       return false;
     });
   }
@@ -784,7 +802,7 @@ export class OnyxiaFight {
       b.z = f.from.z + (f.to.z - f.from.z) * s;
       b.altitude = f.alt[0] + (f.alt[1] - f.alt[0]) * s;
       const dx = f.to.x - f.from.x, dz = f.to.z - f.from.z;
-      if (Math.hypot(dx, dz) > 0.5) b.facing = Math.atan2(dx, dz);
+      if (dist(dx, dz) > 0.5) b.facing = Math.atan2(dx, dz);
       if (k >= 1) {
         this.flight = null;
         if (this.pose === 'takeoff') this.pose = 'flying';
@@ -816,7 +834,7 @@ export class OnyxiaFight {
     const k = (this.t - f.start) / (f.end - f.start);
     if (k > 1 + FIRE_LINGERS / (f.end - f.start)) { this.fire = null; return; }
     if (this.breathHit || k > 1) return;
-    const len = Math.hypot(f.to.x - f.from.x, f.to.z - f.from.z);
+    const len = dist(f.to.x - f.from.x, f.to.z - f.from.z);
     const ux = (f.to.x - f.from.x) / len, uz = (f.to.z - f.from.z) / len;
     const along = (you.x - f.from.x) * ux + (you.z - f.from.z) * uz;
     const across = Math.abs((you.x - f.from.x) * uz - (you.z - f.from.z) * ux);
@@ -848,7 +866,7 @@ export class OnyxiaFight {
   private spawnWhelps(n: number, loose: number): void {
     const list: Whelp[] = [];
     const yours = this.role.job === 'whelpTank' && (this.phase === 2 || this.role.p3Whelps);
-    const order = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - 0.5);
+    const order = shuffled(n);
     const atYou = new Set(yours ? [] : order.slice(0, loose));
     for (let i = 0; i < n; i++) {
       const side = i % 2;
@@ -920,9 +938,10 @@ export class OnyxiaFight {
         z: ROOM.holders[w.holder].z + Math.cos(u.id * 2.4) * 1.6,
       };
       const dx = goal.x - u.x, dz = goal.z - u.z;
-      const d = Math.hypot(dx, dz);
+      const d = dist(dx, dz);
       const reach = w.holder === null ? 1.4 : 0.3;
-      if (d > reach) {
+      // A step lands it at `reach`, give or take the last bit: within a micrometer it has arrived.
+      if (d > reach + 1e-6) {
         // Ours: they fly at a run (6 m/s).
         const step = Math.min(d - reach, 6 * dt);
         u.x += (dx / d) * step;
@@ -969,7 +988,7 @@ export class OnyxiaFight {
       const spot = g.holder === null ? you : OnyxiaFight.guardSpot(g.holder);
       const reach = g.holder === null ? 2 : 0.3;
       const dx = spot.x - u.x, dz = spot.z - u.z;
-      const d = Math.hypot(dx, dz);
+      const d = dist(dx, dz);
       if (d > reach && g.novaEnd === null) {
         // Ours: they walk (4 m/s).
         const step = Math.min(d - reach * 0.5, 4 * dt);
@@ -1003,7 +1022,7 @@ export class OnyxiaFight {
       } else if (g.novaEnd !== null && t >= g.novaEnd) {
         g.novaEnd = null;
         this.emit('blastNova', { guard: g, windup: false, radius: GUARD.radius });
-        if (Math.hypot(you.x - u.x, you.z - u.z) <= GUARD.radius) this.hurt('blastNova');
+        if (dist(you.x - u.x, you.z - u.z) <= GUARD.radius) this.hurt('blastNova');
       }
     }
     const before = this.guards.length;

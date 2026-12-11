@@ -22,7 +22,7 @@ import {
   canAdd, canRemove, decodeOrder, defaultOrder, encode, encodeOrder, isValid, levelFor, parseTalents, pointsOf, repairOrder,
 } from '../src/ui/talent-rules';
 import { animKey } from '../src/scene/custom-model';
-import { CRACKS, OnyxiaFight, ROOM, type Guard } from '../src/encounters/onyxia';
+import { CRACKS, OnyxiaFight, ROOM, type Guard, type Whelp } from '../src/encounters/onyxia';
 import { roleFor, type Role } from '../src/encounters/onyxia-jobs';
 import { holyDamage } from '../src/specs/paladin/core';
 import { petFocusRate, state as hunterState } from '../src/specs/hunter/core';
@@ -1311,18 +1311,22 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
     f.on('fireballCast', () => log('fireballCast'));
     f.on('breath', (d) => { if (!d.windup) log('flameBreath'); });
     f.on('roar', (d) => { if (!d.windup) log('roar'); });
+    f.on('lava', (on) => { if (on) log('lava'); });
     f.on('deepBreath', (d) => { if (d.warn) log('deepBreath'); });
     const guards: Guard[] = [];
     f.on('guards', (list) => { guards.push(...list); log('guards'); });
     const waves: { t: number; n: number }[] = [];
-    f.on('whelps', (list) => waves.push({ t: f.t, n: list.length }));
+    const born = new Map<Whelp, number>();
+    f.on('whelps', (list) => { waves.push({ t: f.t, n: list.length }); for (const w of list) born.set(w, f.t); });
     const jobs: { t: number; text: string; at: unknown }[] = [];
     f.on('job', (j) => jobs.push({ t: f.t, ...j }));
     c.player.x = x; c.player.z = z;
     f.start();
     for (let t = 0; t < (o.seconds ?? 1500) && !f.over; t += 0.05) { c.update(0.05); f.update(0.05); }
     const inPhase = (e: string, n: number) => (at[e] ?? []).filter((t) => t >= (phaseAt[n] ?? Infinity) && t < (phaseAt[n + 1] ?? Infinity));
-    return { f, c, phases, phaseAt, at, inPhase, guards, waves, jobs };
+    // How long each whelp a whelp tank held lived (to the end, if it outlived the fight).
+    const heldLives = [...born].filter(([w]) => w.holder !== null).map(([w, t]) => (w.diedAt ?? f.t) - t);
+    return { f, c, phases, phaseAt, at, inPhase, guards, waves, jobs, heldLives };
   };
   // Standing still at the start, at her side, with health locked: the raid brings her down through all three phases.
   const idle = fightAt(ROOM.start.x, ROOM.start.z);
@@ -1366,16 +1370,20 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
   // The whelp tanks hold most whelps and their groups kill them; the raid kills the loose ones in seconds, biting meanwhile.
   if (r.whelpsAtYou >= r.whelpsSpawned / 2) failures.push(`Onyxia: ${r.whelpsAtYou} of ${r.whelpsSpawned} whelps came at you`);
   if (r.whelpsKilled < r.whelpsSpawned - r.whelpsAtYou) failures.push('Onyxia: the whelp groups did not kill the whelps they held');
+  // Each lives about 44 s (first kills; a second or two more to fly from its cave), none to the end of the fight.
+  const heldLife = med(idle.heldLives), longest = Math.max(...idle.heldLives);
+  if (!(heldLife >= 40 && heldLife <= 50) || longest > 80) failures.push(`Onyxia: held whelps live ${heldLife.toFixed(1)} s, the longest ${longest.toFixed(0)} s (first kills: 44)`);
   if (r.whelpBites < 10 || r.whelpBites > 4 * r.whelpsAtYou) failures.push(`Onyxia: ${r.whelpsAtYou} loose whelps bit an idle player ${r.whelpBites} times`);
   // In front of her, where the tank stands, the breath and Cleave land; behind her, the tail.
   const front = fightAt(0, 14, { seconds: 40 });
   if (!front.f.review.flameBreath || front.f.review.cleave < 3) failures.push(`Onyxia: ${front.f.review.flameBreath} Flame Breaths and ${front.f.review.cleave} Cleaves in front`);
   const back = fightAt(0, -8, { seconds: 40 });
   if (!back.f.review.tailSweep) failures.push('Onyxia: Tail Sweep missed behind her');
-  // Practice from phase three on a crack: the lava erupts with each roar. Holding her yourself, Knock Away throws you.
+  // Practice from phase three on a crack: the lava erupts after each roar and burns you every time. Holding her yourself, Knock Away throws you.
   const [a, b] = CRACKS[3];
   const crack = fightAt((a.x + b.x) / 2, (a.z + b.z) / 2, { from: 3, seconds: 150 });
-  if (crack.phases.join() !== '3' || crack.f.review.lava < 3 || crack.f.review.lava !== crack.f.review.fears) failures.push(`Onyxia from phase three: phases ${crack.phases.join()}, ${crack.f.review.lava} lava in ${crack.f.review.fears} fears`);
+  const eruptions = crack.at.lava?.length ?? 0;
+  if (crack.phases.join() !== '3' || eruptions < 3 || crack.f.review.lava !== eruptions || eruptions > crack.f.review.fears) failures.push(`Onyxia from phase three: phases ${crack.phases.join()}, ${crack.f.review.lava} lava hits in ${eruptions} eruptions, ${crack.f.review.fears} fears`);
   const tank = fightAt(ROOM.tank.x, ROOM.tank.z, { from: 3, seconds: 150, tankBot: false });
   if (!tank.f.review.knockAway || !tank.f.review.tank) failures.push('Onyxia: Knock Away missed you holding her');
   // Practice from phase two in the middle: each Deep Breath burns you once (logs: one hit each).
