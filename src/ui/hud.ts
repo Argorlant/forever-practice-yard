@@ -104,6 +104,7 @@ export class Hud {
   private fightSelect: HTMLSelectElement;
   private targetsLabel: HTMLElement;
   private bossText: HTMLElement;
+  private jobLine: HTMLElement;
   private healthFill: HTMLElement;
   private healthText: HTMLElement;
   private castBar: HTMLElement;
@@ -184,6 +185,9 @@ export class Hud {
     this.root.append(right);
     // An encounter's boss: its yells, and its emotes as in the raid ("Onyxia takes in a deep breath...").
     this.bossText = h('div', 'boss-text');
+    this.jobLine = h('div', 'job-line', '');
+    this.jobLine.hidden = true;
+    this.bossText.append(this.jobLine);
     this.root.append(this.bossText);
 
     // Target frame.
@@ -390,7 +394,18 @@ export class Hud {
     this.bossText.append(line);
     window.setTimeout(() => line.classList.add('fade'), 4500);
     window.setTimeout(() => line.remove(), 5500);
-    while (this.bossText.children.length > 3) this.bossText.firstElementChild?.remove();
+    const lines = this.bossText.querySelectorAll('.boss-line');
+    for (let i = 0; i < lines.length - 3; i++) lines[i].remove();
+  }
+
+  /** Your job in an encounter, in a line above the boss's words (null hides it); it flashes when it changes. */
+  setJob(text: string | null): void {
+    this.jobLine.hidden = !text;
+    if (!text || this.jobLine.textContent === `Your job: ${text}`) return;
+    this.jobLine.textContent = `Your job: ${text}`;
+    this.jobLine.classList.remove('new');
+    void this.jobLine.offsetWidth;
+    this.jobLine.classList.add('new');
   }
 
   showError(msg: string): void {

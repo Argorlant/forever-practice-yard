@@ -10,11 +10,15 @@
 // median, with the logs' 10th to 90th percentiles as the spread. Damage is what
 // raiders took after their armor and resistances, since nothing here mitigates
 // it. What logs cannot tell (reaches, cones, where things stand, which whelps
-// get loose) is ours, and the comments say so. Meters from the room's center,
-// her bed; she faces +Z, where the tank holds her. No drawing here: the yard's
-// view reads the state and listens to the events (src/encounter-view.ts).
+// get loose) is ours, and the comments say so. Your job in the raid comes from
+// your spec, as raiders of it played the first kills (./onyxia-jobs.ts): the
+// guards, the whelps or her, with the raid's damage alongside yours. Meters from
+// the room's center, her bed; she faces +Z, where the tank holds her. No drawing
+// here: the yard's view reads the state and listens to the events
+// (src/encounter-view.ts).
 import type { Combat } from '../engine/combat';
-import type { Unit } from '../engine/types';
+import type { Hit, Unit } from '../engine/types';
+import type { Job, Role, SpecShare } from './onyxia-jobs';
 
 export interface Point { x: number; z: number }
 
@@ -23,22 +27,29 @@ export interface Whelp {
   /** Its next bite. */
   swingAt: number;
   diedAt: number | null;
-  /** Held by the whelp tank at this cave (ROOM.holders), or null: it got loose and comes at you. */
+  /** Held by the whelp tank at this cave (ROOM.holders), or null: it comes at you (loose, or yours to hold). */
   holder: number | null;
+  /** The raid's damage on it each second once it is where it is going. */
+  raid: number;
 }
 
-/** An Onyxian Lair Guard: out of a cave in phase two, held there by that cave's whelp tank while the raid kills it. */
+/** An Onyxian Lair Guard: out of a cave in phase two, held by that cave's whelp tank (or by you) while the raid kills it. */
 export interface Guard {
   unit: Unit;
-  /** The whelp tank (ROOM.holders) that holds it. */
-  holder: number;
+  /** The whelp tank (ROOM.holders) that holds it, or null: you hold it. */
+  holder: number | null;
   swingAt: number;
   /** Its next Blast Nova starts then; while it casts, `novaEnd` is when it goes off. */
   novaAt: number;
   novaEnd: number | null;
   igniteAt: number;
+  /** Swings still to burn from its last Ignite Weapon. */
+  burns: number;
   diedAt: number | null;
 }
+
+/** Where your damage went, by phase (two counts from 25 s after 65 %, as the logs' table): Onyxia, whelps, guards. */
+export interface Share { ony: number; whelp: number; guard: number }
 
 export type Pose = 'asleep' | 'ground' | 'takeoff' | 'flying' | 'landing' | 'dead';
 
@@ -61,6 +72,14 @@ export interface Review extends Record<Mechanic, number> {
   whelpsAtYou: number;
   whelpsAtYouKilled: number;
   whelpBites: number;
+  /** Your job, and raiders of your spec in the logs. */
+  job: Job;
+  logs: SpecShare | null;
+  /** Where your damage went in phase two (after she lifted off) and phase three. */
+  share: Record<2 | 3, Share>;
+  /** Whelps that came to you to hold (a whelp tank), and swings of the Lair Guard you held. */
+  whelpsHeld: number;
+  guardSwings: number;
 }
 
 interface Events {
@@ -97,6 +116,8 @@ interface Events {
   /** You run in terror for this long. */
   fear: number;
   heal: number;
+  /** Your job now, and where it is (a spot, or the unit to follow), or null. */
+  job: { text: string; at: Point | null };
   end: Review;
 }
 
@@ -179,7 +200,7 @@ const GROUND: Record<1 | 3, Partial<Record<GroundMove, { first: Range; every: Ra
 };
 
 /** What each hit did to raiders, tanking or not (logs, after armor and resistances). */
-const HIT: Record<Mechanic | 'whelp', { tank: Range; other: Range }> = {
+const HIT: Record<Blow, { tank: Range; other: Range }> = {
   flameBreath: { tank: [5209, 5952, 6686], other: [4008, 5971, 6569] },
   cleave: { tank: [2411, 2862, 3377], other: [3552, 5169, 6029] },
   wingBuffet: { tank: [1135, 1443, 1872], other: [1558, 3416, 3659] },
@@ -192,16 +213,27 @@ const HIT: Record<Mechanic | 'whelp', { tank: Range; other: Range }> = {
   lava: { tank: [2041, 2382, 3402], other: [2268, 3024, 3402] },
   blastNova: { tank: [1906, 2471, 3177], other: [2471, 2824, 3177] },
   whelp: { tank: [93, 166, 222], other: [101, 194, 412] },
+  // A Lair Guard's swing and Ignite Weapon's burn, on whoever holds it.
+  guard: { tank: [709, 883, 1110], other: [689, 928, 1234] },
+  ignite: { tank: [1649, 1935, 2227], other: [1484, 1979, 2475] },
 };
-const PHYSICAL = new Set<Mechanic | 'whelp'>(['cleave', 'wingBuffet', 'knockAway', 'tailSweep', 'whelp']);
-const NAME: Record<Mechanic | 'whelp', string> = {
+type Blow = Mechanic | 'whelp' | 'guard' | 'ignite';
+const PHYSICAL = new Set<Blow>(['cleave', 'wingBuffet', 'knockAway', 'tailSweep', 'whelp', 'guard']);
+const NAME: Record<Blow, string> = {
   flameBreath: 'Flame Breath', cleave: 'Cleave', wingBuffet: 'Wing Buffet', knockAway: 'Knock Away', tailSweep: 'Tail Sweep',
   deepBreath: 'Deep Breath', fireball: 'Fireball', fireballSplash: 'Fireball', blastNova: 'Blast Nova', lava: 'Lava Eruption',
-  whelp: 'Onyxian Whelp',
+  whelp: 'Onyxian Whelp', guard: 'Onyxian Lair Guard', ignite: 'Ignite Weapon',
 };
 
-// Phase two (logs): the first fireball ends 28.5 s after 65 %; then one every three seconds, about six from a
-// spot, and nine seconds from the last at one spot to the first at the next.
+/**
+ * At 65 % she stops her ground abilities but stays in reach: in the first kills nine in ten of the raid's swings
+ * on her after 65 % land within 16.5 s [14.4, 18.2], and none after about 20 s. Then she lifts off (ours: nine
+ * seconds to her first spot).
+ */
+const LIFT_OFF: Range = [14.4, 16.5, 18.2];
+const LIFT_FLIGHT = 9;
+// Phase two (logs): the first fireball starts 28.5 s after 65 % (a three-second cast); then one every three
+// seconds, about six from a spot, and nine seconds from the last at one spot to the first at the next.
 const FIRST_FIREBALL: Range = [27.7, 28.5, 31.2];
 const FIREBALLS_PER_SPOT: Range = [3, 6, 10];
 const SPOT_GAP: Range = [7.9, 9.1, 13.5];
@@ -225,8 +257,8 @@ export const FIRE_LINGERS = 2;
 // 40 %. Twelve in the first (11 or 12 in every kill); ten after (ours, from waves of 5 to 23).
 const WHELP_WAVES = { p2: [13, 15, 19] as Range, p3: [47, 60, 73] as Range, every: [96, 107, 128] as Range };
 const WHELP_HEALTH = 34_399;
-/** Ours: a loose whelp has a tenth of that, as you are the one killing it here. */
-const LOOSE_WHELP_HEALTH = 3_440;
+/** Ours: the raid kills a whelp that got loose and reached you in about five seconds; yours speeds that up. */
+const LOOSE_RAID = WHELP_HEALTH / 5;
 /** The whelp groups' area damage on each whelp their tank holds: it lives about 44 s, as in the first kills. */
 const WHELP_AOE = WHELP_HEALTH / 43.8;
 /** A whelp bites every 2.1 seconds (logs). */
@@ -246,6 +278,8 @@ const GUARD = {
   ignite: [22.3, 23.1, 28] as Range,
   /** Ours: Blast Nova's reach. */
   radius: 10,
+  /** Ours: Ignite Weapon burns its tank on the next two swings. */
+  burns: 2,
 };
 
 /** Bellowing Roar's fear lasts four seconds (logs: the longest the fear stays). */
@@ -314,9 +348,22 @@ export class OnyxiaFight {
   private healAt = 0;
   /** When her health crossed 40 %: phase three's timers count from then. */
   private p3At: number | null = null;
+  /** When phase two began (65 %), and when she lifts off. */
+  private p2At: number | null = null;
+  liftAt: number | null = null;
+  /** The cave on your side of the room (0 east, 1 west), set as phase two (or the practice) starts. */
+  side: 0 | 1 = 1;
+  /** Your job, as last told. */
+  private told = '';
+  private toldAt: Point | null = null;
+  readonly role: Role;
 
-  /** `tankBot`: a simulated tank holds her (you are not a tank). `from`: the phase the practice starts at. */
-  constructor(private combat: Combat, readonly tankBot: boolean, readonly from: 1 | 2 | 3 = 1) {
+  /**
+   * `tankBot`: a simulated tank holds her (you are not a tank). `from`: the phase the practice starts at.
+   * `role`: your job (./onyxia-jobs.ts); without one, on her, or holding a Lair Guard if you tank.
+   */
+  constructor(private combat: Combat, readonly tankBot: boolean, readonly from: 1 | 2 | 3 = 1, role?: Role) {
+    this.role = role ?? { job: tankBot ? 'onyxia' : 'guardTank', p3Whelps: false, logs: null };
     this.boss = {
       id: 100, name: 'Onyxia', level: 63, health: HEALTH, maxHealth: HEALTH, armor: 3731,
       auras: new Map(), x: 0, z: 0, facing: 0, radius: 5, stayDead: true,
@@ -325,10 +372,12 @@ export class OnyxiaFight {
   }
 
   emptyReview(): Review {
+    const none = (): Share => ({ ony: 0, whelp: 0, guard: 0 });
     return {
       won: false, time: 0, phase: 0, from: this.from, tank: !this.tankBot,
       flameBreath: 0, cleave: 0, wingBuffet: 0, knockAway: 0, tailSweep: 0, deepBreath: 0, fireball: 0, fireballSplash: 0,
       blastNova: 0, lava: 0, fears: 0, whelpsSpawned: 0, whelpsKilled: 0, whelpsAtYou: 0, whelpsAtYouKilled: 0, whelpBites: 0,
+      job: this.role.job, logs: this.role.logs, share: { 2: none(), 3: none() }, whelpsHeld: 0, guardSwings: 0,
     };
   }
 
@@ -365,7 +414,9 @@ export class OnyxiaFight {
     this.breaths = 0;
     this.firstWave = true;
     this.lavaUntil = this.lavaBurnsUntil = -1;
-    this.p3At = null;
+    this.p3At = this.p2At = this.liftAt = null;
+    this.told = '';
+    this.toldAt = null;
     this.combat.targets = this.units;
     const p = this.combat.player;
     const cls = this.combat.spec.className;
@@ -377,6 +428,7 @@ export class OnyxiaFight {
   start(): void {
     if (this.phase) return;
     this.healAt = 0;
+    this.side = this.combat.player.x >= 0 ? 0 : 1;
     if (this.from === 2) {
       this.phase = 1;
       this.takeOff();
@@ -409,7 +461,7 @@ export class OnyxiaFight {
     this.review[what]++;
     this.hit(what);
   }
-  private hit(what: Mechanic | 'whelp'): void {
+  private hit(what: Blow): void {
     const amount = spread(HIT[what][this.tankBot ? 'other' : 'tank']);
     this.combat.hurtPlayer(Math.round(amount), NAME[what], PHYSICAL.has(what) ? 'physical' : 'magic');
   }
@@ -444,6 +496,63 @@ export class OnyxiaFight {
     this.moveWhelps(dt, you);
     this.moveGuards(dt, you);
     this.healer();
+    this.tell();
+  }
+
+  /** Your damage, as the yard's engine deals it: where it went, for the review (her, a whelp or a guard). */
+  noteDamage(h: Hit): void {
+    if (!this.phase || this.over || h.amount <= 0) return;
+    // Phase two from 25 s after 65 %, as the logs' table; phase three from the landing.
+    const ph = this.phase === 3 ? 3 : this.phase === 2 && this.p2At !== null && this.t >= this.p2At + 25 ? 2 : 0;
+    if (!ph) return;
+    const u = h.target;
+    const kind = u === this.boss ? 'ony' : this.guards.some((g) => g.unit === u) ? 'guard' : this.whelps.some((w) => w.unit === u) ? 'whelp' : null;
+    if (kind) this.review.share[ph][kind] += h.amount;
+  }
+
+  // ------------------------------------------------------------ your job
+  /** Your job now, in a line, and where (the view marks it): it changes with the phase and the adds. */
+  private duty(): { text: string; at: Point | null } {
+    const side = this.side;
+    const cave = ['east', 'west'][side];
+    const holder = ROOM.holders[side];
+    const job = this.role.job;
+    const mine = this.guards.find((g) => this.guardSide(g) === side && g.unit.health > 0);
+    const whelpsAt = (h: number | null) => this.whelps.some((w) => w.holder === h && w.unit.health > 0);
+    const yourWhelps = this.whelps.some((w) => w.holder === null && w.raid === WHELP_AOE && w.unit.health > 0);
+    if (this.phase === 1) {
+      return this.tankBot ? { text: 'Onyxia. Stand at her sides: her breath and Cleave reach the front, her tail the back.', at: null }
+        : { text: 'hold Onyxia, her head away from the raid.', at: null };
+    }
+    if (this.phase === 2) {
+      if (job === 'whelpTank') return { text: `hold the whelps from the ${cave} cave on you, at its mouth.`, at: holder };
+      if (this.liftAt === null || this.t < this.liftAt) return { text: 'Onyxia, while she lifts off: she is still in reach.', at: null };
+      if (job === 'guard' || job === 'guardTank') {
+        const hold = job === 'guardTank';
+        if (mine) return { text: hold ? `hold the Lair Guard from the ${cave} cave, and step out of its Blast Nova.` : `the Lair Guard from the ${cave} cave.`, at: mine.unit };
+        if (this.next.guards !== undefined) return { text: hold ? `the ${cave} cave: its Lair Guard comes out soon. Pick it up.` : `the whelps at the ${cave} whelp tank, until the Lair Guards come.`, at: hold ? ROOM.caves[side] : holder };
+        return { text: `the whelps at the ${cave} whelp tank.`, at: holder };
+      }
+      if (job === 'aoe' && whelpsAt(side)) return { text: `Onyxia, and sweep the whelps at the ${cave} whelp tank.`, at: holder };
+      return { text: 'Onyxia. Spread out: her fireballs splash.', at: null };
+    }
+    // Phase three.
+    if (this.role.p3Whelps && job === 'whelpTank' && yourWhelps) return { text: 'hold Onyxia, and the whelps that come to you.', at: null };
+    if (!this.tankBot) return { text: 'hold Onyxia again: she lands in the middle.', at: null };
+    if (this.role.p3Whelps && whelpsAt(side)) return { text: `Onyxia, and sweep the whelps at the ${cave} whelp tank.`, at: holder };
+    return { text: 'Onyxia. Off the cracks before she roars.', at: null };
+  }
+
+  /** Which cave a guard came from. */
+  private guardSide(g: Guard): number { return g.unit.id - 900; }
+
+  private tell(): void {
+    if (!this.phase || this.over) return;
+    const d = this.duty();
+    if (d.text === this.told && d.at === this.toldAt) return;
+    this.told = d.text;
+    this.toldAt = d.at;
+    this.emit('job', d);
   }
 
   // ------------------------------------------------------------ phases
@@ -562,11 +671,15 @@ export class OnyxiaFight {
     this.pose = 'takeoff';
     this.casting = null;
     this.spot = 3;
-    // Ours: twelve seconds to her first spot; the logs have her first fireball 28.5 s after 65 %.
-    this.flight = { from: { x: this.boss.x, z: this.boss.z }, to: spotOf(3), start: t, end: t + 12, alt: [0, ROOM.altitude] };
+    this.p2At = t;
+    this.side = this.combat.player.x >= 0 ? 0 : 1;
+    // She stays in reach a while, then flies to her first spot.
+    this.liftAt = t + spread(LIFT_OFF);
+    this.flight = { from: { x: this.boss.x, z: this.boss.z }, to: spotOf(3), start: this.liftAt, end: this.liftAt + LIFT_FLIGHT, alt: [0, ROOM.altitude] };
     this.combat.enemyAttacks.on = false;
     this.next = {
-      fireball: t + spread(FIRST_FIREBALL),
+      // The time the first one goes off: its cast starts FIRST_FIREBALL after 65 %.
+      fireball: t + spread(FIRST_FIREBALL) + CAST.fireball,
       whelps: t + spread(WHELP_WAVES.p2),
       guards: t + spread(GUARD.at),
     };
@@ -728,32 +841,40 @@ export class OnyxiaFight {
     }
   }
 
-  /** `n` whelps from both caves; `loose` of them (ours) come at you, the rest go to their cave's whelp tank. */
+  /**
+   * `n` whelps from both caves, for their cave's whelp tank. `loose` of them (ours) come at you instead, and the
+   * raid kills them in a few seconds. Holding whelps yourself, your side's all come to you.
+   */
   private spawnWhelps(n: number, loose: number): void {
     const list: Whelp[] = [];
+    const yours = this.role.job === 'whelpTank' && (this.phase === 2 || this.role.p3Whelps);
     const order = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - 0.5);
-    const atYou = new Set(order.slice(0, loose));
+    const atYou = new Set(yours ? [] : order.slice(0, loose));
     for (let i = 0; i < n; i++) {
       const side = i % 2;
       const cave = ROOM.caves[side];
-      const health = atYou.has(i) ? LOOSE_WHELP_HEALTH : WHELP_HEALTH;
       const unit: Unit = {
         id: 200 + this.review.whelpsSpawned, name: 'Onyxian Whelp', level: 60,
         // The armor is ours.
-        health, maxHealth: health, armor: 1200, auras: new Map(),
+        health: WHELP_HEALTH, maxHealth: WHELP_HEALTH, armor: 1200, auras: new Map(),
         x: cave.x + rand(-2, 2), z: cave.z + rand(-3, 3), facing: 0, radius: 0.7, stayDead: true,
       };
-      const w: Whelp = { unit, swingAt: this.t + rand(0.5, 1.5), diedAt: null, holder: atYou.has(i) ? null : side };
+      const held = yours && side === this.side;
+      const w: Whelp = {
+        unit, swingAt: this.t + rand(0.5, 1.5), diedAt: null,
+        holder: atYou.has(i) || held ? null : side, raid: atYou.has(i) ? LOOSE_RAID : WHELP_AOE,
+      };
       this.whelps.push(w);
       list.push(w);
       this.review.whelpsSpawned++;
-      if (w.holder === null) this.review.whelpsAtYou++;
+      if (atYou.has(i)) this.review.whelpsAtYou++;
+      if (held) this.review.whelpsHeld++;
     }
     this.combat.targets = this.units;
     this.emit('whelps', list);
   }
 
-  /** The two Lair Guards, one out of each cave, for that cave's whelp tank. */
+  /** The two Lair Guards, one out of each cave, for that cave's whelp tank; holding a guard yourself, your side's comes to you. */
   private spawnGuards(): void {
     const t = this.t;
     const list: Guard[] = ROOM.caves.map((cave, side) => ({
@@ -762,8 +883,9 @@ export class OnyxiaFight {
         // The armor is ours.
         armor: 3400, auras: new Map(), x: cave.x, z: cave.z, facing: 0, radius: 1.5, stayDead: true,
       },
-      holder: side, swingAt: t + 2, novaAt: t + spread(GUARD.firstNova), novaEnd: null,
-      igniteAt: t + rand(0.5, 1.5), diedAt: null,
+      holder: this.role.job === 'guardTank' && side === this.side ? null : side,
+      swingAt: t + 2, novaAt: t + spread(GUARD.firstNova), novaEnd: null,
+      igniteAt: t + rand(0.5, 1.5), burns: 0, diedAt: null,
     }));
     this.guards.push(...list);
     this.combat.targets = this.units;
@@ -788,7 +910,7 @@ export class OnyxiaFight {
         if (w.diedAt === null) {
           w.diedAt = this.t;
           this.review.whelpsKilled++;
-          if (w.holder === null) this.review.whelpsAtYouKilled++;
+          if (w.holder === null && w.raid === LOOSE_RAID) this.review.whelpsAtYouKilled++;
         }
         continue;
       }
@@ -809,13 +931,17 @@ export class OnyxiaFight {
       } else if (w.holder !== null) {
         const h = ROOM.holders[w.holder];
         u.facing = Math.atan2(h.x - u.x, h.z - u.z);
-        this.combat.damageUnit(u, WHELP_AOE * dt);
+        this.combat.damageUnit(u, w.raid * dt);
         if (this.t >= w.swingAt) { w.swingAt = this.t + WHELP_SWING; this.emit('bite', w); }
-      } else if (this.t >= w.swingAt) {
-        w.swingAt = this.t + WHELP_SWING;
-        this.review.whelpBites++;
-        this.hit('whelp');
-        this.emit('bite', w);
+      } else {
+        // At you: the raid's damage on it (a loose one dies in seconds; ones you hold, to the raid's area damage).
+        this.combat.damageUnit(u, w.raid * dt);
+        if (u.health > 0 && this.t >= w.swingAt) {
+          w.swingAt = this.t + WHELP_SWING;
+          this.review.whelpBites++;
+          this.hit('whelp');
+          this.emit('bite', w);
+        }
       }
     }
     // The dead go after three seconds.
@@ -825,7 +951,7 @@ export class OnyxiaFight {
     if (changed) this.retarget();
   }
 
-  /** The guards walk to their whelp tank; held there, the raid kills them while they cast. */
+  /** The guards walk to their whelp tank (or to you, holding one); held there, the raid kills them while they cast. */
   private moveGuards(dt: number, you: Point): void {
     if (!this.guards.length) return;
     const t = this.t;
@@ -839,22 +965,37 @@ export class OnyxiaFight {
         }
         continue;
       }
-      const spot = OnyxiaFight.guardSpot(g.holder);
+      // Yours follows you, a step away, and stands still while it casts.
+      const spot = g.holder === null ? you : OnyxiaFight.guardSpot(g.holder);
+      const reach = g.holder === null ? 2 : 0.3;
       const dx = spot.x - u.x, dz = spot.z - u.z;
       const d = Math.hypot(dx, dz);
-      if (d > 0.3) {
+      if (d > reach && g.novaEnd === null) {
         // Ours: they walk (4 m/s).
-        const step = Math.min(d, 4 * dt);
+        const step = Math.min(d - reach * 0.5, 4 * dt);
         u.x += (dx / d) * step;
         u.z += (dz / d) * step;
         u.facing = Math.atan2(dx, dz);
-        continue;
+        if (g.holder !== null) continue;
       }
-      const h = ROOM.holders[g.holder];
-      u.facing = Math.atan2(h.x - u.x, h.z - u.z);
+      const h = g.holder === null ? you : ROOM.holders[g.holder];
+      if (g.novaEnd === null) u.facing = Math.atan2(h.x - u.x, h.z - u.z);
       this.combat.damageUnit(u, GUARD.raidDps * dt);
-      if (t >= g.swingAt) { g.swingAt = t + 2; this.emit('guardSwing', g); }
-      if (t >= g.igniteAt) { g.igniteAt = t + spread(GUARD.ignite); this.emit('ignite', g); }
+      if (t >= g.swingAt) {
+        g.swingAt = t + 2;
+        this.emit('guardSwing', g);
+        // On you, in reach: its swing, burning while Ignite Weapon lasts.
+        if (g.holder === null && d <= reach + 1 && g.novaEnd === null) {
+          this.review.guardSwings++;
+          this.hit('guard');
+          if (g.burns > 0) { g.burns--; this.hit('ignite'); }
+        }
+      }
+      if (t >= g.igniteAt) {
+        g.igniteAt = t + spread(GUARD.ignite);
+        g.burns = GUARD.burns;
+        this.emit('ignite', g);
+      }
       if (g.novaEnd === null && t >= g.novaAt) {
         g.novaEnd = t + CAST.blastNova;
         g.novaAt += spread(GUARD.nova);

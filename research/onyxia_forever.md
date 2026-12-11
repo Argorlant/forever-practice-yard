@@ -122,6 +122,17 @@ Each player's maximum health comes from their casts in the first 30 s of 8 kills
 
 The yard's sheets have neither raid buffs nor raid gear. In the fight you get your class's number, or your own health if it is higher.
 
+## When she lifts off
+
+At 65 % she stops her ground abilities but stays in reach. Her first fireball's cast starts 28.9 s [27.4, 29.9] after 65 % in the first kills.
+
+The raid's melee swings on her after 65 % (white swings, ability 1), in the 20 first kills:
+- **90 % of them land** within 16.5 s [14.4, 18.2].
+- **The last one lands** around 20 s. In a few kills a lone swing comes later.
+- **Per 5 s:** they keep their full rate for 15 s, fall off between 15 and 20 s, and stop.
+
+The yard has her stand those 16.5 s, then fly 9 s to her first spot. The flight time is ours.
+
 ## Where each spec's damage goes, in first kills
 
 Each spec's share of its damage on Onyxia, whelps and Lair Guards, over the 20 first kills. Pure healers are left out.
@@ -162,9 +173,11 @@ The rest of phase two and phase three:
 - **Its own:**
   - Cones and reaches.
   - The room and its cracks.
-  - Which whelps get loose and come at you, and their health (a tenth of a real whelp's).
+  - Which whelps get loose and come at you (two or three a wave), at a real whelp's health.
+  - Ignite Weapon burning the guard's tank on its next two swings.
   - How often a fireball is at you: 12 %, where in the raid it is one in forty.
   - Blast Nova's reach: 10 m.
+  - Your job by spec (`src/encounters/onyxia-jobs.ts`), drawn from the table above. Of the raid's help, only the numbers are the logs': the guard dies in about 102 s and the whelps the whelp tanks hold in about 44 s. That a loose whelp reaching you dies in about 5 s is ours.
 - **Changed for practice:**
   - The Lair Guards always come. They did in the first kills, but not in the fastest ones.
   - At least one Deep Breath in each phase two. 19 of the 20 first kills had one.

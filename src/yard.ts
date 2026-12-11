@@ -16,6 +16,7 @@ import { Vfx } from './scene/vfx';
 import { wireVfx } from './combat-vfx';
 import { OwnModel, downloads, localHas, localRaces, localSource, ownModelsSection } from './own-model';
 import { OnyxiaFight, ROOM } from './encounters/onyxia';
+import { roleFor } from './encounters/onyxia-jobs';
 import { OnyxiaView } from './encounter-view';
 import type { EnemyView } from './scene/enemy';
 import { showFightReview } from './ui/fight-review';
@@ -519,7 +520,8 @@ function setFight(id: string): void {
     if (sceneUp && fightSlots.some((slot) => slot.loading)) void whileLoading("Loading Onyxia's lair…", arriving);
     for (const d of dummies) d.dummy.root.removeFromParent();
     dummies.length = 0;
-    fight = new OnyxiaFight(combat, !tanking(), onyxiaFrom);
+    // Your job in the raid, by spec and build, as raiders of your spec played the first kills.
+    fight = new OnyxiaFight(combat, !tanking(), onyxiaFrom, roleFor(spec.id, prefs.options.build as string | undefined, tanking()));
     combat.encounter = true;
     fightView = new OnyxiaView(fight, {
       scene: world.scene, camera: world.camera, vfx, hud, floaters, controls, combat, enemies: dummies, modelUrl: MODEL_URL,
@@ -896,8 +898,9 @@ const dummyOf = (u: Unit) => dummies.find((d) => d.unit === u)?.dummy;
 const playerPos = () => new THREE.Vector3(controls.x, controls.y, controls.z);
 
 combat.on('damage', (hit) => {
-  // Hitting a sleeping Onyxia pulls her.
+  // Hitting a sleeping Onyxia pulls her; in the fight, where your damage goes counts for the review.
   if (fight && !fight.phase && hit.target === fight.boss) startFight();
+  fight?.noteDamage(hit);
   const d = dummyOf(hit.target);
   if (!d) return;
   floaters.damage(hit, d.headPosition);
@@ -1109,7 +1112,8 @@ function frame(): void {
     fight.update(dt);
     // Her body is in the way on the ground; in the air you walk under her.
     const b = fight.boss;
-    controls.obstacles = fight.pose === 'ground' || fight.pose === 'asleep' || fight.pose === 'dead' ? [{ x: b.x, z: b.z, r: 4 }] : [];
+    const standing = fight.pose === 'ground' || fight.pose === 'asleep' || fight.pose === 'dead' || (fight.pose === 'takeoff' && (b.altitude ?? 0) < 1);
+    controls.obstacles = standing ? [{ x: b.x, z: b.z, r: 4 }] : [];
   }
 
   const active = avatar();

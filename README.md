@@ -303,10 +303,23 @@ the Wrath-era fight at level 60, practiced alone (`src/encounters/onyxia.ts`): a
 yourself as a tank spec or build), a simulated healer heals you, whelp tanks hold the whelps and Lair Guards at the
 caves, and the rest of the raid wears her down at the pace of a raid's first kill (about twelve minutes), so you practice what happens
 around your rotation. You fight with the health raiders of your class had there (raid buffs and gear), or yours if higher. "Onyxia: phase 2" and "Onyxia: phase 3" start the practice there.
+
+**Your job in the raid** comes from your spec, as raiders of that spec played the first kills (`src/encounters/onyxia-jobs.ts`).
+A line at the top says what it is, and a gold ring on the floor marks where. In phase two:
+- **Melee** (rogues, Fury and Arms, Enhancement, Retribution, Feral, Survival): the Lair Guard from the cave on your side, then
+  the whelps there.
+- **Mages and Balance:** Onyxia, and you sweep each whelp wave at your side's whelp tank.
+- **Other casters and hunters:** Onyxia.
+- **Protection Paladins:** your side's whelps come to you to hold.
+- **Other tanks:** you hold your side's Lair Guard.
+
+The raid fights beside you: the guard you are on dies in about 102 s, as in the logs, and whelps that get loose and reach
+you die in a few seconds. In phase three everyone is on her; mages, Demonology warlocks and Protection Paladins take the
+whelp wave too. The review shows where your damage went, in shares, beside raiders of your spec.
 - **Phase 1:** Cleave, Wing Buffet and Flame Breath in front of her, Tail Sweep behind (it throws you aside): stand at
   her sides.
-- **Phase 2 (65 %):** she flies; fireballs back to back from six spots (each splashes everyone within 8 yards: spread
-  out), a wave of twelve whelps and more about every two minutes (kill the ones that come at you: they bite), two
+- **Phase 2 (65 %):** she stays in reach about 16 seconds, then flies; fireballs back to back from six spots (each splashes everyone within 8 yards: spread
+  out), a wave of twelve whelps and more about every two minutes (a few get loose and bite you until the raid kills them), two
   Onyxian Lair Guards whose Blast Nova burns everyone near them (a red ring shows its reach), and now and then a Deep
   Breath: "Onyxia takes in a deep breath..." and the fire rolls across the room (a red band on the floor shows the
   line; at least one each phase two here).
@@ -350,7 +363,7 @@ Then open http://127.0.0.1:5180.
 | `src/engine` | The combat engine, shared by every class: event clock, smooth regeneration, GCD and spell queue, casts, cooldowns, auras, dual-wield auto attacks, attack and spell tables, armor, the attacking dummy, raid buffs and debuffs (`raid.ts`). |
 | `src/specs/<class>` | One class (`rogue`, `warrior`, `druid`, `paladin`, `hunter`, `priest`, `mage`, `warlock`, `shaman`): `data.ts` holds every number with its source; `talents.ts` the sims' builds; the spec files define abilities, procs and the priority list. |
 | `src/scene` | The 3D scene (three.js): world, dummy, character, WoW-style controls and spell effects; `custom-model.ts`, `custom-place.ts` and `wow-map.ts` draw models, places and zones of your own (wired in `src/own-model.ts`). |
-| `src/encounters` | Boss encounters: their rules, without drawing (`onyxia.ts`); `src/encounter-view.ts` draws them (`scene/dragon.ts`, `scene/lair.ts`). |
+| `src/encounters` | Boss encounters: their rules, without drawing (`onyxia.ts`), and your job by spec (`onyxia-jobs.ts`); `src/encounter-view.ts` draws them (`scene/dragon.ts`, `scene/lair.ts`). |
 | `src/ui` | HUD, action bar, floating combat text, rotation panel and settings; the first screen (`picker.ts`) and the talent planner (`planner.ts`). |
 | `research` | Sourced notes on each spec's WoW Forever mechanics. |
 

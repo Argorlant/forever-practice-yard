@@ -65,6 +65,9 @@ export class OnyxiaView {
   private guards = new Map<Guard, DragonFigure>();
   /** Blast Nova's reach on the floor around a guard while it casts (a practice aid; WoW shows the cast only). */
   private novaRings = new Map<Guard, THREE.Mesh>();
+  /** Where your job is: a gold ring on the floor there (a practice aid), following a unit if it is one. */
+  private jobMark: THREE.Mesh;
+  private jobAt: Point | null = null;
   private tank: RaidBody | null = null;
   /** The whelp tanks at the caves, holding the whelps their groups kill. */
   private whelpTanks: { body: RaidBody; swing: number; clap: number }[] = [];
@@ -88,6 +91,13 @@ export class OnyxiaView {
 
   constructor(private fight: OnyxiaFight, private d: ViewDeps) {
     d.scene.add(this.lair.root);
+    this.jobMark = new THREE.Mesh(
+      new THREE.RingGeometry(2.1, 2.6, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffd040, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.jobMark.rotation.x = -Math.PI / 2;
+    this.jobMark.visible = false;
+    d.scene.add(this.jobMark);
     this.boss = this.newBoss();
     new GLTFLoader().loadAsync(d.modelUrl.replace(/[^/]*$/, 'onyxia.glb')).then((gltf) => {
       gltf.scene.traverse((o) => {
@@ -296,7 +306,15 @@ export class OnyxiaView {
       floaters.note(`+${n}`, at.clone().add(new THREE.Vector3(0.4, 1.9, 0)), 'ft-nature');
       vfx.buff(at, [0x9af060, 0xe8ff9a, 0xffffff]);
     });
-    f.on('end', (review) => this.d.onEnd(review));
+    f.on('job', ({ text, at }) => {
+      hud.setJob(text);
+      this.jobAt = at;
+    });
+    f.on('end', (review) => {
+      hud.setJob(null);
+      this.jobAt = null;
+      this.d.onEnd(review);
+    });
   }
 
   /** The Deep Breath's warning: a dark red band along her line across the room (a practice aid; WoW has the emote only). */
@@ -346,6 +364,9 @@ export class OnyxiaView {
     this.landings = [];
     this.lair.setLava(false);
     this.lastPose = '';
+    this.jobAt = null;
+    this.jobMark.visible = false;
+    this.d.hud.setJob(null);
     this.syncEnemies();
   }
 
@@ -359,11 +380,12 @@ export class OnyxiaView {
     this.boss.root.position.set(b.x, this.d.groundAt(b.x, b.z) + (b.altitude ?? 0), b.z);
     this.boss.root.rotation.y = b.facing;
     const moving = !!f.flight && f.t >= f.flight.start;
+    // At 65 % she stands a while before she lifts off.
     const pose: DragonPose = f.pose === 'asleep' ? 'asleep' : f.pose === 'dead' ? 'dead'
-      : f.pose === 'ground' ? 'ground' : f.pose === 'flying' && moving ? 'fly' : 'hover';
+      : f.pose === 'ground' || (f.pose === 'takeoff' && !moving) ? 'ground' : f.pose === 'flying' && moving ? 'fly' : 'hover';
     const key = `${f.pose}:${pose}`;
     if (key !== this.lastPose) {
-      if (f.pose === 'takeoff' && !this.lastPose.startsWith('takeoff')) this.boss.act('liftoff');
+      if (key === 'takeoff:hover') this.boss.act('liftoff');
       if (f.pose === 'ground' && this.lastPose.startsWith('landing')) this.boss.act('land');
       this.boss.setPose(pose);
       this.lastPose = key;
@@ -493,6 +515,16 @@ export class OnyxiaView {
       if (this.t > db.end + FIRE_LINGERS) { this.deepBreath = null; this.clearStripe(); }
     }
 
+    // Your job's place, pulsing.
+    const at = this.jobAt;
+    // A unit's mark goes as it dies; the fight tells the next job.
+    this.jobMark.visible = !!at && ((at as Partial<Unit>).health ?? 1) > 0;
+    if (at && this.jobMark.visible) {
+      this.jobMark.position.set(at.x, this.d.groundAt(at.x, at.z) + 0.09, at.z);
+      const k = 1 + 0.12 * Math.sin(t * 4);
+      this.jobMark.scale.set(k, k, 1);
+    }
+
     // Bellowing Roar shakes the room.
     if (this.shake > 0) {
       this.shake -= dt;
@@ -510,6 +542,9 @@ export class OnyxiaView {
     this.tank?.root.removeFromParent();
     for (const wt of this.whelpTanks) wt.body.root.removeFromParent();
     this.healer.root.removeFromParent();
+    this.jobMark.removeFromParent();
+    this.jobMark.geometry.dispose();
+    (this.jobMark.material as THREE.Material).dispose();
     this.d.enemies.length = 0;
   }
 }

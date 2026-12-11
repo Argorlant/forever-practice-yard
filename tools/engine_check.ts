@@ -23,6 +23,7 @@ import {
 } from '../src/ui/talent-rules';
 import { animKey } from '../src/scene/custom-model';
 import { CRACKS, OnyxiaFight, ROOM, type Guard } from '../src/encounters/onyxia';
+import { roleFor, type Role } from '../src/encounters/onyxia-jobs';
 import { holyDamage } from '../src/specs/paladin/core';
 import { petFocusRate, state as hunterState } from '../src/specs/hunter/core';
 import { spellHitChance } from '../src/specs/shaman/core';
@@ -1294,9 +1295,9 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
   Math.random = seeded(7);
   const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
   const gaps = (xs: number[]) => xs.slice(1).map((x, i) => x - xs[i]);
-  const fightAt = (x: number, z: number, o: { locked?: boolean; seconds?: number; from?: 1 | 2 | 3; tankBot?: boolean } = {}) => {
+  const fightAt = (x: number, z: number, o: { locked?: boolean; seconds?: number; from?: 1 | 2 | 3; tankBot?: boolean; role?: Role } = {}) => {
     const c = new Combat(warrior);
-    const f = new OnyxiaFight(c, o.tankBot ?? true, o.from ?? 1);
+    const f = new OnyxiaFight(c, o.tankBot ?? true, o.from ?? 1, o.role);
     c.encounter = true;
     c.playerHealthLocked = o.locked ?? true;
     f.reset();
@@ -1315,11 +1316,13 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
     f.on('guards', (list) => { guards.push(...list); log('guards'); });
     const waves: { t: number; n: number }[] = [];
     f.on('whelps', (list) => waves.push({ t: f.t, n: list.length }));
-    f.start();
+    const jobs: { t: number; text: string; at: unknown }[] = [];
+    f.on('job', (j) => jobs.push({ t: f.t, ...j }));
     c.player.x = x; c.player.z = z;
+    f.start();
     for (let t = 0; t < (o.seconds ?? 1500) && !f.over; t += 0.05) { c.update(0.05); f.update(0.05); }
     const inPhase = (e: string, n: number) => (at[e] ?? []).filter((t) => t >= (phaseAt[n] ?? Infinity) && t < (phaseAt[n + 1] ?? Infinity));
-    return { f, c, phases, phaseAt, at, inPhase, guards, waves };
+    return { f, c, phases, phaseAt, at, inPhase, guards, waves, jobs };
   };
   // Standing still at the start, at her side, with health locked: the raid brings her down through all three phases.
   const idle = fightAt(ROOM.start.x, ROOM.start.z);
@@ -1338,8 +1341,21 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
   if (!(breathGap >= 14.5 && breathGap <= 21.9)) failures.push(`Onyxia: Flame Breath every ${breathGap} s in phase one (logs: 17.4)`);
   if (!(cleaveGap >= 7.1 && cleaveGap <= 11.1)) failures.push(`Onyxia: Cleave every ${cleaveGap} s in phase one (logs: 8.1)`);
   if (!(roarGap >= 14.6 && roarGap <= 37.6)) failures.push(`Onyxia: Bellowing Roar every ${roarGap} s (logs: 19.5)`);
-  const firstFireball = (idle.at.fireballCast?.[0] ?? Infinity) + 3 - idle.phaseAt[2];
-  if (!(firstFireball >= 27 && firstFireball <= 32)) failures.push(`Onyxia: first fireball ${firstFireball.toFixed(1)} s after 65 % (logs: 28.5)`);
+  const firstFireball = (idle.at.fireballCast?.[0] ?? Infinity) - idle.phaseAt[2];
+  if (!(firstFireball >= 27 && firstFireball <= 32)) failures.push(`Onyxia: first fireball starts ${firstFireball.toFixed(1)} s after 65 % (logs: 28.5)`);
+  // At 65 % she stays in melee reach a while, then lifts off (first kills: the raid's swings on her stop within about 20 s).
+  const lift = (idle.f.liftAt ?? Infinity) - idle.phaseAt[2];
+  if (!(lift >= 14.4 && lift <= 18.2)) failures.push(`Onyxia: she lifts off ${lift.toFixed(1)} s after 65 % (logs: 16.5)`);
+  {
+    const c = new Combat(warrior);
+    const f = new OnyxiaFight(c, true, 2);
+    f.reset();
+    f.start();
+    c.player.x = 0; c.player.z = 7;
+    const reach: boolean[] = [];
+    for (let t = 0; t < 30; t += 0.05) { f.update(0.05); if (Math.abs(t - 10) < 0.03 || Math.abs(t - 29) < 0.03) reach.push(c.inRange(f.boss)); }
+    if (reach.join() !== 'true,false') failures.push(`Onyxia: melee reach 10 s and 29 s after 65 %: ${reach.join()}`);
+  }
   const wave1 = idle.waves[0];
   if (!wave1 || wave1.n !== 12 || wave1.t - idle.phaseAt[2] < 13 || wave1.t - idle.phaseAt[2] > 19) failures.push(`Onyxia: first whelp wave ${JSON.stringify(wave1)} (logs: 12, 15 s after 65 %)`);
   const guardsAt = (idle.at.guards?.[0] ?? Infinity) - idle.phaseAt[2];
@@ -1347,10 +1363,10 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
   if (idle.guards.some((g) => g.diedAt === null || g.diedAt - guardsAt - idle.phaseAt[2] > 140)) failures.push('Onyxia: the raid did not kill the Lair Guards in about 102 s');
   if (!idle.inPhase('deepBreath', 2).length) failures.push('Onyxia: no Deep Breath in phase two');
   if (!r.fireball || !r.fireballSplash) failures.push(`Onyxia: ${r.fireball} fireballs at you, ${r.fireballSplash} splashes in the raid around you`);
-  // The whelp tanks hold most whelps and their groups kill them; the loose ones keep biting an idle player.
+  // The whelp tanks hold most whelps and their groups kill them; the raid kills the loose ones in seconds, biting meanwhile.
   if (r.whelpsAtYou >= r.whelpsSpawned / 2) failures.push(`Onyxia: ${r.whelpsAtYou} of ${r.whelpsSpawned} whelps came at you`);
   if (r.whelpsKilled < r.whelpsSpawned - r.whelpsAtYou) failures.push('Onyxia: the whelp groups did not kill the whelps they held');
-  if (r.whelpBites < 20) failures.push(`Onyxia: loose whelps bit an idle player only ${r.whelpBites} times`);
+  if (r.whelpBites < 10 || r.whelpBites > 4 * r.whelpsAtYou) failures.push(`Onyxia: ${r.whelpsAtYou} loose whelps bit an idle player ${r.whelpBites} times`);
   // In front of her, where the tank stands, the breath and Cleave land; behind her, the tail.
   const front = fightAt(0, 14, { seconds: 40 });
   if (!front.f.review.flameBreath || front.f.review.cleave < 3) failures.push(`Onyxia: ${front.f.review.flameBreath} Flame Breaths and ${front.f.review.cleave} Cleaves in front`);
@@ -1383,6 +1399,34 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
       if (c.inRange(f.boss)) failures.push('Onyxia: melee reaches her in the air');
     }
   }
+  // Your job by spec (onyxia-jobs.ts): who takes which job.
+  const jobOf = (id: string, build?: string, tank = false) => roleFor(id, build, tank).job;
+  const wantJobs: [string, string][] = [
+    [jobOf('rogue', 'combat-gs'), 'guard'], [jobOf('warrior', 'fury-dw'), 'guard'], [jobOf('warrior', 'prot', true), 'guardTank'],
+    [jobOf('mage-fire', 'fire'), 'aoe'], [jobOf('paladin-prot', 'prot', true), 'whelpTank'], [jobOf('warlock-affliction'), 'onyxia'],
+  ];
+  if (wantJobs.some(([got, want]) => got !== want)) failures.push(`Onyxia jobs: ${wantJobs.map(([g, w]) => `${g}/${w}`).join(', ')}`);
+  if (roleFor('rogue', 'combat-gs', false).logs?.name !== 'Combat Rogue' || roleFor('rogue', 'hemo-gs', false).logs?.name !== 'Subtlety Rogue') failures.push('Onyxia jobs: rogue builds compare with the wrong spec');
+  // A melee job from the west side: her while she lifts off, the west whelps until the guards come, then the west guard.
+  const melee = fightAt(ROOM.start.x, ROOM.start.z, { from: 2, seconds: 80, role: roleFor('rogue', 'combat-gs', false) });
+  const westGuard = melee.guards.find((g) => g.unit.id === 901);
+  const told = melee.jobs.map((j) => j.text);
+  if (!told[0]?.startsWith('Onyxia, while she lifts off') || !told.some((t) => t.startsWith('the whelps at the west whelp tank'))
+    || !melee.jobs.some((j) => j.text === 'the Lair Guard from the west cave.' && j.at === westGuard?.unit)) failures.push(`Onyxia melee job: ${told.join(' | ')}`);
+  // Your damage counts by target from 25 s after 65 %: on the guard, it is the guard's share.
+  melee.f.noteDamage({ target: westGuard!.unit, source: 'sinisterStrike', outcome: 'hit', school: 'physical', amount: 100, white: false });
+  melee.f.noteDamage({ target: melee.f.boss, source: 'sinisterStrike', outcome: 'hit', school: 'physical', amount: 50, white: false });
+  if (melee.f.review.share[2].guard !== 100 || melee.f.review.share[2].ony !== 50) failures.push(`Onyxia: damage shares ${JSON.stringify(melee.f.review.share)}`);
+  // Holding a guard: the west one comes to you and swings at you; the east one stays with its whelp tank.
+  const guardTank = fightAt(ROOM.start.x, ROOM.start.z, { from: 2, seconds: 120, tankBot: false, role: roleFor('warrior', 'prot', true) });
+  const held = guardTank.guards.find((g) => g.unit.id === 901), east = guardTank.guards.find((g) => g.unit.id === 900);
+  if (held?.holder !== null || east?.holder !== 0 || guardTank.f.review.guardSwings < 10) failures.push(`Onyxia: holding a guard, ${guardTank.f.review.guardSwings} swings at you, holders ${held?.holder}/${east?.holder}`);
+  // A whelp tank: the west half of each wave comes to you, none loose.
+  const whelpTank = fightAt(ROOM.start.x, ROOM.start.z, { from: 2, seconds: 40, tankBot: false, role: roleFor('paladin-prot', 'prot', true) });
+  if (whelpTank.f.review.whelpsHeld !== 6 || whelpTank.f.review.whelpsAtYou) failures.push(`Onyxia: a whelp tank held ${whelpTank.f.review.whelpsHeld} of the first wave, ${whelpTank.f.review.whelpsAtYou} loose`);
+  // A mage: on her, and the west whelp tank's pack is marked while a wave is there.
+  const mage = fightAt(ROOM.start.x, ROOM.start.z, { from: 2, seconds: 45, role: roleFor('mage-fire', 'fire', false) });
+  if (!mage.jobs.some((j) => j.text === 'Onyxia, and sweep the whelps at the west whelp tank.' && j.at === ROOM.holders[1])) failures.push(`Onyxia mage job: ${mage.jobs.map((j) => j.text).join(' | ')}`);
   const wipe = fightAt(ROOM.start.x, ROOM.start.z, { locked: false });
   Math.random = realRandom;
   console.log(`Onyxia: ${r.time.toFixed(0)} s idle with the raid (phases at ${idle.phaseAt[2].toFixed(0)} and ${idle.phaseAt[3].toFixed(0)} s), ${r.whelpsSpawned} whelps, ${r.fears} fears, ${r.fireball} fireballs and ${r.fireballSplash} splashes on you, ${breaths} Deep Breath from phase two; idle with real health: ${wipe.f.review.won ? 'survives' : `dies in phase ${wipe.f.review.phase}`}`);

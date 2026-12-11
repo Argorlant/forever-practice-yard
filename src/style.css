@@ -53,6 +53,9 @@ a { color: var(--gold); }
 .boss-line.yell { color: #ff3b2a; font-size: 16px; }
 .boss-line.emote { color: #ffa640; font-size: 22px; }
 .boss-line.fade { opacity: 0; }
+.job-line { align-self: center; font-weight: 700; font-size: 15px; color: #ffe08a; background: rgba(20, 15, 10, .72); border: 1px solid #8a6a30; border-radius: 6px; padding: 4px 12px; text-shadow: 0 1px 2px #000; }
+.job-line.new { animation: job-new 1.2s ease-out; }
+@keyframes job-new { 0% { background: rgba(140, 100, 30, .9); transform: scale(1.06); } 100% { background: rgba(20, 15, 10, .72); transform: none; } }
 .hud-num { width: 30px; height: 30px; border-radius: 6px; cursor: pointer; background: #1a1511; border: 1px solid var(--gold-dim); }
 .hud-num.active { background: #4a3a1e; border-color: var(--gold); color: #fff; }
 
@@ -241,6 +244,12 @@ img.wow-icon { width: 100%; height: 100%; display: block; object-fit: cover; tra
 .chances caption { text-align: left; color: var(--ink); font-weight: 600; padding: 6px 0 4px; }
 .chances td { padding: 3px 0; border-bottom: 1px solid #2a231b; color: var(--muted); }
 .chances td:last-child { text-align: right; color: var(--ink); padding-left: 12px; white-space: nowrap; }
+.fight-review h3 { margin: 12px 0 2px; font-size: 15px; color: var(--ink); }
+.fight-review .tip { color: #ffc864; font-size: 12px; margin-top: 2px; }
+.chances.shares td { text-align: right; padding-left: 12px; white-space: nowrap; color: var(--ink); }
+.chances.shares td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+.chances.shares tr.head td { color: var(--muted); font-weight: 600; }
+.chances.shares tr.theirs td { color: var(--muted); font-style: italic; }
 
 /* Floating combat text */
 .floaters { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
