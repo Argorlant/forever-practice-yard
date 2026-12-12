@@ -4,6 +4,8 @@
 // after she lifted off in phase two and in phase three. First kills only:
 // speed-ranked and farm kills are played differently.
 
+import { average, type Assignment, type JobList } from './jobs';
+
 /**
  * What you do in phase two:
  * - `guard`: melee; the Lair Guard from the cave on your side, then the whelps there.
@@ -14,12 +16,9 @@
  */
 export type Job = 'guard' | 'onyxia' | 'aoe' | 'whelpTank' | 'guardTank';
 
-export interface Role {
-  job: Job;
+export interface Role extends Assignment<Job, SpecShare> {
   /** Phase three's whelp wave is yours too: you sweep it, or (a whelp tank) it comes to you. */
   p3Whelps: boolean;
-  /** Raiders of your spec in the logs, or null where the logs have too few (or only healers). */
-  logs: SpecShare | null;
 }
 
 export interface SpecShare {
@@ -99,3 +98,34 @@ export function roleFor(specId: string, build: string | undefined, tank: boolean
     default: return role(tank ? 'guardTank' : 'onyxia', null);
   }
 }
+
+const groups: Record<Job, SpecShare[]> = {
+  guard: [LOGS.combat, LOGS.assassination, LOGS.subtlety, LOGS.arms, LOGS.fury, LOGS.feral, LOGS.retribution, LOGS.survival, LOGS.enhancement],
+  aoe: [LOGS.balance, LOGS.arcane, LOGS.fire, LOGS.frost],
+  onyxia: [LOGS.affliction, LOGS.demonology, LOGS.shadow, LOGS.elemental, LOGS.marksmanship, LOGS.beastMastery],
+  guardTank: [LOGS.guardian, LOGS.protWarrior],
+  whelpTank: [LOGS.protPaladin],
+};
+
+export function jobAverage(job: Job): SpecShare {
+  const group = groups[job];
+  return share('Job average', group.reduce((s, g) => s + g.players, 0),
+    [average(group.map(g => g.p2.ony)), average(group.map(g => g.p2.whelp)), average(group.map(g => g.p2.guard))],
+    [average(group.map(g => g.p3.ony)), average(group.map(g => g.p3.whelp))]);
+}
+
+export const onyxiaJobs: JobList<Job, SpecShare, Role> = {
+  choices: [
+    { id: 'guard', name: 'Lair Guard', description: 'Kill your guard, then help with the whelps.', for: 'damage' },
+    { id: 'onyxia', name: 'Onyxia', description: 'Stay on Onyxia through lift-off and landing.', for: 'damage' },
+    { id: 'aoe', name: 'Sweep whelps', description: 'Attack Onyxia and sweep waves at the whelp tank.', for: 'damage' },
+    { id: 'whelpTank', name: 'Tank whelps', description: 'Hold the whelps from your cave in both waves and tank Onyxia on the ground.', for: 'tank' },
+    { id: 'guardTank', name: 'Tank a guard', description: 'Hold your Lair Guard and tank Onyxia on the ground.', for: 'tank' },
+  ],
+  defaultFor: roleFor,
+  // Keep even the original null comparison in the event stream. The review
+  // supplies the group average for specs without a logged sample.
+  assign: (job, usual) => job === usual.job ? usual : {
+    job, logs: jobAverage(job), p3Whelps: job === 'aoe' || job === 'whelpTank',
+  },
+};

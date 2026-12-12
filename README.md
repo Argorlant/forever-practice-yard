@@ -298,13 +298,24 @@ keys from the local selection. Personal map anchors and rotation are kept when t
 The default faction areas are smaller selected WMO exports, prepared with
 `node tools/prepare_training_area.mjs <export.glb> alliance` (or `horde`). See `research/training_areas.md` for source groups.
 
-**Encounters: Onyxia.** The menu at the top right switches from the training dummies to Onyxia as WoW Forever has her,
+## Encounters
+
+Choose a fight at the top right, then a job. **Auto** follows the first kills for your spec and build. The second
+menu shows the jobs your current tank build and learned spells allow, including spells you haven't put on a bar.
+Changing jobs starts the practice over. Each spec remembers a separate choice for each encounter. A lost talent
+or a switch out of a tank build sends an unavailable choice back to Auto. The review compares percentages with
+your spec when it did that job, otherwise with the average of the specs that did. The raid keeps fighting while
+you work on a mechanic.
+
+### Onyxia
+
+The menu includes Onyxia as WoW Forever has her,
 the Wrath-era fight at level 60, practiced alone (`src/encounters/onyxia.ts`): a simulated tank holds her (you hold her
 yourself as a tank spec or build), a simulated healer heals you, whelp tanks hold the whelps and Lair Guards at the
 caves, and the rest of the raid wears her down at the pace of a raid's first kill (about twelve minutes), so you practice what happens
 around your rotation. You fight with the health raiders of your class had there (raid buffs and gear), or yours if higher. "Onyxia: phase 2" and "Onyxia: phase 3" start the practice there.
 
-**Your job in the raid** comes from your spec, as raiders of that spec played the first kills (`src/encounters/onyxia-jobs.ts`).
+**Your default job** comes from how raiders of your spec played the first kills (`src/encounters/onyxia-jobs.ts`).
 A line at the top says what it is, and a gold ring on the floor marks where. In phase two:
 - **Melee** (rogues, Fury and Arms, Enhancement, Retribution, Feral, Survival): the Lair Guard from the cave on your side, then
   the whelps there.
@@ -336,6 +347,26 @@ stand) is ours, and the code says so. The lair, Onyxia and her whelps are built 
 with your own models (Settings → Your own models: `creature/dragon/dragononyxia.m2`, `creature/dragonwhelp/dragonwhelp.m2`
 and, as Onyxia's lair, `world/wmo/dungeon/kl_onyxiaslair/kl_onyxiaslair.wmo`) it is her and her real lair, with her own
 animations (asleep in her bed, Lift Off, Hover, Fly, DragonTail, EmoteRoar, Death).
+
+### Khalith the Dreadspinner
+
+In Barrow Deeps, pull with **PULL 10** or hit either spider. Tab or click to change targets. The gold ring marks
+your priority. The big dark spider is Broodweaver Arrax. The orange one, Khalith, chases whoever has Fixate.
+Watch the line to her target. When it's you, run around Arrax so the raid can hit both. If she catches you,
+Coiled Gallows traps you until the raid breaks the cocoon. You can attack another raider's cocoon to help.
+
+- **Both spiders** is the damage default. Keep their health percentages close. If just one survives, Arrax goes
+  Berserk or Khalith gains Enrage. Help the trapped raiders first.
+- **Tank Arrax** is the tank default. Face Arrax and save a defensive for Dreadful Pierce. A simulated tank
+  holds Arrax on the other jobs. Ruinous Blight hits everyone, then the healers cure its poison.
+- **Slow Khalith** takes the raid's slower out. Keep the blue ring up with a learned slow. Look in Spellbook
+  for options such as Earthbind Totem or Crippling Poison. The review shows how long you kept her slowed.
+- **Practice kiting** puts every Fixate on you. Try to finish without a catch.
+
+The raid alone takes about 4 minutes 18 seconds. The review compares your split with 20 first kills. The logs
+don't identify the assigned slower or kiter, so these two drills show the damage group's average. The spiders,
+silk and cave are drawn in code. See [the measurements and assumptions](research/khalith_forever.md) and
+`tools/wcl_khalith_stats.mjs` for the offline analysis.
 
 The engine is shared, so more specs plug in as data.
 

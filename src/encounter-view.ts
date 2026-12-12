@@ -18,7 +18,7 @@ import type { Vfx } from './scene/vfx';
 import type { Floaters } from './ui/floaters';
 import type { Hud } from './ui/hud';
 
-export interface ViewDeps {
+export interface ViewDeps<R = Review> {
   scene: THREE.Scene;
   camera: THREE.Camera;
   vfx: Vfx;
@@ -40,7 +40,7 @@ export interface ViewDeps {
   /** The floor's height at (x, z): flat in the built-in lair, the place's own floors in yours. */
   groundAt(x: number, z: number): number;
   /** The fight is over: show the review. */
-  onEnd(review: Review): void;
+  onEnd(review: R): void;
 }
 
 /** What the view asks of a body in the raid: the character dressed in code, or a model of yours. */

@@ -112,6 +112,8 @@ export interface Aura {
   pauseDecay?: boolean;
   /** Movement speed multiplier (Sprint, Stealth). */
   speed?: number;
+  /** A snare field stays at the original drop point. */
+  slowField?: { x: number; z: number; radius: number; speed: number };
   /** On the player: extra attack power (Battle Shout). */
   attackPower?: number;
   /** On the player: extra crit in percentage points (Berserker Stance, Recklessness, Leader of the Pack). */
@@ -191,6 +193,7 @@ export interface Unit {
   altitude?: number;
   /** An encounter's unit stays dead (the practice dummies stand up again). */
   stayDead?: boolean;
+  slowable?: boolean;
 }
 
 export interface Hit {

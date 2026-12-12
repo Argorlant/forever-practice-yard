@@ -15,9 +15,13 @@ import { Totems } from './scene/totems';
 import { Vfx } from './scene/vfx';
 import { wireVfx } from './combat-vfx';
 import { OwnModel, downloads, localHas, localRaces, localSource, ownModelsSection } from './own-model';
-import { OnyxiaFight, ROOM } from './encounters/onyxia';
-import { roleFor } from './encounters/onyxia-jobs';
-import { OnyxiaView } from './encounter-view';
+import { OnyxiaFight, type Review } from './encounters/onyxia';
+import { KhalithFight, type KhalithReview } from './encounters/khalith';
+import { jobsFor, tankBuild } from './encounters/jobs';
+import { khalithJobs } from './encounters/khalith-jobs';
+import { KhalithView } from './khalith-view';
+import { onyxiaJobs } from './encounters/onyxia-jobs';
+import { OnyxiaView, type ViewDeps } from './encounter-view';
 import type { EnemyView } from './scene/enemy';
 import { showFightReview } from './ui/fight-review';
 import { createWorld } from './scene/world';
@@ -378,8 +382,8 @@ function applyPlace(): void {
   place?.dispose();
   place = null;
   // The Onyxia fight in her lair if you have it; the dummies in your yard.
-  const slot = fight && ownLair.on ? ownLair : ownYard;
-  if (slot.on) {
+  const slot = fight instanceof KhalithFight ? null : fight && ownLair.on ? ownLair : ownYard;
+  if (slot?.on) {
     place = new CustomPlace(slot.source!, slot.anchor, slot.turns);
     world.scene.add(place.root);
     if (!slot.anchor) slot.setAnchor(place.anchor.toArray());
@@ -390,11 +394,13 @@ function applyPlace(): void {
 function applyScenery(): void {
   const lair = !!fightView;
   world.setEnvironment(!place && !lair, !place?.hasGround && !lair);
-  fightView?.lair.setCave(!place);
-  fightView?.lair.setFloor(place ? (x, z) => groundY(x, z, 3) : null);
+  if (fightView instanceof OnyxiaView) {
+    fightView.lair.setCave(!place);
+    fightView.lair.setFloor(place ? (x, z) => groundY(x, z, 3) : null);
+  }
   world.setAmbience(lair && !place ? 'cave' : 'dusk');
   // In a place of your own you can walk off to find a spot for the dummy; Onyxia's room has its walls.
-  controls.arenaRadius = lair ? ROOM.radius - 1 : place ? 400 : FENCE;
+  controls.arenaRadius = fight ? fight.room.radius - 1 : place ? 400 : FENCE;
   standOnFloors();
 }
 /** Dummies and you on the floor where you are. */
@@ -432,8 +438,10 @@ function applyEnemy(): void {
     combat.healthLocked = false;
     combat.startHealth = 1;
     combat.playerHealthLocked = false;
-    // Her swing on a tank (Warcraft Logs, Forever: before armor 7,750 to 9,700, every two seconds), with the engine's attack power share.
-    combat.enemyAttacks = { ...combat.enemyAttacks, on: false, speed: 2, damage: 5770 };
+    combat.enemyAttacks.on = false;
+    combat.enemyAttacks.speed = 2;
+    // Onyxia uses the engine timer and attack power share. Arrax schedules his own swings.
+    if (fight instanceof OnyxiaFight) combat.enemyAttacks.damage = 5770;
     combat.enemyAttacker = fight.boss;
     return;
   }
@@ -482,6 +490,9 @@ function dressOwn(): void {
 }
 
 function fullReset(): void {
+  dash = null;
+  controls.resetMotion();
+  hud.resetEncounter();
   applyStats();
   applyEnemy();
   combat.reset();
@@ -496,13 +507,9 @@ function fullReset(): void {
 }
 
 // ----------------------------------------------------------- encounters
-let fight: OnyxiaFight | null = null;
-let fightView: OnyxiaView | null = null;
+let fight: OnyxiaFight | KhalithFight | null = null;
+let fightView: OnyxiaView | KhalithView | null = null;
 
-/** You tank: a tank spec (bear, protection paladin, shaman tank) or a tank build (a protection warrior). */
-const tanking = () => !!spec.tank || !!spec.builds?.find((b) => b.id === prefs.options.build)?.tank;
-
-/** Training dummies, or an encounter: Onyxia (from the pull, or from phase two or three), with a simulated tank (unless you are one) and healer. */
 function setFight(id: string): void {
   if ((prefs.encounter ?? 'dummies') !== id) { prefs.encounter = id; persist(); }
   hud.setFight(id);
@@ -514,22 +521,31 @@ function setFight(id: string): void {
     combat.enemyAttacker = null;
   }
   const onyxiaFrom = ({ onyxia: 1, 'onyxia-p2': 2, 'onyxia-p3': 3 } as const)[id as 'onyxia'];
-  if (onyxiaFrom) {
-    // Her lair and the dragons arrive the first time you go to her.
-    const arriving = Promise.all(fightSlots.map((slot) => slot.start()));
-    if (sceneUp && fightSlots.some((slot) => slot.loading)) void whileLoading("Loading Onyxia's lair…", arriving);
+  controls.obstacles = [];
+  if (onyxiaFrom || id === 'khalith') {
     for (const d of dummies) d.dummy.root.removeFromParent();
     dummies.length = 0;
-    // Your job in the raid, by spec and build, as raiders of your spec played the first kills.
-    fight = new OnyxiaFight(combat, !tanking(), onyxiaFrom, roleFor(spec.id, prefs.options.build as string | undefined, tanking()));
     combat.encounter = true;
-    fightView = new OnyxiaView(fight, {
+    const deps: ViewDeps<Review | KhalithReview> = {
       scene: world.scene, camera: world.camera, vfx, hud, floaters, controls, combat, enemies: dummies, modelUrl: MODEL_URL,
-      tankLook: tanking() ? null : specById('warrior').look, whelpTankLook: specById('warrior').look, healerLook: specById('priest-smite').look,
+      tankLook: tankBuild(combat) ? null : specById('warrior').look, whelpTankLook: specById('warrior').look, healerLook: specById('priest-smite').look,
       raidModel: (role) => localFigure(`raid:${role}`),
-      playerPos, groundAt: (x, z) => groundY(x, z, 3), onEnd: (r) => showFightReview(app, r, () => fullReset()),
-    });
-    dragonSources();
+      playerPos, groundAt: (x, z) => groundY(x, z, 3), onEnd: (r) => showFightReview(app, r, fullReset),
+    };
+    if (onyxiaFrom) {
+      const arriving = Promise.all(fightSlots.map((slot) => slot.start()));
+      if (sceneUp && fightSlots.some((slot) => slot.loading)) void whileLoading("Loading Onyxia's lair...", arriving);
+      const jobs = jobsFor(onyxiaJobs, combat, prefs.jobs?.onyxia);
+      hud.setJobs(jobs);
+      fight = new OnyxiaFight(combat, !tankBuild(combat), onyxiaFrom, jobs.role);
+      fightView = new OnyxiaView(fight, deps);
+      dragonSources();
+    } else {
+      const jobs = jobsFor(khalithJobs, combat, prefs.jobs?.khalith);
+      hud.setJobs(jobs);
+      fight = new KhalithFight(combat, jobs.role);
+      fightView = new KhalithView(fight, deps);
+    }
   } else {
     layoutDummies(prefs.targets);
   }
@@ -545,28 +561,21 @@ function setFight(id: string): void {
 }
 /** Your own Onyxia and whelp models, when you have them on. */
 function dragonSources(): void {
-  fightView?.setSources(ownOnyxia.on ? ownOnyxia.source : null, ownWhelp.on ? ownWhelp.source : null);
+  if (fightView instanceof OnyxiaView) fightView.setSources(ownOnyxia.on ? ownOnyxia.source : null, ownWhelp.on ? ownWhelp.source : null);
 }
 ownOnyxia.onChange = dragonSources;
 ownWhelp.onChange = dragonSources;
 
-/** At the room's west side, facing her. */
 function placeAtStart(): void {
-  controls.x = ROOM.start.x;
-  controls.z = ROOM.start.z;
-  controls.facing = Math.atan2(-ROOM.start.x, -ROOM.start.z);
+  if (!fight) return;
+  controls.x = fight.startAt.x;
+  controls.z = fight.startAt.z;
+  controls.facing = Math.atan2(-controls.x, -controls.z);
   controls.y = groundY(controls.x, controls.z, 5);
 }
 
-/** The pull: she wakes; with you as the tank she swings at you. */
 function startFight(): void {
-  if (previewForm) return;
-  if (!fight || fight.phase) return;
-  fight.start();
-  if (!fight.tankBot && fight.pose === 'ground') {
-    combat.enemyAttacks.on = true;
-    combat.enemyAttacker = fight.boss;
-  }
+  if (!previewForm && fight?.phase === 0) fight.pull();
 }
 
 layoutDummies(prefs.targets);
@@ -601,6 +610,12 @@ const hud = new Hud(app, combat, prefs.bar, {
   reset: () => fullReset(),
   pull: () => startPull(),
   fight: (id) => setFight(id),
+  job: (id) => {
+    if (!fight) return;
+    (prefs.jobs ??= {})[fight instanceof KhalithFight ? 'khalith' : 'onyxia'] = id;
+    persist();
+    setFight(prefs.encounter!);
+  },
   targets: (n) => {
     if (fight) return;
     prefs.targets = n;
@@ -740,8 +755,9 @@ const settings = new SettingsDialog(app, spec, prefs, combat, (what) => {
   if (what === 'talents') addMissing(prefs.bar, combat);
   // Rows 3 and 4 take what the new build can use and has no button for.
   if (what === 'build') fillExtraRows(prefs.bar, combat);
-  // A tank build tanks Onyxia itself: the fight starts over with or without the simulated tank.
-  if (what === 'build' && fight) setFight(prefs.encounter ?? 'onyxia');
+  // Recheck the assignment when the spellbook or tank build changes.
+  if (fight && ['build', 'talents', 'defaults', 'options'].includes(what)) setFight(prefs.encounter!);
+  else if (fight && what === 'stats') fullReset();
   if (what === 'enemy') applyEnemy();
   hud.setRows(prefs.barRows);
   hud.setMeterVisible(prefs.meter);
@@ -898,8 +914,7 @@ const dummyOf = (u: Unit) => dummies.find((d) => d.unit === u)?.dummy;
 const playerPos = () => new THREE.Vector3(controls.x, controls.y, controls.z);
 
 combat.on('damage', (hit) => {
-  // Hitting a sleeping Onyxia pulls her; in the fight, where your damage goes counts for the review.
-  if (fight && !fight.phase && hit.target === fight.boss) startFight();
+  if (fight?.phase === 0 && fight.bosses.includes(hit.target)) startFight();
   fight?.noteDamage(hit);
   const d = dummyOf(hit.target);
   if (!d) return;
@@ -994,7 +1009,7 @@ combat.on('note', ({ text, kind }) => {
 
 combat.on('death', (u) => {
   // An encounter's adds die by the dozen (the whelp groups kill most): only its boss gets the word.
-  if (fight && u !== fight.boss) return;
+  if (fight && !fight.bosses.includes(u)) return;
   const d = dummyOf(u);
   if (d) floaters.note('Defeated!', d.headPosition, 'ft-buff');
 });
@@ -1046,8 +1061,7 @@ function showWelcome(): void {
   overlay.querySelector('.welcome-raid')!.append(raidPicker(prefs.raid, (ids) => {
     prefs.raid = ids;
     persist();
-    applyStats();
-    combat.reset();
+    fullReset();
   }));
   app.append(overlay);
   overlay.querySelector('button')!.addEventListener('click', () => {
@@ -1087,6 +1101,8 @@ function frame(): void {
   const dt = Math.min(0.1, clock.getDelta());
   if (switchingModels) { requestAnimationFrame(frame); return; }
   if (!previewForm) elapsed += dt;
+  if (combat.cocooned) dash = null;
+  controls.immobilized = combat.cocooned;
   const move = controls.update(dt);
   if (dash && !previewForm) {
     dash.t = Math.min(1, dash.t + dt / 0.25);
@@ -1110,10 +1126,7 @@ function frame(): void {
   if (!previewForm) combat.update(dt);
   if (fight && !previewForm) {
     fight.update(dt);
-    // Her body is in the way on the ground; in the air you walk under her.
-    const b = fight.boss;
-    const standing = fight.pose === 'ground' || fight.pose === 'asleep' || fight.pose === 'dead' || (fight.pose === 'takeoff' && (b.altitude ?? 0) < 1);
-    controls.obstacles = standing ? [{ x: b.x, z: b.z, r: 4 }] : [];
+    controls.obstacles = fight.obstacles;
   }
 
   const active = avatar();
@@ -1167,7 +1180,7 @@ function prepareFallback(): Promise<void> {
 }
 
 showLoading('Loading your character and training area…');
-Promise.all([...ownSlots.filter((slot) => !slot.slot.later || (fight && fightSlots.includes(slot))).map((slot) => slot.ready), companionReady, totemsReady]).then(async () => {
+Promise.all([...ownSlots.filter((slot) => !slot.slot.later || (fight instanceof OnyxiaFight && fightSlots.includes(slot))).map((slot) => slot.ready), companionReady, totemsReady]).then(async () => {
   // The very first rendered frame already has the WoW character, dummy, map
   // and companion. Load the mannequin only when a custom character is absent
   // or the player explicitly switches it off.

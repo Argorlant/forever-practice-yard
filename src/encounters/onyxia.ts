@@ -16,6 +16,7 @@
 // the room's center, her bed; she faces +Z, where the tank holds her. No drawing
 // here: the yard's view reads the state and listens to the events
 // (src/encounter-view.ts).
+import { raidHealth } from './raid';
 import type { Combat } from '../engine/combat';
 import type { Hit, Unit } from '../engine/types';
 import type { Job, Role, SpecShare } from './onyxia-jobs';
@@ -164,15 +165,6 @@ const RAID_DPS: Record<number, number> = {
 // Logs: the ground abilities stop at 65 %, the fireballs at 40 %.
 const PHASE_2 = 0.65;
 const PHASE_3 = 0.4;
-/**
- * Your health in the fight: what raiders of your class had at Onyxia in the logs (the median over 8 kills, with
- * raid buffs and raid gear; tanks apart), since the yard's sheets have neither. Yours, if it is higher.
- */
-const RAID_HEALTH: Record<string, number> = {
-  Druid: 5868, Hunter: 5883, Mage: 5020, Paladin: 6516, Priest: 5277, Rogue: 6203, Shaman: 5995, Warlock: 6244, Warrior: 7734,
-};
-/** Holding her: the logs' tanks (a shaman tank takes the warriors'). */
-const TANK_HEALTH: Record<string, number> = { Druid: 12653, Paladin: 10306, Warrior: 10709 };
 /** Her health when the practice starts at each phase. */
 const START: Record<1 | 2 | 3, number> = { 1: 1, 2: PHASE_2, 3: PHASE_3 };
 
@@ -334,6 +326,20 @@ const spotOf = (i: number): Point => {
 };
 
 export class OnyxiaFight {
+  readonly room = ROOM;
+  readonly startAt = ROOM.start;
+  get bosses(): Unit[] { return [this.boss]; }
+  get obstacles() {
+    const standing = this.pose === 'ground' || this.pose === 'asleep' || this.pose === 'dead'
+      || (this.pose === 'takeoff' && (this.boss.altitude ?? 0) < 1);
+    return standing ? [{ x: this.boss.x, z: this.boss.z, r: 4 }] : [];
+  }
+  /** In the yard a tank also takes her normal swings on a ground pull. */
+  pull(): void {
+    this.start();
+    if (!this.tankBot && this.pose === 'ground') this.combat.enemyAttacks.on = true;
+  }
+
   readonly boss: Unit;
   whelps: Whelp[] = [];
   guards: Guard[] = [];
@@ -437,10 +443,7 @@ export class OnyxiaFight {
     this.told = '';
     this.toldAt = null;
     this.combat.targets = this.units;
-    const p = this.combat.player;
-    const cls = this.combat.spec.className;
-    const raid = this.tankBot ? RAID_HEALTH[cls] : TANK_HEALTH[cls] ?? TANK_HEALTH.Warrior;
-    if (raid && p.maxHealth < raid) p.maxHealth = p.health = raid;
+    raidHealth(this.combat, !this.tankBot);
   }
 
   /** The pull: she wakes up and the tank takes her; a practice from phase two has her take off at once. */

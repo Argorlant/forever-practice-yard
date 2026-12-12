@@ -3,6 +3,7 @@
 // It knows nothing about the 3D scene: the scene reports positions and the
 // engine emits events (damage, errors, abilities used) to animate and draw.
 import { UI } from '../strings';
+import { slowOnHit } from './slows';
 import { RAID_EFFECTS, REVELATION, WINDFURY } from './raid';
 import type {
   Ability, AttackRules, Aura, Hand, Hit, Outcome, Spec, Stats, Unit, VfxStyle,
@@ -219,6 +220,18 @@ export class Combat {
   playerHealthLocked = true;
   /** Feared until then (Bellowing Roar): no abilities, no auto attacks. */
   fearedUntil = -Infinity;
+  cocooned = false;
+
+  /** Encased until the raid breaks the cocoon, even if a cast was queued. */
+  encase(): void {
+    this.cocooned = true;
+    this.cancelCast();
+    this.stopChannel();
+    this.stopAutoAttack();
+    this.stopAutoShot();
+    this.queued = null;
+    this.queuedSwing = null;
+  }
   /** An encounter is on: the player's health shows, and the dummy's regeneration rule is off. */
   encounter = false;
   /** Mana is never spent (practice option). */
@@ -389,6 +402,7 @@ export class Combat {
     this.casting = null;
     this.channeling = null;
     this.fearedUntil = -Infinity;
+    this.cocooned = false;
     this.t = 0;
     this.regenAt = 0;
     this.lastSpend = -Infinity;
@@ -650,6 +664,7 @@ export class Combat {
 
   /** Why the ability cannot be used now, or null. Ignores the GCD. */
   blocker(a: Ability, u: Unit | null = this.target): string | null {
+    if (this.cocooned) return 'Coiled Gallows';
     if (this.t < this.fearedUntil) return UI.fleeing;
     if (this.cooldownLeft(a.id).left > 0) return UI.notReady;
     if (a.race && !a.race.includes(this.race.split('-')[0])) return UI.wrongRace;
@@ -673,6 +688,7 @@ export class Combat {
   use(id: string): boolean {
     const a = this.ability(id);
     if (!a) return false;
+    if (this.cocooned) { this.emit('error', 'Coiled Gallows'); return false; }
     const p = this.player;
     if (a.onNextSwing) return this.queueSwing(a);
     if (this.casting && a.gcd > 0) {
@@ -968,6 +984,7 @@ export class Combat {
   }
 
   startAutoAttack(): void {
+    if (this.cocooned) return;
     const p = this.player;
     this.enterCombat();
     this.ownerAttacks(this.target);
@@ -1032,6 +1049,7 @@ export class Combat {
   }
 
   startAutoShot(): void {
+    if (this.cocooned) return;
     if (!this.stats.ranged) return;
     this.enterCombat();
     this.ownerAttacks(this.target);
@@ -1384,6 +1402,7 @@ export class Combat {
         if (!u.stayDead) this.schedule(this.t + 3, () => { u.health = Math.max(1, Math.round(u.maxHealth * this.startHealth)); u.auras.clear(); this.applyRaid('debuff'); });
       }
     }
+    if (u.slowable) slowOnHit(this, h);
     this.emit('damage', h);
     for (const fn of this.afterDamage) fn(h);
     const connected = h.outcome !== 'miss' && h.outcome !== 'dodge' && h.outcome !== 'parry' && h.outcome !== 'resist';
@@ -1578,11 +1597,17 @@ export class Combat {
     this.enemySwing = null;
     const u = this.enemyAttacker ?? this.target;
     if (!this.enemyAttacks.on || !u || u.health <= 0) return;
-    const p = this.player;
     if (this.distance(u) > MELEE_RANGE + u.radius) {
       this.scheduleEnemySwing(this.t + 0.2);
       return;
     }
+    this.enemySwingAtPlayer(u);
+    this.scheduleEnemySwing(this.t + this.enemySwingTime(u));
+  }
+
+  /** An encounter can supply its own clock and raw swing. Keep avoidance, shields and tank procs. */
+  enemySwingAtPlayer(u: Unit, rawSwing?: number): void {
+    const p = this.player;
     // It attacks you: a pet that is not passive defends you.
     if (this.pet.out && !this.pet.target && this.petMode() !== 'passive') this.commandPet('attack', u);
     // A single roll: miss, dodge, parry, block, crit, crushing blow, hit.
@@ -1595,7 +1620,7 @@ export class Combat {
     else if ((x -= tbl.block) < 0) outcome = 'block';
     else if ((x -= tbl.crit) < 0) outcome = 'crit';
     else if ((x -= tbl.crush) < 0) outcome = 'crush';
-    const base = this.enemyAttacks.damage * (1 + this.random() * 0.5 + this.enemyApShare(u));
+    const base = rawSwing ?? this.enemyAttacks.damage * (1 + this.random() * 0.5 + this.enemyApShare(u));
     let raw = 0, amount = 0, blocked = 0;
     if (outcome !== 'miss' && outcome !== 'dodge' && outcome !== 'parry') {
       raw = base * (outcome === 'crit' ? 2 : outcome === 'crush' ? 1.5 : 1);
@@ -1629,7 +1654,6 @@ export class Combat {
     if (outcome === 'block') this.count('blocks');
     this.emit('incoming', hit);
     for (const fn of this.onIncoming) fn(hit);
-    this.scheduleEnemySwing(this.t + this.enemySwingTime(u));
   }
 
   /**

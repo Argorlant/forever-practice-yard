@@ -3,7 +3,9 @@
 // damage went, in shares, beside raiders of your spec in the logs' first kills.
 // No damage numbers, as everywhere in the yard.
 import type { Review, Share } from '../encounters/onyxia';
-import type { Job } from '../encounters/onyxia-jobs';
+import type { KhalithReview } from '../encounters/khalith';
+import { khalithJobs } from '../encounters/khalith-jobs';
+import { jobAverage, type Job } from '../encounters/onyxia-jobs';
 
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -22,7 +24,8 @@ const TARGETS: Record<Job, (keyof Share)[]> = {
 
 const pct = (part: number, all: number) => (all > 0 ? Math.round((100 * part) / all) : 0);
 
-export function showFightReview(parent: HTMLElement, r: Review, again: () => void): void {
+export function showFightReview(parent: HTMLElement, r: Review | KhalithReview, again: () => void): void {
+  if ('blights' in r) return khalithReview(parent, r, again);
   // Her front is the tank's place: holding her yourself, what hits you there is no mistake.
   const front = (n: number, tip: string) => (n && !r.tank ? tip : null);
   const rows: [string, string, string | null][] = [
@@ -44,38 +47,67 @@ export function showFightReview(parent: HTMLElement, r: Review, again: () => voi
   // Your job: your shares beside your spec's, phase by phase (phase two from 25 s after 65 %, as the logs).
   const job: string[] = [];
   const tips: string[] = [];
-  const logs = r.logs;
+  const logs = r.logs ?? jobAverage(r.job);
   for (const ph of [2, 3] as const) {
     const s = r.share[ph];
     const all = s.ony + s.whelp + s.guard;
-    const theirs = logs ? (ph === 2 ? logs.p2 : { ...logs.p3, guard: 0 }) : null;
+    const theirs = ph === 2 ? logs.p2 : { ...logs.p3, guard: 0 };
     const name = ph === 2 ? 'Phase two' : 'Phase three';
     if (all > 0) job.push(`<tr><td>You, ${name.toLowerCase()}</td><td>${pct(s.ony, all)} %</td><td>${pct(s.whelp, all)} %</td><td>${ph === 2 ? `${pct(s.guard, all)} %` : '–'}</td></tr>`);
-    if (theirs && (all > 0 || ph === 2)) {
-      job.push(`<tr class="theirs"><td>${logs!.name}s, ${name.toLowerCase()}</td><td>${theirs.ony} %</td><td>${theirs.whelp} %</td><td>${ph === 2 ? `${theirs.guard} %` : '–'}</td></tr>`);
+    if (all > 0 || (ph === 2 && r.from !== 3) || (ph === 3 && r.phase === 3)) {
+      job.push(`<tr class="theirs"><td>${logs.name}, ${name.toLowerCase()}</td><td>${theirs.ony} %</td><td>${theirs.whelp} %</td><td>${ph === 2 ? `${theirs.guard} %` : '–'}</td></tr>`);
     }
     // A tip when your job got much less of your damage than it got from raiders of your spec.
-    if (theirs && all > 0) {
+    if (all > 0) {
       const on = ph === 2 ? TARGETS[r.job] : r.job === 'whelpTank' || r.job === 'aoe' ? ['ony', 'whelp'] as (keyof Share)[] : ['ony'] as (keyof Share)[];
       const yours = on.reduce((n, k) => n + pct(s[k], all), 0);
       const want = on.reduce((n, k) => n + theirs[k], 0);
-      if (yours < want - 25) tips.push(`${name}: ${yours} % of your damage went to your job, where ${logs!.name}s put ${want} %.`);
+      if (yours < want - 25) tips.push(`${name}: ${yours} % of your damage went to your job, where ${logs.name} put ${want} %.`);
     }
   }
   const jobTable = job.length
     ? `<table class="chances shares"><tr class="head"><td></td><td>Onyxia</td><td>Whelps</td><td>Guards</td></tr>${job.join('')}</table>`
     : '';
 
+  const title = r.won ? 'Onyxia is defeated' : `Wiped in phase ${r.phase}`;
+  const intro = `${JOB[r.job]} Your shares beside ${logs.name} in 20 first kills on Warcraft Logs.`;
+  render(parent, title, r, rows, intro, jobTable || '<p class="note">You dealt no damage after phase two began.</p>', tips, again);
+}
+
+type Row = [string, string, string | null];
+function khalithReview(parent: HTMLElement, r: KhalithReview, again: () => void): void {
+  const rows: Row[] = [
+    ['Ruinous Blight', `${r.blights} hits, ${r.ticks} ticks`, null],
+    ['Fixate on you', `${r.fixates} times`, null],
+    ['Caught by Khalith', `${r.caught} times`, r.caught ? 'Start running when the line turns red. Keep circling Arrax.' : null],
+    ['In Coiled Gallows', r.trapped.toFixed(1) + ' s', null],
+  ];
+  if (r.job === 'tank') rows.push(['Dreadful Pierce', `${r.pierces} hits`, 'Save a defensive for the end of the cast.']);
+  if (r.job === 'slow') rows.push(['Khalith slowed while alive', pct(r.slowed, r.chaseTime) + ' %', null]);
+  if (r.first) rows.push([r.first + ' died first', r.alone.toFixed(1) + ' s of frenzy', 'Keep their health close to shorten the frenzy.']);
+  const { arrax, khalith, cocoon } = r.share;
+  const sum = arrax + khalith + cocoon;
+  const ref = r.logs;
+  const table = `<table class="chances shares"><tr class="head"><td></td><td>Arrax</td><td>Khalith</td><td>Gallows</td></tr>
+    <tr><td>You</td><td>${pct(arrax, sum)} %</td><td>${pct(khalith, sum)} %</td><td>${pct(cocoon, sum)} %</td></tr>
+    ${ref ? `<tr class="theirs"><td>${ref.name}</td><td>${ref.arrax} %</td><td>${ref.khalith} %</td><td>${ref.cocoon} %</td></tr>` : ''}
+    </table>`;
+  const intro = khalithJobs.choices.find(j => j.id === r.job)!.description + ' Shares from 20 first kills on Warcraft Logs.';
+  const tips = r.job === 'kite' || r.job === 'slow' ? ['The logs do not identify kiters or slowers. Compare with the damage group.'] : [];
+  render(parent, r.won ? 'Arrax and Khalith are defeated' : 'Wiped in Barrow Deeps', r, rows, intro, table, tips, again);
+}
+
+function render(parent: HTMLElement, title: string, r: Review | KhalithReview, rows: Row[], intro: string,
+  jobTable: string, tips: string[], again: () => void): void {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
-  const title = r.won ? 'Onyxia is defeated' : `Wiped in phase ${r.phase}`;
   overlay.innerHTML = `<div class="modal fight-review"><div class="modal-body">
     <h2>${title}</h2>
-    <p class="note">${r.won ? 'Killed' : 'Fought'} in ${time(r.time)}${r.from > 1 ? `, from phase ${r.from}` : ''}.</p>
+    <p class="note">${r.won ? 'Killed' : 'Fought'} in ${time(r.time)}${'from' in r && r.from > 1 ? `, from phase ${r.from}` : ''}.</p>
     <table class="chances">${rows.map(([k, v, tip]) => `<tr><td>${k}${tip ? `<div class="tip">${tip}</div>` : ''}</td><td>${v}</td></tr>`).join('')}</table>
     <h3>Your job</h3>
-    <p class="note">${JOB[r.job]} Where your damage went, in shares${logs ? `, beside ${logs.name}s in 20 first kills on Warcraft Logs` : ''}:</p>
-    ${jobTable || '<p class="note">You dealt no damage after phase two began.</p>'}
+    <p class="note">${intro}</p>
+    ${jobTable}
     ${tips.map((t) => `<div class="tip">${t}</div>`).join('')}
     <div class="presets"><button class="hud-btn again">Try again</button><button class="hud-btn small close">Close</button></div>
   </div></div>`;

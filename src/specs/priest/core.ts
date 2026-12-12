@@ -4,6 +4,7 @@
 // Inner Focus, Power Infusion and the mana model. Numbers in ./data.ts;
 // sources in research/priest_forever.md.
 import type { Combat } from '../../engine/combat';
+import { snare } from '../../engine/slows';
 import type { Ability, Outcome, School, Unit } from '../../engine/types';
 import { DATA } from './data';
 import { talentsFor, type PriestSpec, type Talents } from './talents';
@@ -166,9 +167,11 @@ export const ABILITIES: Ability[] = [
           c.deal({ target: u, source: 'mindFlay', outcome: 'resist', school: 'shadow', amount: 0, white: false });
           return false;
         }
+        snare(c, u, 'mindFlay', 0.5, D.mindFlay.duration);
         weave(c, u);
         return true;
       },
+      onEnd: (c, t) => { if (t?.slowable) c.removeAura(t, 'snare-mindFlay'); },
       onTick: (c, t, tick) => {
         const u = t!;
         const outcome: Outcome = critRoll(c, 'shadow') ? 'crit' : 'hit';

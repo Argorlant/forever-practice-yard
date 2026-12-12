@@ -5,6 +5,7 @@
 // runs its timers, and its tooltip says so. They stay in the Spellbook: none
 // joins a default bar.
 import type { Combat } from '../engine/combat';
+import { snare } from '../engine/slows';
 import type { Ability, School, Spec, Unit } from '../engine/types';
 import BOOK from './book.gen.json';
 import { ENERGIZED } from './racials';
@@ -79,6 +80,21 @@ function effect(c: Combat, e: Entry, t: Unit | null, groups: Map<string, string[
   // Nature's Swiftness: the book's healing spells are instant while it lasts.
   if (e.heal && c.aura(p, 'naturesSwiftness')) c.removeAura(p, 'naturesSwiftness');
   const hit = victims(c, e, t);
+  // These book spells have no damage event. Apply the snare at cast time.
+  if (e.id === 'concussiveShot' || e.id === 'curseOfExhaustion' || e.id === 'piercingHowl') {
+    for (const u of hit) snare(c, u, e.id, e.id === 'curseOfExhaustion' ? 0.3 : 0.5, e.dur!);
+    if (hit.some(u => u.slowable)) return;
+  }
+  if (e.id === 'cripplingPoison') {
+    c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: Infinity });
+    return;
+  }
+  // Ours: a nine-meter patch around the drop point for the book's duration.
+  const slowField = { x: p.x, z: p.z, radius: 9, speed: 0.5 };
+  if (e.id === 'frostTrap') {
+    c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.dur!, slowField });
+    return;
+  }
   if (e.kind === 'control') { immune(c); return; }
   if (e.dmg || e.weapon) for (const u of hit) strike(c, e, u);
   // A channel ticks through the ability's channel; the rest leave a periodic effect on each target.
@@ -95,7 +111,9 @@ function effect(c: Combat, e: Entry, t: Unit | null, groups: Map<string, string[
   if (e.absorb) c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.dur || 30, absorb: e.absorb });
   if (e.kind === 'debuff' && t && e.dur) c.applyAura(t, { id: e.id, name: e.name, icon: iconKey, duration: e.dur });
   if (e.slot) {
-    c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.dur || 300, onRemove: (cc) => cc.emit('totem', { slot: e.slot!, id: null, x: p.x, z: p.z, facing: p.facing }) });
+    c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.dur || 300,
+      slowField: e.id === 'earthbindTotem' ? slowField : undefined,
+      onRemove: (cc) => cc.emit('totem', { slot: e.slot!, id: null, x: p.x, z: p.z, facing: p.facing }) });
     c.emit('totem', { slot: e.slot, id: e.id, x: p.x, z: p.z, facing: p.facing });
   } else if (e.kind === 'buff') {
     c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.lasting || !e.dur ? Infinity : e.dur, ...(e.speed ? { speed: e.speed } : {}), ...(e.aura ?? {}) });
@@ -110,6 +128,9 @@ function describe(e: Entry, cost: number, resource: string): string {
   if (e.range && e.range <= 100 && e.target === 'enemy') parts.push(e.range <= 5 ? 'Melee range' : `${e.range} yd`);
   if (e.cd) parts.push(`${seconds(e.cd)} cooldown`);
   const head = `${parts.join(' · ')}. `;
+  if (e.id === 'cripplingPoison') return head + 'Coat your weapons. Melee hits slow Khalith for 12 sec.';
+  if (e.id === 'earthbindTotem' || e.id === 'frostTrap') return head + `Slows Khalith near the drop point for ${e.dur} sec.`;
+  if (e.id === 'concussiveShot' || e.id === 'piercingHowl' || e.id === 'curseOfExhaustion') return head + `Slows Khalith for ${e.dur} sec.`;
   const area = e.radius && e.radius <= 40 ? ` to everything within ${e.radius} yards` : '';
   const school = e.school && e.school !== 'physical' ? `${e.school[0].toUpperCase()}${e.school.slice(1)} ` : '';
   if (e.kind === 'control') return `${head}Bosses and training dummies are immune; in the yard it only runs its timers.`;
@@ -170,7 +191,14 @@ function build(e: Entry, cls: string, spec: Spec, talents: (c: Combat) => Record
       duration: e.dur ?? every, ticks: Math.max(1, Math.round((e.dur ?? every) / every)),
       onTick: (c, t) => {
         if (e.hot) c.healPlayer(e.hot.each);
-        if (e.dot) for (const u of victims(c, e, t)) tick(c, e, u);
+        if (e.dot) for (const u of victims(c, e, t)) {
+          tick(c, e, u);
+          // Ours: Improved Blizzard chills on each tick, briefly outlasting it.
+          if (u.slowable && e.id === 'blizzard') {
+            const rank = talents(c).improvedBlizzard;
+            if (rank) snare(c, u, e.id, rank * 0.2, 1.5);
+          }
+        }
       },
     };
   }

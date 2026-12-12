@@ -23,7 +23,11 @@ import {
 } from '../src/ui/talent-rules';
 import { animKey } from '../src/scene/custom-model';
 import { CRACKS, OnyxiaFight, ROOM, type Guard, type Whelp } from '../src/encounters/onyxia';
-import { roleFor, type Role } from '../src/encounters/onyxia-jobs';
+import { onyxiaJobs, roleFor, type Role } from '../src/encounters/onyxia-jobs';
+import { jobsFor } from '../src/encounters/jobs';
+import { KhalithFight } from '../src/encounters/khalith';
+import { khalithJobs, type KhalithJob } from '../src/encounters/khalith-jobs';
+import { snare } from '../src/engine/slows';
 import { holyDamage } from '../src/specs/paladin/core';
 import { petFocusRate, state as hunterState } from '../src/specs/hunter/core';
 import { spellHitChance } from '../src/specs/shaman/core';
@@ -2646,6 +2650,193 @@ for (const spec of SPECS) {
 }
 console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[...refusals.values()].flat().length} refused for their own reasons.`);
 }
+{
+  const original = Math.random;
+  function seed(n: number) {
+    Math.random = () => ((n = n * 16807 % 2147483647) - 1) / 2147483646;
+  }
+  const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Encounters: ' + msg); };
+  // Same pull, same seed. Capture event payloads when emitted, before units move again.
+  function trace(role: Role, tank: boolean) {
+    seed(343);
+    const c = new Combat(warrior);
+    const f = new OnyxiaFight(c, !tank, 1, role);
+    const events: string[] = [];
+    const bus = f as unknown as { emit(name: string, data: unknown): void };
+    const emit = bus.emit.bind(f);
+    bus.emit = (name, data) => { events.push(JSON.stringify([name, f.t, data])); emit(name, data); };
+    c.encounter = true;
+    f.reset();
+    Object.assign(c.player, ROOM.start);
+    f.pull();
+    for (let i = 0; i < 16000 && !f.over; i++) { c.update(0.1); f.update(0.1); }
+    check(f.over && events.length > 10, 'Onyxia trace did not finish');
+    return events.join('\n');
+  }
+  const traced = new Set<string>();
+  for (const spec of SPECS) {
+    const c = new Combat(spec);
+    const tank = !!spec.tank || !!spec.builds?.find(b => b.id === c.options.build)?.tank;
+    const old = roleFor(spec.id, c.options.build as string, tank);
+    const jobs = jobsFor(onyxiaJobs, c, tank ? 'guard' : 'whelpTank');
+    check(JSON.stringify(old) === JSON.stringify(jobs.role) && jobs.selected === '', spec.id + ' changed its default job');
+    check(jobs.choices.length === (tank ? 2 : 3) && jobs.choices.every(j => (j.for === 'tank') === tank), spec.id + ' tank filter');
+    if (!traced.has(old.job)) {
+      traced.add(old.job);
+      check(trace(old, tank) === trace(jobs.role, tank), old.job + ' default event stream');
+    }
+  }
+  check(traced.size === 5, 'missing Onyxia job');
+  const aoe = jobsFor(onyxiaJobs, new Combat(warrior), 'aoe').role;
+  check(aoe.p3Whelps && aoe.logs?.name === 'Job average', 'Onyxia override loses whelps or group comparison');
+  const noSlow = jobsFor(khalithJobs, new Combat(paladinRet), 'slow');
+  check(noSlow.selected === '' && noSlow.role.job === 'both', 'a paladin took slow duty without a snare');
+  check(jobsFor(khalithJobs, new Combat(mageFrost)).role.logs?.khalith === 74, 'Frost comparison');
+  check(jobsFor(khalithJobs, new Combat(mageFire)).role.logs?.name === 'Damage spec average', 'small sample fallback');
+
+  function den(spec: Spec, job: KhalithJob, n = 101, locked = true) {
+    seed(n);
+    const c = new Combat(spec);
+    const role = jobsFor(khalithJobs, c, job).role;
+    check(role.job === job, spec.id + ' denied ' + job);
+    const f = new KhalithFight(c, role);
+    c.playerHealthLocked = locked;
+    c.on('damage', h => f.noteDamage(h));
+    f.reset();
+    Object.assign(c.player, f.startAt);
+    const run = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds * 20) && !f.over; i++) { c.update(0.05); f.update(0.05); }
+    };
+    f.pull();
+    return { c, f, run };
+  }
+  const idle = den(warrior, 'both', 4242, false);
+  const blights: number[] = [], pierces: number[] = [], fixates: number[] = [];
+  let cures = 0, swings = 0;
+  idle.f.on('blight', () => blights.push(idle.f.t));
+  idle.f.on('pierce', start => { if (!start) pierces.push(idle.f.t); });
+  idle.f.on('fixate', () => fixates.push(idle.f.t));
+  idle.f.on('cure', () => cures++);
+  idle.c.on('incoming', () => swings++);
+  idle.run(270);
+  const r = idle.f.review;
+  check(r.won && Math.abs(r.time - 258.2) < 0.001 && r.first === null, 'idle duration ' + r.time);
+  const coarse = den(warrior, 'both');
+  for (let i = 0; i < 2582; i++) { coarse.c.update(0.1); coarse.f.update(0.1); }
+  check(coarse.f.review.won && coarse.f.review.first === null, 'fractional HP separated simultaneous deaths');
+  check(r.blights === blights.length && r.ticks > 0 && cures >= r.blights - 1, 'Blight or poison cure');
+  check(swings === 0 && r.pierces === 0 && idle.f.speed === 0.5, 'simulated tank or slower');
+  const within = (xs: number[], lo: number, hi: number) => xs.slice(1).every((t, i) => t - xs[i] >= lo - 0.01 && t - xs[i] <= hi + 0.06);
+  check(blights.length >= 8 && blights[0] >= 20.4 && blights[0] < 21 && within(blights, 25.4, 26), 'Blight timing');
+  check(pierces.length >= 14 && pierces[0] >= 12.6 && pierces[0] < 13.3 && within(pierces, 13.4, 17), 'Pierce timing');
+  const gaps = fixates.slice(1).map((t, i) => t - fixates[i]).sort((a, b) => a - b);
+  check(Math.abs(fixates[0] - 1) < 0.01, 'first Fixate');
+  check(gaps.length >= 10 && Math.abs(gaps[Math.floor(gaps.length / 2)] - 21) <= 0.3, 'Fixate timing ' + gaps);
+  const tank = den(paladinProt, 'tank');
+  tank.c.on('incoming', () => swings++);
+  tank.run(270);
+  check(swings > 80 && tank.f.review.pierces > 0 && tank.f.review.blights > 0, 'Arrax did not hit the tank');
+  const kite = den(warrior, 'kite');
+  let web = 0, freed = 0;
+  kite.f.on('fixate', x => check(x.you, 'kite practice picked another raider'));
+  kite.f.on('gallows', () => { web = kite.f.t; });
+  kite.f.on('cocoon', x => {
+    check(x.you && kite.c.targets.includes(x.unit) && kite.c.cocooned && !kite.c.use('bloodrage'), 'cocoon failed to lock player');
+    check(Math.abs(kite.f.t - web - 4) < 0.06, 'Gallows cast time');
+  });
+  kite.f.on('free', x => {
+    check(!kite.c.cocooned && !kite.c.targets.includes(x.unit), 'cocoon stuck');
+    freed++;
+  });
+  kite.run(90);
+  check(freed > 0 && kite.f.review.trapped > 0 && kite.f.review.caught > 0, 'no catch or automatic rescue');
+  kite.f.reset();
+  check(!kite.c.cocooned && !kite.f.review.trapped && kite.c.targets.length === 2, 'reset left a cocoon');
+  const rescue = den(warrior, 'slow');
+  rescue.f.on('cocoon', x => {
+    if (!x.you) rescue.c.deal({ target: x.unit, source: 'swing', school: 'physical', white: true, outcome: 'hit', amount: x.unit.health });
+  });
+  rescue.run(270);
+  check(rescue.f.review.share.cocoon > 0 && !rescue.f.cocoons.length, 'player could not break the cocoon');
+  for (const first of ['Arrax', 'Khalith']) {
+    const { c, f, run } = den(warrior, 'both');
+    const u = first === 'Arrax' ? f.boss : f.khalith;
+    c.deal({ target: u, source: 'swing', school: 'physical', white: true, outcome: 'hit', amount: u.health });
+    run(1);
+    check(f.review.first === first && (first === 'Arrax' ? f.enraged && f.review.share.arrax > 0 : f.berserk && f.review.share.khalith > 0), first + ' died first');
+  }
+  // Exercise the real spellbook handlers as well as the movement integrator.
+  for (const [spec, id, speed] of [
+    [warrior, 'hamstring', 0.5], [hunterSv, 'wingClip', 0.5], [shamanElemental, 'frostShock', 0.5],
+    [mageFrost, 'frostbolt', 0.6], [mageFrost, 'frostfireBolt', 0.6], [mageFrost, 'coneOfCold', 0.4], [priestShadow, 'mindFlay', 0.5],
+    [rogue, 'cripplingPoison', 0.3], [hunterMm, 'concussiveShot', 0.5], [hunterMm, 'frostTrap', 0.5],
+    [shamanElemental, 'earthbindTotem', 0.5],
+  ] as const) {
+    const { c, f } = den(spec, 'slow');
+    const u = f.khalith;
+    c.target = u;
+    c.player.x = u.x;
+    c.player.z = u.z - (id === 'concussiveShot' ? 12 : 3);
+    c.player.resource = c.player.maxResource;
+    c.random = () => 0.65;
+    check(f.speed === 1, id + ' has a backup slower');
+    const used = c.use(id);
+    const wait = id === 'mindFlay' ? 0 : id === 'concussiveShot' ? 3.9 : 5;
+    for (let i = 0; i < wait * 20; i++) c.update(0.05);
+    if (id === 'cripplingPoison') c.deal({ target: u, source: 'swing', outcome: 'hit', white: true, school: 'physical', amount: 1 });
+    check(used && Math.abs(f.speed - speed) < 0.001, id + ' used=' + used + ' speed=' + f.speed);
+    if (id === 'concussiveShot') { c.update(0.2); check(f.speed === 1, 'Concussive Shot lasted past four seconds'); }
+    if (id === 'mindFlay') { c.stopChannel(); check(f.speed === 1, 'clipped Mind Flay'); }
+    if (id === 'earthbindTotem' || id === 'frostTrap') { u.z += 20; check(f.speed === 1, id + ' followed the spider'); }
+  }
+  // Toggle individual talents without depending on the current presets.
+  for (const [spec, id, talents, speed] of [
+    [warlockAffliction, 'curseOfExhaustion', '0000000000001', 0.7], [warrior, 'piercingHowl', '-000001', 0.5],
+    [mageFire, 'blastWave', '-000000000000001', 0.5], [mageFrost, 'blizzard', '--000000003', 0.4],
+  ] as const) {
+    const c = new Combat(spec, { talents: '-' });
+    if (id === 'curseOfExhaustion') check(jobsFor(khalithJobs, c, 'slow').selected === '', 'unlearned curse unlocked slow duty');
+    c.options.talents = talents;
+    c.reset();
+    const jobs = jobsFor(khalithJobs, c, 'slow');
+    check(jobs.selected === 'slow', 'talent did not unlock slow duty: ' + id);
+    const f = new KhalithFight(c, jobs.role);
+    f.reset();
+    c.target = f.khalith;
+    c.player.x = f.khalith.x;
+    c.player.z = f.khalith.z - 3;
+    c.player.resource = c.player.maxResource;
+    c.random = () => 0.75;
+    const used = c.use(id);
+    for (let i = 0; i < 22; i++) c.update(0.05);
+    check(used && Math.abs(f.speed - speed) < 0.001, id + ' talent speed=' + f.speed);
+  }
+  const distance = (slow: boolean) => {
+    const { f, c } = den(mageFrost, 'slow', 7);
+    if (slow) {
+      snare(c, f.khalith, 'frostbolt', 0.4, 3);
+      snare(c, f.khalith, 'coneOfCold', 0.6, 3);
+    }
+    const { x, z } = f.khalith;
+    for (let i = 0; i < 30; i++) { c.update(0.05); f.update(0.05); }
+    check(slow ? f.review.slowed > 0 : f.review.slowed === 0, 'slow uptime');
+    for (let i = 0; i < 40; i++) c.update(0.05);
+    check(f.speed === 1, 'snare failed to expire');
+    return Math.hypot(f.khalith.x - x, f.khalith.z - z);
+  };
+  check(Math.abs(distance(true) / distance(false) - 0.4) < 0.001, 'strongest snare should determine distance');
+  const caster = den(mageFrost, 'kite');
+  check(caster.c.use('frostbolt') && !!caster.c.casting, 'expected a cast before Gallows');
+  caster.c.encase();
+  caster.c.startAutoAttack();
+  check(!caster.c.casting && !caster.c.player.autoAttacking && !caster.c.use('frostbolt'), 'acted while encased');
+  const miss = den(warrior, 'slow');
+  miss.c.deal({ target: miss.f.khalith, source: 'hamstring', outcome: 'dodge', school: 'physical', amount: 0, white: false });
+  check(miss.f.speed === 1, 'a dodged strike applied a slow');
+  console.log(`Khalith: ${r.time.toFixed(1)} s idle, ${fixates.length} Fixates, ${pierces.length} Pierce casts, ${blights.length} Blights.`);
+  Math.random = original;
+}
+
 if (failures.length) {
   console.error(`FAILED:\n  ${failures.join('\n  ')}`);
   process.exit(1);

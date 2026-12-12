@@ -74,6 +74,7 @@ export interface HudCallbacks {
   helper(on: boolean): void;
   /** What you fight: 'dummies' or an encounter's id ('onyxia', or 'onyxia-p2' to start at phase two). */
   fight(id: string): void;
+  job(id: string): void;
 }
 
 /** The fights to pick from, top right. */
@@ -82,6 +83,7 @@ export const FIGHTS = [
   { id: 'onyxia', label: 'Onyxia' },
   { id: 'onyxia-p2', label: 'Onyxia: phase 2' },
   { id: 'onyxia-p3', label: 'Onyxia: phase 3' },
+  { id: 'khalith', label: 'Khalith the Dreadspinner' },
 ];
 
 export class Hud {
@@ -102,6 +104,7 @@ export class Hud {
   private manaText: HTMLElement;
   private healthBar: HTMLElement;
   private fightSelect: HTMLSelectElement;
+  private jobSelect = document.createElement('select');
   private targetsLabel: HTMLElement;
   private bossText: HTMLElement;
   private jobLine: HTMLElement;
@@ -175,7 +178,11 @@ export class Hud {
     for (const f of FIGHTS) this.fightSelect.append(new Option(f.label, f.id));
     this.fightSelect.addEventListener('change', () => { cb.fight(this.fightSelect.value); this.fightSelect.blur(); });
     this.targetsLabel = h('span', '', UI.targets);
-    right.append(this.fightSelect, this.targetsLabel);
+    this.jobSelect.className = 'fight-select job-select';
+    this.jobSelect.setAttribute('aria-label', 'Your job');
+    this.jobSelect.hidden = true;
+    this.jobSelect.addEventListener('change', () => { cb.job(this.jobSelect.value); this.jobSelect.blur(); });
+    right.append(this.fightSelect, this.jobSelect, this.targetsLabel);
     for (let n = 1; n <= 3; n++) {
       const b = h('button', 'hud-num', String(n));
       b.addEventListener('click', () => cb.targets(n));
@@ -383,8 +390,34 @@ export class Hud {
   setFight(id: string): void {
     this.fightSelect.value = id;
     const dummies = id === 'dummies';
+    this.jobSelect.hidden = dummies;
     this.targetsLabel.style.display = dummies ? '' : 'none';
     for (const b of this.targetButtons) b.style.display = dummies ? '' : 'none';
+  }
+
+  resetEncounter(): void {
+    this.bossText.querySelectorAll('.boss-line').forEach(line => line.remove());
+    this.countdown.classList.remove('show');
+  }
+
+  encounterStatus(): HTMLElement {
+    const el = h('div', 'encounter-status');
+    this.bossText.insertBefore(el, this.jobLine.nextSibling);
+    return el;
+  }
+
+  setJobs({ choices, usual, selected }: {
+    choices: { id: string; name: string; description: string }[]; usual: string; selected: string;
+  }): void {
+    const select = this.jobSelect;
+    select.replaceChildren(new Option('Auto · ' + choices.find(j => j.id === usual)?.name, ''));
+    for (const job of choices) {
+      const option = new Option(job.name, job.id);
+      option.title = job.description;
+      select.append(option);
+    }
+    select.value = selected;
+    select.title = choices.find(j => j.id === (selected || usual))?.description ?? 'Your job';
   }
 
   /** A boss's yell (red, "Onyxia yells: …") or emote (orange, larger), for five seconds. */

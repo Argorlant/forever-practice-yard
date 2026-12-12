@@ -34,6 +34,8 @@ export interface Prefs {
   patch?: string;
   /** What you fight: 'dummies' or an encounter ('onyxia', 'onyxia-p2', 'onyxia-p3'). */
   encounter?: string;
+  /** Per encounter, within this spec. An empty choice follows the build. */
+  jobs?: Record<string, string>;
 }
 
 export function defaultPrefs(spec: Spec, move: MoveBindings): Prefs {

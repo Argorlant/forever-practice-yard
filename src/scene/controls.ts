@@ -54,6 +54,7 @@ export class Controls {
   bindings: MoveBindings = { ...DEFAULT_MOVE };
   /** Speed multiplier from auras (Sprint, stealth). */
   speedMultiplier: () => number = () => 1;
+  immobilized = false;
   obstacles: { x: number; z: number; r: number }[] = [];
   /** How far from the center you can go (the fence; a place of your own is bigger). */
   arenaRadius = ARENA_RADIUS;
@@ -97,6 +98,7 @@ export class Controls {
     return Object.values(this.bindings).includes(code) || code === 'Space';
   }
   jump(): void {
+    if (this.immobilized) return;
     if (this.y <= this.floor + 0.02 && this.vy <= 0) this.vy = JUMP_SPEED;
   }
   setJoystick(x: number, y: number): void { this.joy.x = x; this.joy.y = y; }
@@ -162,6 +164,11 @@ export class Controls {
     this.syncButtons(e);
   }
 
+  resetMotion(): void {
+    this.thrown.left = this.fear.left = this.vy = 0;
+    this.immobilized = false;
+  }
+
   /** A blow throws you this far (meters) over half a second. */
   throw(dx: number, dz: number): void {
     this.thrown = { x: dx * 4, z: dz * 4, left: 0.5 };
@@ -202,6 +209,7 @@ export class Controls {
       fwd = 1;
     }
 
+    if (this.immobilized) fwd = strafe = turn = 0;
     this.facing += turn * TURN * dt;
     const fromX = this.x, fromZ = this.z;
     const moving = Math.hypot(fwd, strafe) > 0.05;
