@@ -48,6 +48,7 @@ const PET_SPEED = 7;
 const PET_CAST_RANGE = 30;
 
 export const YARD = 0.9144;
+export const RUN = 7 * YARD; // Forward movement in meters per second.
 /** Melee range between centers, as in the game (5 yards). */
 export const MELEE_RANGE = 5 * YARD;
 /** Ranged attacks: 8 to 35 yards; between melee and 8 yards is the dead zone. */

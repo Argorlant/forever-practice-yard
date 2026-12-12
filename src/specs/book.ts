@@ -4,8 +4,9 @@
 // real; what needs a party, a pet, the world or a target that is not a boss only
 // runs its timers, and its tooltip says so. They stay in the Spellbook: none
 // joins a default bar.
-import type { Combat } from '../engine/combat';
-import { snare } from '../engine/slows';
+import { YARD, type Combat } from '../engine/combat';
+import { DATA as ROGUE } from './rogue/data';
+import { chill, snare } from '../engine/slows';
 import type { Ability, School, Spec, Unit } from '../engine/types';
 import BOOK from './book.gen.json';
 import { ENERGIZED } from './racials';
@@ -69,6 +70,11 @@ function tick(c: Combat, e: Entry, u: Unit): void {
   c.deal({ target: u, source: e.id, outcome: 'hit', school, amount, white: false, periodic: true });
 }
 
+function inside(u: Unit, x: number, z: number, radius: number): boolean {
+  const dx = u.x - x, dz = u.z - z;
+  return !!u.slowable && u.health > 0 && dx * dx + dz * dz <= radius * radius;
+}
+
 function effect(c: Combat, e: Entry, t: Unit | null, groups: Map<string, string[]>): void {
   const p = c.player;
   const iconKey = bookIcon(e);
@@ -89,10 +95,17 @@ function effect(c: Combat, e: Entry, t: Unit | null, groups: Map<string, string[
     c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: Infinity });
     return;
   }
-  // Ours: a nine-meter patch around the drop point for the book's duration.
-  const slowField = { x: p.x, z: p.z, radius: 9, speed: 0.5 };
+  // WoWSims Forever 09ff1b3: 13809 lasts 60 s waiting for a trigger,
+  // 13810 leaves a 10-yard patch for 30 s. Ours: test entry every 0.1 s.
   if (e.id === 'frostTrap') {
-    c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.dur!, slowField });
+    const { x, z } = p;
+    const radius = 10 * YARD;
+    c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.dur!, period: 0.1, firstTick: 0,
+      onTick: (cc, a) => {
+        if (cc.t < a.end && cc.targets.some(u => inside(u, x, z, radius))) {
+          cc.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: 30, slowField: { x, z, radius, speed: 0.4 } });
+        }
+      } });
     return;
   }
   if (e.kind === 'control') { immune(c); return; }
@@ -111,8 +124,14 @@ function effect(c: Combat, e: Entry, t: Unit | null, groups: Map<string, string[
   if (e.absorb) c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.dur || 30, absorb: e.absorb });
   if (e.kind === 'debuff' && t && e.dur) c.applyAura(t, { id: e.id, name: e.name, icon: iconKey, duration: e.dur });
   if (e.slot) {
+    // Earthbind (3600) lasts five seconds on its victim. Ours: pulse on
+    // placement and every five seconds while the totem (2484) is present.
+    const { x, z } = p;
+    const pulse = (cc: Combat) => {
+      for (const u of cc.targets) if (inside(u, x, z, 10 * YARD)) snare(cc, u, e.id, 0.5, 5);
+    };
     c.applyAura(p, { id: e.id, name: e.name, icon: iconKey, duration: e.dur || 300,
-      slowField: e.id === 'earthbindTotem' ? slowField : undefined,
+      ...(e.id === 'earthbindTotem' ? { firstTick: 0, period: 5, onTick: pulse } : {}),
       onRemove: (cc) => cc.emit('totem', { slot: e.slot!, id: null, x: p.x, z: p.z, facing: p.facing }) });
     c.emit('totem', { slot: e.slot, id: e.id, x: p.x, z: p.z, facing: p.facing });
   } else if (e.kind === 'buff') {
@@ -128,9 +147,15 @@ function describe(e: Entry, cost: number, resource: string): string {
   if (e.range && e.range <= 100 && e.target === 'enemy') parts.push(e.range <= 5 ? 'Melee range' : `${e.range} yd`);
   if (e.cd) parts.push(`${seconds(e.cd)} cooldown`);
   const head = `${parts.join(' · ')}. `;
-  if (e.id === 'cripplingPoison') return head + 'Coat your weapons. Melee hits slow Khalith for 12 sec.';
-  if (e.id === 'earthbindTotem' || e.id === 'frostTrap') return head + `Slows Khalith near the drop point for ${e.dur} sec.`;
-  if (e.id === 'concussiveShot' || e.id === 'piercingHowl' || e.id === 'curseOfExhaustion') return head + `Slows Khalith for ${e.dur} sec.`;
+  if (e.id === 'cripplingPoison') {
+    const cp = ROGUE.cripplingPoison;
+    return head + `Replace your off-hand poison for this pull. Landed hits with that weapon have a ${cp.chance}% base chance to slow susceptible enemies by ${cp.slow * 100}% for ${cp.duration} sec. Choose either hand in Settings.`;
+  }
+  if (e.id === 'earthbindTotem') return head + `For ${e.dur} sec, slows nearby enemies by 50% for 5 sec per pulse.`;
+  if (e.id === 'frostTrap') return head + `Lasts ${e.dur} sec. When triggered, slows enemies in the area by 60% for 30 sec.`;
+  if (e.id === 'concussiveShot' || e.id === 'piercingHowl' || e.id === 'curseOfExhaustion') {
+    return head + `Slows ${e.id === 'piercingHowl' ? 'nearby enemies' : 'the target'} by ${e.id === 'curseOfExhaustion' ? 30 : 50}% for ${e.dur} sec.`;
+  }
   const area = e.radius && e.radius <= 40 ? ` to everything within ${e.radius} yards` : '';
   const school = e.school && e.school !== 'physical' ? `${e.school[0].toUpperCase()}${e.school.slice(1)} ` : '';
   if (e.kind === 'control') return `${head}Bosses and training dummies are immune; in the yard it only runs its timers.`;
@@ -156,6 +181,8 @@ function bookIcon(e: { icon?: string; local?: boolean }): string {
 }
 
 function build(e: Entry, cls: string, spec: Spec, talents: (c: Combat) => Record<string, number>, groups: Map<string, string[]>): Ability {
+  // The book lists the on-hit debuff (11201). Equipping it uses 11202.
+  if (e.id === 'cripplingPoison') e = { ...e, cast: ROGUE.cripplingPoison.cast };
   const mana = e.cost?.mana ?? (e.cost?.manaPct ? Math.round((BASE_MANA[cls] ?? 1300) * e.cost.manaPct / 100) : 0);
   const main = spec.resource === 'mana' ? mana : spec.resource === 'rage' ? e.cost?.rage ?? 0 : e.cost?.energy ?? 0;
   const side = spec.resource === 'mana' ? 0 : mana;
@@ -193,10 +220,9 @@ function build(e: Entry, cls: string, spec: Spec, talents: (c: Combat) => Record
         if (e.hot) c.healPlayer(e.hot.each);
         if (e.dot) for (const u of victims(c, e, t)) {
           tick(c, e, u);
-          // Ours: Improved Blizzard chills on each tick, briefly outlasting it.
           if (u.slowable && e.id === 'blizzard') {
-            const rank = talents(c).improvedBlizzard;
-            if (rank) snare(c, u, e.id, rank * 0.2, 1.5);
+            const tl = talents(c);
+            if (tl.improvedBlizzard) chill(c, u, e.id, tl.permafrost, tl.improvedBlizzard);
           }
         }
       },

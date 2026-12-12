@@ -75,14 +75,16 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview, 
 }
 
 type Row = [string, string, string | null];
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 function khalithReview(parent: HTMLElement, r: KhalithReview, again: () => void): void {
   const rows: Row[] = [
-    ['Ruinous Blight', `${r.blights} hits, ${r.ticks} ticks`, null],
-    ['Fixate on you', `${r.fixates} times`, null],
-    ['Caught by Khalith', `${r.caught} times`, r.caught ? 'Start running when the line turns red. Keep circling Arrax.' : null],
+    ['Ruinous Blight', `${count(r.blights, 'hit')}, ${count(r.ticks, 'tick')}`, null],
+    ['Fixate on you', count(r.fixates, 'time'), null],
+    ['Caught by Khalith', count(r.caught, 'time'), r.caught ? 'Start running when the line turns red. Keep circling Arrax.' : null],
     ['In Coiled Gallows', r.trapped.toFixed(1) + ' s', null],
   ];
-  if (r.job === 'tank') rows.push(['Dreadful Pierce', `${r.pierces} hits`, 'Save a defensive for the end of the cast.']);
+  if (r.job === 'tank') rows.push(['Dreadful Pierce', count(r.pierces, 'hit'), 'Save a defensive for the end of the cast.']);
   if (r.job === 'slow') rows.push(['Khalith slowed while alive', pct(r.slowed, r.chaseTime) + ' %', null]);
   if (r.first) rows.push([r.first + ' died first', r.alone.toFixed(1) + ' s of frenzy', 'Keep their health close to shorten the frenzy.']);
   const { arrax, khalith, cocoon } = r.share;

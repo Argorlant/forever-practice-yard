@@ -1,7 +1,7 @@
 // Headless check of the combat engine: plays the suggested rotation against
 // one dummy for 5 minutes, several times, and prints DPS and a breakdown.
 // Usage: npm test
-import { Combat } from '../src/engine/combat';
+import { Combat, RUN } from '../src/engine/combat';
 import type { Binding, Spec, Unit } from '../src/engine/types';
 import { druidBalance, druidBear, druidCat } from '../src/specs/druid';
 import { hunterBm, hunterMm, hunterSv } from '../src/specs/hunter';
@@ -2694,11 +2694,11 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   check(jobsFor(khalithJobs, new Combat(mageFrost)).role.logs?.khalith === 74, 'Frost comparison');
   check(jobsFor(khalithJobs, new Combat(mageFire)).role.logs?.name === 'Damage spec average', 'small sample fallback');
 
-  function den(spec: Spec, job: KhalithJob, n = 101, locked = true) {
+  function den(spec: Spec, job: KhalithJob | undefined, n = 101, locked = true) {
     seed(n);
     const c = new Combat(spec);
     const role = jobsFor(khalithJobs, c, job).role;
-    check(role.job === job, spec.id + ' denied ' + job);
+    check(role.job === (job ?? 'both'), spec.id + ' denied ' + job);
     const f = new KhalithFight(c, role);
     c.playerHealthLocked = locked;
     c.on('damage', h => f.noteDamage(h));
@@ -2767,9 +2767,9 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   }
   // Exercise the real spellbook handlers as well as the movement integrator.
   for (const [spec, id, speed] of [
-    [warrior, 'hamstring', 0.5], [hunterSv, 'wingClip', 0.5], [shamanElemental, 'frostShock', 0.5],
-    [mageFrost, 'frostbolt', 0.6], [mageFrost, 'frostfireBolt', 0.6], [mageFrost, 'coneOfCold', 0.4], [priestShadow, 'mindFlay', 0.5],
-    [rogue, 'cripplingPoison', 0.3], [hunterMm, 'concussiveShot', 0.5], [hunterMm, 'frostTrap', 0.5],
+    [warrior, 'hamstring', 0.5], [hunterSv, 'wingClip', 0.4], [shamanElemental, 'frostShock', 0.5],
+    [mageFrost, 'frostbolt', 0.6], [mageFrost, 'frostfireBolt', 0.6], [mageFrost, 'coneOfCold', 0.6], [priestShadow, 'mindFlay', 0.5],
+    [hunterMm, 'concussiveShot', 0.5], [hunterMm, 'frostTrap', 0.4],
     [shamanElemental, 'earthbindTotem', 0.5],
   ] as const) {
     const { c, f } = den(spec, 'slow');
@@ -2783,16 +2783,27 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     const used = c.use(id);
     const wait = id === 'mindFlay' ? 0 : id === 'concussiveShot' ? 3.9 : 5;
     for (let i = 0; i < wait * 20; i++) c.update(0.05);
-    if (id === 'cripplingPoison') c.deal({ target: u, source: 'swing', outcome: 'hit', white: true, school: 'physical', amount: 1 });
     check(used && Math.abs(f.speed - speed) < 0.001, id + ' used=' + used + ' speed=' + f.speed);
     if (id === 'concussiveShot') { c.update(0.2); check(f.speed === 1, 'Concussive Shot lasted past four seconds'); }
     if (id === 'mindFlay') { c.stopChannel(); check(f.speed === 1, 'clipped Mind Flay'); }
-    if (id === 'earthbindTotem' || id === 'frostTrap') { u.z += 20; check(f.speed === 1, id + ' followed the spider'); }
+    if (id === 'earthbindTotem' || id === 'frostTrap') {
+      u.z += 20;
+      if (id === 'earthbindTotem') c.update(5.1);
+      check(f.speed === 1, id + ' followed the spider');
+      if (id === 'frostTrap') {
+        u.z -= 20;
+        c.update(25.1);
+        check(f.speed === 1, 'active Frost Trap lasted longer than 30 seconds');
+      }
+    }
+    if (id === 'coneOfCold') { c.update(1.1); check(f.speed === 1, 'Cone of Cold lasted past six seconds'); }
+    check(!c.ability(id)!.description(c).includes('Khalith'), id + ' has an encounter-specific tooltip');
   }
   // Toggle individual talents without depending on the current presets.
   for (const [spec, id, talents, speed] of [
     [warlockAffliction, 'curseOfExhaustion', '0000000000001', 0.7], [warrior, 'piercingHowl', '-000001', 0.5],
-    [mageFire, 'blastWave', '-000000000000001', 0.5], [mageFrost, 'blizzard', '--000000003', 0.4],
+    [mageFire, 'blastWave', '-000000000000001', 0.5], [mageFrost, 'blizzard', '--000000003', 0.6],
+    [mageFrost, 'blizzard', '--000000301', 0.75],
   ] as const) {
     const c = new Combat(spec, { talents: '-' });
     if (id === 'curseOfExhaustion') check(jobsFor(khalithJobs, c, 'slow').selected === '', 'unlearned curse unlocked slow duty');
@@ -2810,6 +2821,110 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     const used = c.use(id);
     for (let i = 0; i < 22; i++) c.update(0.05);
     check(used && Math.abs(f.speed - speed) < 0.001, id + ' talent speed=' + f.speed);
+  }
+  // Slow duty disables the raid snare. Seed 1 picks you first. Start 3.6 m
+  // ahead and run down a clear lane past Arrax, without hitting a wall.
+  const sprint = den(warrior, 'slow', 1);
+  sprint.run(0.95);
+  const runner = sprint.c.player;
+  runner.x = sprint.f.khalith.x;
+  runner.z = sprint.f.khalith.z - 3.6;
+  for (let i = 0; i < 75 && sprint.f.gallowsAt === null; i++) {
+    runner.z -= RUN * 0.05;
+    sprint.run(0.05);
+  }
+  check(sprint.f.fixate?.you === true && sprint.f.review.caught === 1 && runner.z < -18,
+    'unsnared Khalith did not overtake a running player');
+  for (const n of [3, 7]) {
+    const { f, run } = den(warrior, 'slow', n);
+    run(1.05);
+    const first = f.fixate;
+    check(!!first && !first.you && first.tank === (n === 3), 'unexpected first runner');
+    let trapped = false;
+    f.on('cocoon', x => { if (x.target === first?.name) trapped = true; });
+    run(20);
+    check(trapped, 'unsnared Khalith missed ' + first?.name);
+  }
+
+  function strike(c: Combat, u: Unit, hand: 'main' | 'off', roll: number, miss = false) {
+    c.random = () => roll;
+    c.deal({ target: u, hand, source: hand === 'main' ? 'melee_mh' : 'melee_oh', white: true, weaponStrike: true,
+      outcome: miss ? 'miss' : 'hit', school: 'physical', amount: miss ? 0 : 1 });
+  }
+  // With talent bonuses disabled, each hand rolls just its own poison.
+  const poison = (main: string, off: string) => {
+    const c = new Combat(rogue, { talents: '-', poisonMH: main, poisonOH: off });
+    const f = new KhalithFight(c, jobsFor(khalithJobs, c, 'slow').role);
+    f.reset();
+    return { c, f, u: f.khalith };
+  };
+  {
+    const { c, f, u } = poison('instant', 'deadly');
+    check(c.use('cripplingPoison') && !!c.casting, 'expected a weapon coating cast');
+    c.update(3.1);
+    check(!c.ability('cripplingPoison')!.description(c).includes('Khalith'), 'poison tooltip names a boss');
+    strike(c, u, 'main', 0.19);
+    check(f.speed === 1 && (c.meter.rows.get('instantPoison')?.total ?? 0) > 0, 'coating replaced the wrong hand');
+    strike(c, u, 'off', 0.29, true);
+    strike(c, u, 'off', 0.30);
+    strike(c, u, 'off', 0); // Proc, then spell resist.
+    check(f.speed === 1, 'miss, failed roll or resisted poison slowed the target');
+    strike(c, u, 'off', 0.299);
+    check(Math.abs(f.speed - 0.3) < 0.001 && !c.aura(u, 'deadlyPoison'), 'Crippling did not displace Deadly');
+    c.update(11);
+    strike(c, u, 'off', 0.8);
+    c.update(1.1);
+    check(f.speed === 1, 'failed roll refreshed a 12-second slow');
+    c.reset();
+    f.reset();
+    strike(c, u, 'off', 0.29);
+    check(!!c.aura(u, 'deadlyPoison') && f.speed === 1, 'reset did not restore the off-hand poison');
+  }
+  {
+    const { c, f, u } = poison('crippling', 'deadly');
+    strike(c, u, 'off', 0.29);
+    check(!!c.aura(u, 'deadlyPoison') && f.speed === 1, 'the uncoated hand applied Crippling');
+    strike(c, u, 'main', 0.19);
+    check(f.speed < 0.31 && !c.meter.rows.has('instantPoison'), 'main-hand coating still dealt Instant damage');
+  }
+  // Two successful off-hand rolls nine seconds apart cover a full Fixate.
+  // Circle Arrax at run speed, striking only while the spider is in range.
+  {
+    seed(1);
+    const { c, f, u } = poison('instant', 'crippling');
+    f.pull();
+    for (let i = 0; i < 423; i++) {
+      const angle = Math.max(0, i - 19) * RUN * 0.05 / 5;
+      c.player.x = 5 * Math.cos(angle);
+      c.player.z = -5 * Math.sin(angle);
+      if (i >= 19 && (i - 19) % 30 === 0 && c.inRange(u)) strike(c, u, 'off', i === 19 || i === 199 ? 0.29 : 0.9);
+      c.update(0.05);
+      f.update(0.05);
+    }
+    check(f.review.fixates === 1 && f.review.slowed >= 20 && f.review.caught === 0 && f.fixate === null,
+      'could not kite a poisoned spider through the whole Fixate');
+  }
+  // Count completed casts (cocoons), not the start of the wind-up. Compare
+  // with the same 20 seeds both standing still and running on Fixate.
+  for (const moving of [false, true]) {
+    const counts: number[] = [];
+    for (let n = 20261212; n < 20261232; n++) {
+      const { c, f, run } = den(warrior, undefined, n, false);
+      let angle = Math.PI, casts = 0;
+      f.on('cocoon', () => casts++);
+      for (let i = 0; i < 5300 && !f.over; i++) {
+        if (moving && f.fixate?.you && !c.cocooned) {
+          angle += RUN * 0.05 / 16;
+          c.player.x = Math.sin(angle) * 16;
+          c.player.z = Math.cos(angle) * 16;
+        }
+        run(0.05);
+      }
+      check(f.review.won, 'default job did not finish seed ' + n);
+      counts.push(casts);
+    }
+    const positive = counts.filter(x => x > 0);
+    console.log(`Gallows (${moving ? 'run on Fixate' : 'idle'}): ${positive.length}/20 kills, ${counts.reduce((a, b) => a + b, 0)} casts, ${Math.min(...positive)}-${Math.max(...positive)} when present.`);
   }
   const distance = (slow: boolean) => {
     const { f, c } = den(mageFrost, 'slow', 7);

@@ -360,7 +360,10 @@ Coiled Gallows traps you until the raid breaks the cocoon. You can attack anothe
 - **Tank Arrax** is the tank default. Face Arrax and save a defensive for Dreadful Pierce. A simulated tank
   holds Arrax on the other jobs. Ruinous Blight hits everyone, then the healers cure its poison.
 - **Slow Khalith** takes the raid's slower out. Keep the blue ring up with a learned slow. Look in Spellbook
-  for options such as Earthbind Totem or Crippling Poison. The review shows how long you kept her slowed.
+  for options such as Earthbind Totem or Crippling Poison. Unslowed, she can outrun you. The review shows
+  how long you kept her slowed. Rogues can pick Crippling Poison for either hand in Settings. Casting it
+  from the spellbook replaces the off-hand poison until reset. Only landed hits with the coated weapon
+  can trigger it.
 - **Practice kiting** puts every Fixate on you. Try to finish without a catch.
 
 The raid alone takes about 4 minutes 18 seconds. The review compares your split with 20 first kills. The logs

@@ -4,7 +4,7 @@
 // Wheel zooms, unless that turn of the wheel is bound to a button. On touch: a
 // joystick to move and one-finger drag to steer.
 import * as THREE from 'three';
-import { YARD } from '../engine/combat';
+import { RUN, YARD } from '../engine/combat';
 
 export interface MoveBindings {
   forward: string; back: string;
@@ -16,7 +16,6 @@ export const DEFAULT_MOVE: MoveBindings = {
   forward: 'KeyW', back: 'KeyS', turnLeft: 'KeyA', turnRight: 'KeyD', strafeLeft: 'KeyQ', strafeRight: 'KeyE',
 };
 
-const RUN = 7 * YARD;        // m/s
 const BACKPEDAL = 4.5 * YARD;
 const TURN = Math.PI;        // rad/s with the keyboard
 const JUMP_SPEED = 7.28;

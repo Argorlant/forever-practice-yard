@@ -43,20 +43,62 @@ were equally likely. Every class appears. The script computes expected counts us
 and number of casts. For example, druids have 45 against 44.6 expected, warriors 40 against 34.9 and
 warlocks 16 against 21.4. Class-only targets cannot establish independent draws or rule out repeat protection.
 
-All guides recommend circling Arrax and keeping Khalith slowed. M suggests a backup. CC gives 70% for
-Crippling Poison. No enemy snare applications are exported. The practice uses the site's learned spell
-and cast rules. Movement effects below are **ours**, except the poison strength and the durations of
-generated spells from `src/specs/book.gen.json`. They apply only to units that opt in. Strongest wins.
-The attack-speed reduction of Thunder Clap is separate.
+### Movement and Coiled Gallows check
 
-| Trigger | Movement reduction and duration |
-| --- | --- |
-| Landed direct strikes | Hamstring 50% for 15 s, Wing Clip 50% for 10 s, Frost Shock 50% for 8 s |
-| Direct spell damage | Frostbolt and Frostfire Bolt 40% for 9 s, Cone of Cold 60% for 8 s, Blast Wave 50% for 6 s |
-| Channel | Mind Flay 50% until the channel ends or is interrupted. Improved Blizzard 20% per rank for 1.5 s after a tick |
-| Learned controls | Concussive Shot 50% for 4 s, Curse of Exhaustion 30% for 12 s, Piercing Howl 50% for 6 s within the book's area |
-| Coating | Cast Crippling Poison once, then landed melee weapon hits refresh 70% for 12 s. No hand selection or chance roll |
-| Ground | Earthbind Totem 45 s and Frost Trap 60 s, 50% within 9 m of placement. Continuous while inside, no trap arming delay |
+All three guides recommend circling Arrax and keeping Khalith slowed. M suggests a backup. No enemy
+snare applications or unimpeded pursuit speeds are exported. **Ours** is 110% of the player's forward
+run speed (7 yd/s in the yard, 6.4008 m/s), giving Khalith 7.04088 m/s. The simulated slower halves
+this to 3.52044 m/s except on slow duty. The strongest effect wins. Attack speed stays separate.
+
+Count completed casts, including those on simulated raiders. Run `npm test` for two sets of 20 default
+Fury pulls, seeds 20261212 through 20261231, 0.05 s steps, actual health and no player attacks.
+The second run circles Arrax at a 16 m radius at full speed during each personal Fixate. Run
+`node tools/wcl_khalith_stats.mjs` for the log histogram.
+
+| Sample | Kills with Gallows | Completions | Range when present |
+| --- | ---: | ---: | ---: |
+| Logged first kills | 12/20 | 25 | 1-4 |
+| Both spiders, player stationary | 16/20 | 28 | 1-3 |
+| Both spiders, player runs on Fixate | 2/20 | 2 | 1 |
+
+The logs have five kills with one cast, two with two, four with three and one with four. The quoted
+1-3 is p10-p90 when present. Standing still overstates the frequency. The perfect-circle drill
+understates it. The bots always choose the safer tangent and the simulated slower never misses.
+Neither scenario estimates how often people actually react in time or drop their slow.
+
+### Spell sources
+
+Base effects come from [WoWSims Forever's spell table at 09ff1b3](https://github.com/wowsims/forever/blob/09ff1b358ce507215275f1a429d74ef9694b6c68/sim/core/spelldata/spells_auto_gen.go)
+and the site's `src/specs/book.gen.json` and class data. The table lists spell IDs for reproducibility.
+
+| Spell | Movement reduction and duration | Source IDs |
+| --- | --- | --- |
+| Hamstring III | 50% for 15 s. Rank I is 40%. The site's 45 damage matches III. | 7373, 1715 |
+| Wing Clip III | 60% for 10 s | 14268 |
+| Frost Shock IV | 50% for 8 s | 10473 |
+| Frostbolt X and Frostfire Bolt III | 40% for 9 s on direct hits | 10181, 1237313 |
+| Cone of Cold V | 40% for 6 s | 10161 |
+| Blast Wave V and Piercing Howl | 50% for 6 s | 13021, 12323 |
+| Mind Flay VI | 50% for the channel, up to 3 s | 18807 |
+| Improved Blizzard | 15/30/40% for 1.5 s after a tick | 11185, 12484 and `src/ui/talent-notes.json` |
+| Concussive Shot | 50% for 4 s | 5116 |
+| Curse of Exhaustion | 30% for 12 s | 18223 |
+| Crippling Poison II | 70% for 12 s, consistent with CC | 11202, 11201 |
+| Earthbind Totem | 45 s totem, 10 yd radius, 50% for 5 s per application | 2484, 3600 |
+| Frost Trap | 60 s to trigger, then a 30 s patch slowing by 60% within 10 yd | 13809, 13810 |
+
+Permafrost adds 3/7/10 percentage points and 11/22/33% duration to chills per the site's talent notes.
+**Ours** are the timing of Earthbind pulses (immediate, then every 5 s), the trap's entry check every
+0.1 s and using its patch radius to trigger it.
+
+The [WoWSims Rogue](https://github.com/wowsims/forever/blob/09ff1b358ce507215275f1a429d74ef9694b6c68/sim/rogue/poisons.go)
+rolls on landed melee hits of the weapon carrying the imbue. Its custom handlers cover Instant and
+Deadly. The **30%** Crippling base chance comes from the spell table, not from copying Deadly's chance.
+Use the site's Rogue poison path for Improved Poisons (+2 points per rank), Venom (+20 points while
+active) and spell resistance. Each weapon has one poison slot. A new coating stops that hand applying
+the old poison, although a previous debuff can finish ticking. **Ours** is the convenience action in the
+spellbook. The 3 s coating cast (11202) replaces the off-hand slot until reset. Settings can equip
+Crippling on either hand.
 
 ## Arrax and the healers
 
@@ -104,16 +146,18 @@ the guides' claims about causes of wipes.
 - Start both at logged HP. A constant 60/40 background split removes both over 258.2 s without player
   input. Player damage is additional. After one dies the raid focuses the survivor. Use uniform draws
   within equally likely lower and upper halves of the logged ranges for variable timers and hits.
-- No player maximum health in this pack. Reuse the level-60 class and tank medians from eight logged
-  Onyxia kills, keeping higher gear health and using Warrior for Shaman tanks. See
+- In all 20 exports, only enemy casts contain `maxHp`. Player hits have damage, mitigation and
+  sometimes overkill. A killing blow minus overkill gives remaining health immediately before that
+  blow, not maximum health. Deaths, auras and class rosters cannot supply it either. We therefore
+  use the level-60 class and tank medians from eight 40-player Onyxia kills as a proxy for this
+  10-player raid. Buffs and gear can differ. Keep higher gear health and use Warrior for Shaman tanks. See
   [Onyxia](onyxia_forever.md). Heal up to a quarter of maximum health every 1.5 s once missing 250.
   Pierce uses the observed landing rate and post-armor amounts. Blight uses post-mitigation samples.
   Player cooldowns and shields still apply. Melee uses raw swings through the yard's defenses.
 - The 27 m cave, positions, obstacles, level 63 and 3,731 armor, visual warnings and paths are ours.
   Arrax follows at 3.5 m/s to 5 m reach. Each ordinary Fixate draws uniformly from the ten players,
   skipping anyone still trapped. Kiting practice waits for rescue before picking you again. Bots circle at 5.2 m/s,
-  10 m from Arrax or 5 m for the tank. Khalith runs at 5.6 m/s, halved by the raid except on slow
-  duty. A catch within 1.6 m commits to Gallows. A cocoon has 7,600 proxy HP, with a minimum half-second
+  10 m from Arrax or 5 m for the tank. The pursuit speed and raid slow are described above. A catch within 1.6 m commits to Gallows. A cocoon has 7,600 proxy HP, with a minimum half-second
   rescue time before player help. Only enraged Khalith attempts melee on a chased player, using
   Arrax's base swing as a proxy within 3 m.
 - The review uses the whole-kill percentages in `split.json` without rescaling the logs. The script

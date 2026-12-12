@@ -71,6 +71,8 @@ export const DATA = {
   adrenalineRush: { cooldown: 300, duration: 15 },
   coldBlood: { cooldown: 180 },
   thistleTea: { energy: 100, cooldown: 300 },
+  // WoWSims Forever 09ff1b3, Crippling Poison II: coating 11202, on-hit debuff 11201.
+  cripplingPoison: { cast: 3, chance: 30, slow: 0.7, duration: 12 },
   instantPoison: { chance: 20, min: 91.3, max: 120.7, ap: 0.01 * 1.205 },   // VI since build 71309: 106 +-13.8 %; AP share x 1.205 (WoWSims 0bc8bf0, EV-0086)
   // Deadly Poison IV, 24 a tick since build 71309; AP per tick and stack 0.0089 x 24/18 (WoWSims 0bc8bf0, EV-0086).
   deadlyPoison: { chance: 30, tick: 24, ap: 0.0089 * 24 / 18, ticks: 4, period: 3, duration: 12, maxStacks: 5 },

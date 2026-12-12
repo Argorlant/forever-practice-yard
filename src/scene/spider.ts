@@ -41,7 +41,7 @@ export class Spider implements EnemyView {
 
   constructor(readonly unit: Unit, kind: 'arrax' | 'khalith' | 'silk') {
     const heavy = kind === 'arrax';
-    this.size = heavy ? 1.75 : kind === 'silk' ? 1 : 1.08;
+    this.size = heavy ? 1.95 : kind === 'silk' ? 1 : 0.91;
     this.root.scale.setScalar(this.size);
     this.selection = ring(kind === 'silk' ? 1 : 2.12, 0xff5434);
     this.selection.visible = false;
@@ -50,9 +50,9 @@ export class Spider implements EnemyView {
     shadow.material.opacity = 0.46;
     this.root.add(this.body, this.selection, shadow);
     const sphere = new THREE.SphereGeometry(1, 16, 12);
-    const shell = new THREE.MeshStandardMaterial({ color: heavy ? 0x53416f : 0x7c332e, roughness: 0.32, metalness: 0.16 });
-    const chitin = new THREE.MeshStandardMaterial({ color: 0x251e39, roughness: 0.46 });
-    const blaze = new THREE.MeshStandardMaterial({ color: heavy ? 0xb790f8 : 0xff974b, emissive: heavy ? 0x43227a : 0x9f340f });
+    const shell = new THREE.MeshStandardMaterial({ color: heavy ? 0x111219 : 0xfa680c, roughness: 0.32, metalness: 0.16 });
+    const chitin = new THREE.MeshStandardMaterial({ color: heavy ? 0x08090e : 0x943008, roughness: 0.46 });
+    const blaze = new THREE.MeshStandardMaterial({ color: heavy ? 0x515260 : 0xffbe54, emissive: heavy ? 0x0c0f18 : 0xba3904 });
     const glow = new THREE.MeshBasicMaterial({ color: heavy ? 0x97ffdc : 0xffed82 });
     const ball = (parent: THREE.Object3D, m: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number) => {
       const b = new THREE.Mesh(sphere, m);

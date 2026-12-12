@@ -4,6 +4,7 @@
 // Up, rolling Ignite, Fire Power, Fingers of Frost, Combustion, Evocation and
 // the mana model (WoW Forever after the Oct 15 patch).
 // Numbers in ./data.ts; sources in research/mage_forever.md.
+import { chill } from '../../engine/slows';
 import type { Combat } from '../../engine/combat';
 import type { Ability, Outcome, School, Unit } from '../../engine/types';
 import { DATA } from './data';
@@ -152,6 +153,7 @@ function resolve(c: Combat, t: Unit, id: string, school: School, base: number, c
   const fighting = c.player.inCombat;
   c.deal({ target: t, source: id, outcome, school: o.frostfire ? 'fire' : school, amount, white: false, spell: true });
   if (outcome === 'resist') return { outcome, amount };
+  if (t.slowable && (id === 'frostbolt' || id === 'frostfireBolt' || id === 'coneOfCold')) chill(c, t, id, tl.permafrost);
 
   // Clearcasting: each landed damage spell and missile rolls it (the channel's start rolls too, in its onStart).
   if (fighting) arcaneConcentration(c, id === 'arcaneMissiles' ? 1 / 6 : 1);

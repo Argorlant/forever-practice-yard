@@ -44,6 +44,10 @@ for (const f of fights) {
   for (const name of ['Fixate', 'Coiled Gallows', 'Dreadful Pierce', 'Ruinous Blight', 'Curative Spores', 'Enrage', 'Berserk']) {
     const events = casts(name);
     tally(name + ' kills', Number(events.length > 0));
+    if (name === 'Coiled Gallows') {
+      tally('Gallows completions', events.length);
+      tally('Kills with ' + events.length + ' Gallows');
+    }
     times(name, events);
     if (events.length) add(name + ' count when present', events.length);
     for (const c of events) {

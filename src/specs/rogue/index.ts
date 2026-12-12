@@ -1,6 +1,7 @@
 // Rogue for WoW Forever: abilities, talents (from the chosen build), poisons
 // and one priority list per build. Numbers live in ./data.ts, builds in
 // ./talents.ts; sources in research/.
+import { snare } from '../../engine/slows';
 import type { Combat } from '../../engine/combat';
 import type { Ability, Hand, Hit, Outcome, Spec, Unit, Weapon } from '../../engine/types';
 import { UI } from '../../strings';
@@ -8,6 +9,14 @@ import { COMBAT_STATS, DATA, MUTILATE_STATS, NORMALIZED_SPEED, RAID_STATS, RULES
 import { BUILDS, buildById, buildLabel, summary, talentsFor, type Talents } from './talents';
 
 const D = DATA;
+
+// Settings choose the permanent pair. A spellbook coating replaces just the
+// off-hand poison for this pull, leaving existing debuffs to expire normally.
+function poisonFor(c: Combat, hand: Hand) {
+  if (hand === 'main') return c.options.poisonMH;
+  return c.aura(c.player, 'cripplingPoison') ? 'crippling' : c.options.poisonOH;
+}
+
 const SHANK_ICON = 'cdn:ability_theblackarrow';
 const DEATH_MARK_ICON = 'cdn:ability_creature_cursed_02';
 const POISED_ICON = 'cdn:ability_rogue_fleetfooted';
@@ -673,11 +682,19 @@ function prepare(c: Combat): void {
   let extra = false;
   c.onHit.push((hit: Hit) => {
     const hand = hit.hand ?? 'main';
-    const poison = String(hand === 'main' ? c.options.poisonMH : c.options.poisonOH);
+    const poison = poisonFor(c, hand);
     const venom = c.aura(c.player, 'venom') ? D.venom.chance : 0;
     const bonus = 2 * t.improvedPoisons + venom;
     if (poison === 'instant' && roll(c, D.instantPoison.chance + bonus)) instantPoison(c, hit.target);
     if (poison === 'deadly' && roll(c, D.deadlyPoison.chance + bonus)) deadlyPoison(c, hit.target);
+
+    // The Rogue's existing onHit hook only receives landed weapon hits.
+    // Use the same talent bonuses and poison spell table as Deadly.
+    const cp = D.cripplingPoison;
+    if (poison === 'crippling' && !hit.ranged && !hit.periodic && hit.target.slowable
+        && roll(c, cp.chance + bonus) && c.rollSpell() !== 'resist') {
+      snare(c, hit.target, 'cripplingPoison', cp.slow, cp.duration);
+    }
 
     const w = weaponOf(c, hand);
     const s = state(c);
@@ -838,8 +855,8 @@ function chances(c: Combat): { title: string; rows: [string, string][] }[] {
   const r = c.rules;
   const hit = c.totalHit();
   const whiteMiss = (c.stats.offHand ? r.dualWieldMiss : r.specialMiss) - hit;
-  const poisonChance = (p: unknown) => (p === 'instant' ? D.instantPoison.chance : p === 'deadly' ? D.deadlyPoison.chance : 0);
-  const poisonName = (p: unknown) => (p === 'instant' ? 'Instant' : p === 'deadly' ? 'Deadly' : 'none');
+  const poisonChance = (p: unknown) => (p === 'instant' ? D.instantPoison.chance : p === 'deadly' ? D.deadlyPoison.chance : p === 'crippling' ? D.cripplingPoison.chance : 0);
+  const poisonName = (p: unknown) => (p === 'instant' ? 'Instant' : p === 'deadly' ? 'Deadly' : p === 'crippling' ? 'Crippling' : 'none');
   const poisonRow = (hand: string, p: unknown): [string, string] =>
     [`${hand} poison (${poisonName(p)})`, poisonChance(p) ? `${pct(poisonChance(p) + 2 * tl.improvedPoisons)} per hit${tl.venom ? ` (+${D.venom.chance}% with Venom)` : ''}` : '-'];
   const speed = (w: Weapon | null, haste: number) => (w ? `${(w.speed / haste).toFixed(2)} s` : '-');
@@ -852,7 +869,7 @@ function chances(c: Combat): { title: string; rows: [string, string][] }[] {
   if (tl.relentlessStrikes) procs.push(['Relentless Strikes: +25 energy', `${4 * tl.relentlessStrikes}% per combo point spent`]);
   if (tl.ruthlessness) procs.push(['Ruthlessness: +1 combo point after a finisher', `${20 * tl.ruthlessness}%`]);
   if (tl.bootKnife) procs.push([`Boot Knife: +${D.shank.bootKnifePoints} combo points from Shank, next finisher -${D.shank.bootKnifeEnergy} Energy`, `${D.shank.bootKnifeChance * tl.bootKnife}%`]);
-  procs.push(poisonRow('Main-hand', c.options.poisonMH), poisonRow('Off-hand', c.options.poisonOH));
+  procs.push(poisonRow('Main-hand', poisonFor(c, 'main')), poisonRow('Off-hand', poisonFor(c, 'off')));
   procs.push(['Poisons: resisted / crit', `${pct(Math.max(0, r.spellMiss - hit))} / ${pct(c.stats.spellCrit + c.mod.crit)}`]);
   const builderCrit = (id: string) => pct(c.critChance(id));
   const attacks: [string, string][] = [['Crit chance (gear + talents, minus 4.8% vs a +3 boss)', pct(c.critChance('melee_mh'))]];
@@ -918,6 +935,7 @@ function review(c: Combat): { label: string; value: string; good?: boolean }[] {
 const POISONS = [
   { value: 'instant', label: 'Instant Poison VI' },
   { value: 'deadly', label: 'Deadly Poison IV' },
+  { value: 'crippling', label: 'Crippling Poison II' },
   { value: 'none', label: 'None' },
 ];
 

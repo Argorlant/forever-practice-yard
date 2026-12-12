@@ -1,6 +1,6 @@
 // Barrow Deeps, level 60. Timers and damage are p10 / median / p90 in
 // 20 post-hotfix first kills. See research/khalith_forever.md. No rendering.
-import type { Combat } from '../engine/combat';
+import { RUN, type Combat } from '../engine/combat';
 import type { Hit, Unit } from '../engine/types';
 import { unitSpeed } from '../engine/slows';
 import { raidHealth } from './raid';
@@ -16,6 +16,8 @@ function spread(low: number, median: number, high: number): number {
 }
 
 const DURATION = 258.2;
+// Ours: 10% faster than a running player. Fixate is a threat without a snare.
+const CHASE_SPEED = RUN * 1.1;
 // Ours: same armor as the yard boss. Gallows HP is unknown. Its measured
 // lifetime determines how fast the raid breaks it, whatever the player's help.
 function unit(id: number, name: string, hp: number, radius: number, p: Point): Unit {
@@ -346,9 +348,9 @@ export class KhalithFight {
     }
     const d = gap(k, f.point);
     k.facing = Math.atan2(f.point.x - k.x, f.point.z - k.z);
-    // Ours: 5.6 m/s unimpeded, 1.6 m catch radius. A catch starts a
+    // Ours: 1.6 m catch radius. A catch starts a
     // four-second cast, then Gallows follows its victim's position.
-    const step = Math.min(d, 5.6 * speed * dt);
+    const step = Math.min(d, CHASE_SPEED * speed * dt);
     if (d > 0) { k.x += (f.point.x - k.x) * step / d; k.z += (f.point.z - k.z) * step / d; }
     if (d - step <= 1.6) {
       if (f.you) this.review.caught++;
