@@ -355,6 +355,9 @@ your priority. The big dark spider is Broodweaver Arrax. The orange one, Khalith
 Watch the line to her target. When it's you, run around Arrax so the raid can hit both. If she catches you,
 Coiled Gallows traps you until the raid breaks the cocoon. You can attack another raider's cocoon to help.
 
+Unless you take **Slow Khalith**, the raid usually slows her by 50%. The slow can drop for two seconds.
+Watch for **Full speed** when the blue ring disappears. You can cover the gap with your own slow.
+
 - **Both spiders** is the damage default. Keep their health percentages close. If just one survives, Arrax goes
   Berserk or Khalith gains Enrage. Help the trapped raiders first.
 - **Tank Arrax** is the tank default. Face Arrax and save a defensive for Dreadful Pierce. A simulated tank

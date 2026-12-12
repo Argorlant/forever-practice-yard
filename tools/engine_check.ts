@@ -2652,9 +2652,8 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
 }
 {
   const original = Math.random;
-  function seed(n: number) {
-    Math.random = () => ((n = n * 16807 % 2147483647) - 1) / 2147483646;
-  }
+  const randomStream = (n: number) => () => ((n = n * 16807 % 2147483647) - 1) / 2147483646;
+  function seed(n: number) { Math.random = randomStream(n); }
   const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Encounters: ' + msg); };
   // Same pull, same seed. Capture event payloads when emitted, before units move again.
   function trace(role: Role, tank: boolean) {
@@ -2726,6 +2725,41 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   check(coarse.f.review.won && coarse.f.review.first === null, 'fractional HP separated simultaneous deaths');
   check(r.blights === blights.length && r.ticks > 0 && cures >= r.blights - 1, 'Blight or poison cure');
   check(swings === 0 && r.pierces === 0 && idle.f.speed === 0.5, 'simulated tank or slower');
+  // Force a lapse just after 7 s. Reading the speed for rendering must never
+  // roll another window or discard a player's own slow.
+  for (const job of ['both', 'tank', 'kite'] as const) {
+    const { f, c, run } = den(job === 'tank' ? paladinProt : mageFrost, job);
+    const random = c.random;
+    const rolls = [0.07499, 0.251];
+    c.random = () => rolls.shift() ?? random();
+    run(0.05);
+    c.random = random;
+    run(6.95);
+    check(f.speed === 0.5 && !rolls.length, job + ' missed the raid slow window');
+    run(0.05);
+    check(f.speed === 1, job + ' did not lose the raid slow');
+    if (job === 'both') {
+      snare(c, f.khalith, 'frostbolt', 0.4, 3);
+      check(f.speed === 0.6, 'raid lapse disabled Frostbolt');
+    }
+    run(1.95);
+    check(f.speed === (job === 'both' ? 0.6 : 1), job + ' raid slow returned early');
+    run(0.05);
+    check(f.speed === 0.5 && Math.abs(f.review.chaseTime - f.review.slowed - (job === 'both' ? 0.05 : 2)) < 0.001,
+      job + ' wrong raid slow recovery or uptime');
+    c.reset();
+    f.reset();
+    f.pull();
+    c.random = () => 0.075;
+    run(29.9);
+    check(f.speed === 0.5 && f.review.slowed === f.review.chaseTime, job + ' stale lapse or incorrect probability boundary');
+    c.random = () => 0;
+    run(0.2);
+    check(f.speed === 1, job + ' missed the next window');
+  }
+  const manual = den(warrior, 'slow');
+  manual.run(61);
+  check(manual.f.speed === 1 && manual.f.review.slowed === 0, 'slow duty got raid help after a window change');
   const within = (xs: number[], lo: number, hi: number) => xs.slice(1).every((t, i) => t - xs[i] >= lo - 0.01 && t - xs[i] <= hi + 0.06);
   check(blights.length >= 8 && blights[0] >= 20.4 && blights[0] < 21 && within(blights, 25.4, 26), 'Blight timing');
   check(pierces.length >= 14 && pierces[0] >= 12.6 && pierces[0] < 13.3 && within(pierces, 13.4, 17), 'Pierce timing');
@@ -2925,6 +2959,48 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     }
     const positive = counts.filter(x => x > 0);
     console.log(`Gallows (${moving ? 'run on Fixate' : 'idle'}): ${positive.length}/20 kills, ${counts.reduce((a, b) => a + b, 0)} casts, ${Math.min(...positive)}-${Math.max(...positive)} when present.`);
+  }
+  // Ours: approach melee, react after 0.5-1.5 s and widen the circle on
+  // the safer side. Keep reaction draws separate from the encounter RNG.
+  {
+    const seeds = randomStream(20261212);
+    let withGallows = 0, completed = 0, late = 0, fixations = 0, unslowed = 0;
+    for (let i = 0; i < 500; i++) {
+      const { c, f, run } = den(warrior, undefined, 1 + Math.floor(seeds() * 2147483646), false);
+      const react = randomStream(1 + Math.floor(seeds() * 2147483646));
+      let angle = Math.PI, radius = 16, direction = 1, moveAt = 0, start = 0, delay = 0, casts = 0;
+      f.on('fixate', target => {
+        fixations++;
+        start = f.t;
+        if (!target.you) return;
+        moveAt = start + 0.5 + react();
+        direction = f.khalith.z * Math.sin(angle) < f.khalith.x * Math.cos(angle) ? -1 : 1;
+      });
+      f.on('gallows', () => { delay = f.t - start; });
+      f.on('cocoon', () => { casts++; if (delay >= 5 - 1e-8) late++; });
+      const step = RUN * 0.05;
+      for (let tick = 0; tick < 5300 && !f.over; tick++) {
+        if (!c.cocooned) {
+          if (!f.fixate?.you) radius = Math.max(4, radius - step);
+          else if (f.t >= moveAt) {
+            // Spend part of the step moving outward, preserving run speed.
+            const outward = Math.max(0, Math.min(8 - radius, step * 0.6));
+            angle += direction * Math.sqrt(step * step - outward * outward) / (radius + outward / 2);
+            radius += outward;
+          }
+          c.player.x = radius * Math.sin(angle);
+          c.player.z = radius * Math.cos(angle);
+        }
+        run(0.05);
+      }
+      check(f.review.won, 'melee Gallows trial ' + i);
+      if (casts) withGallows++;
+      completed += casts;
+      unslowed += f.review.chaseTime - f.review.slowed;
+    }
+    // About 0.65 lapses per pull. Avoid pinning the test to a specific count of catches.
+    check(unslowed > 450 && unslowed < 850 && late > 0, 'unexpected raid slow coverage or no late catches');
+    console.log(`Gallows (melee): ${withGallows}/500 kills, ${completed} casts in ${fixations} Fixates, ${late} started after at least 5 s.`);
   }
   const distance = (slow: boolean) => {
     const { f, c } = den(mageFrost, 'slow', 7);

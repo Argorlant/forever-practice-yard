@@ -50,6 +50,12 @@ snare applications or unimpeded pursuit speeds are exported. **Ours** is 110% of
 run speed (7 yd/s in the yard, 6.4008 m/s), giving Khalith 7.04088 m/s. The simulated slower halves
 this to 3.52044 m/s except on slow duty. The strongest effect wins. Attack speed stays separate.
 
+**Ours** also includes a 7.5% chance per 30 s window of one 2 s lapse in the raid slow.
+The start is uniform in the first 28 s of the window. This allows a catch partway through a
+chase without forcing a lapse on every pull. The midpoint of the 5-10% trial range is a practice
+setting. The logs cannot tell us whether a given catch was caused by a missed slow. A player's
+snare can cover the gap. Slow duty has no simulated slower at any time.
+
 Count completed casts, including those on simulated raiders. Run `npm test` for two sets of 20 default
 Fury pulls, seeds 20261212 through 20261231, 0.05 s steps, actual health and no player attacks.
 The second run circles Arrax at a 16 m radius at full speed during each personal Fixate. Run
@@ -58,13 +64,19 @@ The second run circles Arrax at a 16 m radius at full speed during each personal
 | Sample | Kills with Gallows | Completions | Range when present |
 | --- | ---: | ---: | ---: |
 | Logged first kills | 12/20 | 25 | 1-4 |
-| Both spiders, player stationary | 16/20 | 28 | 1-3 |
-| Both spiders, player runs on Fixate | 2/20 | 2 | 1 |
+| Both spiders, player stationary | 17/20 | 49 | 1-6 |
+| Both spiders, player runs on Fixate | 12/20 | 18 | 1-3 |
 
 The logs have five kills with one cast, two with two, four with three and one with four. The quoted
-1-3 is p10-p90 when present. Standing still overstates the frequency. The perfect-circle drill
-understates it. The bots always choose the safer tangent and the simulated slower never misses.
-Neither scenario estimates how often people actually react in time or drop their slow.
+1-3 is p10-p90 when present. Both drills above are extremes.
+
+The 500-pull melee test in `npm test` uses a separate reaction clock. **Ours** is a 0.5-1.5 s delay,
+then running along the safer tangent while widening the circle from 4 to 8 m around Arrax.
+It produced 594 completed casts in 6,621 Fixates (9.0%, or 23.76 casts per 20 kills), compared
+with 25 in 265 (9.4%) in the logs. More simulated kills had a cocoon (340/500, 68% vs 60%).
+Of the completed casts, 179/594 (30%) started at least 5 s after Fixate vs 10/25 (40%) in the
+logs. This five-second threshold is ours for comparing late catches. Measure to the start of
+the cast so the four-second cast time does not count as pursuit.
 
 ### Spell sources
 

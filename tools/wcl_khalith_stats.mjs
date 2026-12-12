@@ -56,6 +56,12 @@ for (const f of fights) {
     }
   }
   for (const c of casts('Coiled Gallows')) {
+    const begin = f.casts.findLast(b => b.name === c.name && b.type === 'begincast' && b.t <= c.t && c.t - b.t < 8);
+    const target = begin && casts('Fixate').findLast(x => x.t <= begin.t);
+    if (begin && target) {
+      add('Fixate to Gallows start', begin.t - target.t);
+      tally('Gallows starting at least 5 s into Fixate', Number(begin.t - target.t >= 5));
+    }
     const next = casts('Fixate').find(x => x.t > c.t);
     if (next) add('Gallows to next Fixate', next.t - c.t);
   }

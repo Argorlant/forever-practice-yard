@@ -18,6 +18,11 @@ function spread(low: number, median: number, high: number): number {
 const DURATION = 258.2;
 // Ours: 10% faster than a running player. Fixate is a threat without a snare.
 const CHASE_SPEED = RUN * 1.1;
+// Ours: the logs don't record raid slows. Allow one short lapse at a random
+// time in a window, including while Khalith is already chasing someone.
+const SLOW_WINDOW = 30;
+const GAP_CHANCE = 0.075;
+const GAP_DURATION = 2;
 // Ours: same armor as the yard boss. Gallows HP is unknown. Its measured
 // lifetime determines how fast the raid breaks it, whatever the player's help.
 function unit(id: number, name: string, hp: number, radius: number, p: Point): Unit {
@@ -99,6 +104,8 @@ export class KhalithFight {
   private angle = 0;
   private turn = 0;
   private impact = Infinity;
+  private nextSlowWindow = 0;
+  private raidGapAt = Infinity;
 
   constructor(private c: Combat, readonly role: KhalithRole) {
     this.tankBot = role.job !== 'tank';
@@ -122,8 +129,10 @@ export class KhalithFight {
 
   get obstacles() { return this.boss.health > 0 ? [{ x: this.boss.x, z: this.boss.z, r: 2.2 }] : []; }
   get speed(): number {
-    // Ours: a dedicated raid slower halves her speed. Multiple slows do not stack.
-    return Math.min(this.role.job === 'slow' ? 1 : 0.5, unitSpeed(this.c, this.khalith));
+    // A lapse removes only the raid's 50% slow. Player snares still work.
+    const gap = this.t >= this.raidGapAt && this.t < this.raidGapAt + GAP_DURATION;
+    const raidSpeed = this.role.job === 'slow' || gap ? 1 : 0.5;
+    return Math.min(raidSpeed, unitSpeed(this.c, this.khalith));
   }
   get berserk() { return this.khalith.health <= 0 && this.boss.health > 0; }
   get enraged() { return this.boss.health <= 0 && this.khalith.health > 0; }
@@ -142,6 +151,8 @@ export class KhalithFight {
     this.pierceAt = this.blightAt = this.tickAt = this.impact = Infinity;
     this.poisonUntil = this.healAt = this.biteAt = 0;
     this.nextId = 302;
+    this.nextSlowWindow = 0;
+    this.raidGapAt = Infinity;
     this.cocoons = [];
     for (const u of [this.boss, this.khalith]) {
       u.health = u.maxHealth;
@@ -305,6 +316,13 @@ export class KhalithFight {
 
   private chase(dt: number): void {
     const t = this.t, k = this.khalith;
+    // Roll once per window, independent of frame rate and HUD reads.
+    if (this.role.job !== 'slow' && t >= this.nextSlowWindow) {
+      this.raidGapAt = this.c.random() < GAP_CHANCE
+        ? this.nextSlowWindow + this.c.random() * (SLOW_WINDOW - GAP_DURATION)
+        : Infinity;
+      this.nextSlowWindow += SLOW_WINDOW;
+    }
     this.review.chaseTime += dt;
     const speed = this.speed;
     if (speed < 1) this.review.slowed += dt;

@@ -149,8 +149,9 @@ export class KhalithView {
     this.mark.position.set(priority.x, 0.065, priority.z);
     this.mark.scale.setScalar((priority === a ? 4 : priority === k ? 2.55 : 1.2) + 0.06 * Math.sin(t * 5));
 
+    const fullSpeed = k.health > 0 && f.phase > 0 && !f.over && f.role.job !== 'slow' && slow === 0;
     const info = [`Arrax ${Math.ceil(hp(a) * 100)}%   ·   Khalith ${Math.ceil(hp(k) * 100)}%` +
-      (this.frost.visible ? `   ·   Slowed ${slow}%` : '')];
+      (this.frost.visible ? `   ·   Slowed ${slow}%` : fullSpeed ? '   ·   Full speed' : '')];
     const actions: string[] = [];
     const cast = (name: string, at: number, length: number) => {
       if (at - f.t <= length) actions.push(name + ' ' + Math.max(0, at - f.t).toFixed(1) + 's');
