@@ -122,7 +122,8 @@ export const onyxiaJobs: JobList<Job, SpecShare, Role> = {
     { id: 'whelpTank', name: 'Tank whelps', description: 'Hold the whelps from your cave in both waves and tank Onyxia on the ground.', for: 'tank' },
     { id: 'guardTank', name: 'Tank a guard', description: 'Hold your Lair Guard and tank Onyxia on the ground.', for: 'tank' },
   ],
-  defaultFor: roleFor,
+  // Wrapped, not passed as it is: the addon's Lua gives methods a self argument.
+  defaultFor: (spec, build, tank) => roleFor(spec, build, tank),
   // Keep even the original null comparison in the event stream. The review
   // supplies the group average for specs without a logged sample.
   assign: (job, usual) => job === usual.job ? usual : {

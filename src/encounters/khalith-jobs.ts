@@ -49,7 +49,8 @@ export const khalithJobs: JobList<KhalithJob, Sample> = {
     { id: 'slow', name: 'Slow Khalith', for: 'either', requires: slowSpells, description: 'Keep her slowed yourself. No backup slower.' },
     { id: 'kite', name: 'Practice kiting', for: 'either', description: 'Every Fixate is yours. Circle Arrax.' },
   ],
-  defaultFor: khalithRoleFor,
+  // Wrapped, not passed as it is: the addon's Lua gives methods a self argument.
+  defaultFor: (spec, build, tank) => khalithRoleFor(spec, build, tank),
   // Neither Fixate nor snare duties can be tied to specs in this export.
   // Give the damage-group baseline, explicitly labelled as such in the review.
   assign: (job, usual) => job === usual.job ? usual : { job, logs: job === 'tank' ? tankMean : damageMean },
