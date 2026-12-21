@@ -30,10 +30,32 @@ Prioritize Waters then Fire, Wind, Water and Earth. Below 15% on totems, stay on
 Shadow). Tank with at least 30% on Rumblers gets pickup duty (Protection Paladin). These cutoffs
 separate observed groups and are ours. Resurgence practice starts with all four at 30%.
 
-## Well of Sorrow
+## Well of Sorrow · 20 kills
 
-[Method encounter guide](https://www.method.gg/wow-forever/raids/the-barrow-deeps/well-of-sorrow) and [Blizzard hotfix notes](https://worldofwarcraft.blizzard.com/en-us/news/24315281/wow-forever-hotfixes-november-16-2026)
+[Method](https://www.method.gg/wow-forever/raids/the-barrow-deeps/well-of-sorrow) and the original
+[hotfix reference](https://worldofwarcraft.blizzard.com/en-us/news/24315281/wow-forever-hotfixes-november-16-2026)
+inform free casts, 3% haste per stack, 8 yd spread, green cleanses and tank range. The 300 s enrage
+is guide only. The longest kill lasted 238.7 s.
 
-The trainee always gets Power. Each stack adds 3% haste and increases the pulse. Base resource costs are waived while empowered. Cooldowns and ability prerequisites still apply. Nearby blue allies represent the 8-yard splash check, with extra incoming damage standing in for raid damage. Three Tears attack every two seconds and leave one green area per location. Crossing an area while empowered consumes it and clears Power. Extra pools at the same spot merge. Cleanse practice starts with three Tears and five stacks.
+**Power is 41 per stack.** Restrict to a class represented once in its raid. Match a landed self hit
+to exactly one application or stack increase of that class within 0.11 s. Exclude splash. In 4,107
+pairs the ratio is 41 [33.20, 45.14] after mitigation, 41 [36.85, 45.13] raw. At 1/5/10/20/30,
+medians are 41/205/410/820/1,230. The pooled hit of 407 [82, 916] mixes different stacks.
+All 138 casts had three applications. 3,878 unique-class intervals give 3 [3, 3] s. Peak stacks
+per kill are 32 [25, 44], extremes 25–59. Damage is on the carriers and nearby players.
 
-Power grows every 4 seconds and returns 6 seconds after a cleanse. Waves repeat every 44 seconds, Flood every 28 and the tank hit every 18. In tank practice, moving outside the gold melee ring triggers Swell every quarter second. Other roles have a simulated tank. The 300-second enrage is modeled as lethal damage. Raid support alone falls 70,000 damage short at the deadline. Spend time attacking the boss while empowered.
+| Item | Before | Now and evidence |
+| --- | --- | --- |
+| Well | 1,120,000 at 3,500/s | 842,098. Kill 210.7 [172.5, 231.4] s |
+| Power | first stack at 3, +4, returns after 6. 105 or 170 per stack each second | 13.7 [13, 13.9], repeat 30.4. 3 s cast. First hit on application, then 41 × stacks every 3 s |
+| Three Tears | 5,300 at 9 then +44, 410/s assistance | 11,110 → 9,999 at 30.3 [30.1, 30.7] then +40.2. Raid lifetime 17.3 [10.5, 28.4] |
+| Flood | 23 then +28 for 2,750 | 24.9 [22.6, 26.6] then +28 for 1,522 [1,240, 1,855], 2 s cast |
+| Press | 13 then +18 for 3,400 | 18, 36.3, 54.6, 75.2, 93, 111.2, 128.8, 148.2, 168.4, 186.8, 204 from timeline, +18 thereafter. 2,412 [1,939, 3,014] |
+| Swell | 880 every 0.25 s | 1,105 [892, 1,116]. Only two casts, 7.3 s apart in one kill |
+| Raw melee | no boss, Tears 260 on everyone | Boss 2,457 [2,112, 2,743], Tears 1,167 [948, 1,207] every 2 s on tank |
+
+**Ours.** Choose three free slots out of ten, trainee first. Other carriers clear after the 55.9 s FIFO
+median. Two blue allies can splash. One green pool per location consumes the trainee's stacks. Cleanse
+practice starts at five with three Tears. Recommend cleansing at 15. Replace 22/25% per 1.6 s with
+750 (tank 2,350) per 1.5 s, falling linearly from full at 20 to zero at 32, none outside tank range.
+Below 10% on Tears stay on the Well, otherwise cleave them. Both tank specs meet the cleave cutoff.

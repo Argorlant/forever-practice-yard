@@ -74,6 +74,7 @@ const gaps = events => events.slice(1).map((e, i) => e.t - events[i].t);
 function measure(id, fights, boss) {
   const hp = current[ids.indexOf(id)];
   console.log('\n##', id, fights.length, 'kills, current HP', hp);
+  console.log('Longest kill', Math.max(...fights.map(f => f.duration)));
   const stats = new Map();
   function add(k, ...values) {
     if (!stats.has(k)) stats.set(k, []);
@@ -140,10 +141,33 @@ function measure(id, fights, boss) {
   }
   console.log('Landed hits: n, after mitigation, raw');
   for (const [key, list] of amounts) console.log(key, list.length, range(list.map(h => h.amount)), range(list.map(h => h.raw)));
-  for (const [key, list] of stats) if (list.length) console.log(key, list.length, range(list), /count|landed|anyone/.test(key) ? 'total ' + list.reduce((a, b) => a + b, 0) : '');
+  if (stats.has('Peak Power')) console.log('Peak extremes', Math.min(...stats.get('Peak Power')), Math.max(...stats.get('Peak Power')));
+  for (const [key, list] of stats) if (list.length) console.log(key, list.length, range(list), /count|Chain landed|Upheaval landed|anyone/.test(key) ? 'total ' + list.reduce((a, b) => a + b, 0) : '');
 }
 
 function details(id, f, done, add) {
+  if (id === 'well') {
+    const power = 'Power Overwhelming';
+    const applications = f.auras.filter(a => a.name === power && (a.type === 'applydebuff' || a.type === 'applydebuffstack'));
+    add('Peak Power', Math.max(...applications.map(a => a.stack ?? 1)));
+    for (const c of done(power)) add('Power targets', applications.filter(a => a.type === 'applydebuff' && Math.abs(a.t - c.t) < .3).length);
+    // Aura sources only have class. Require a unique carrier and exactly
+    // one stack event within 0.11 s. Exclude splash onto other players.
+    for (const [cls, list] of groups(applications, a => a.on)) {
+      if (f.players.filter(p => 'player:' + p === cls).length !== 1) continue;
+      add('Stack interval', ...gaps(list).filter((_, i) => list[i + 1].type === 'applydebuffstack'));
+      for (const h of f.hits.filter(h => h.name === power && h.by === cls && h.on === cls && landed(h))) {
+        const nearby = list.filter(a => Math.abs(a.t - h.t) < .11);
+        if (nearby.length !== 1) continue;
+        const n = nearby[0].stack ?? 1;
+        add('Power raw per stack', h.raw / n);
+        add('Power landed per stack', h.amount / n);
+        if ([1, 5, 10, 20, 30].includes(n)) add('Power at ' + n, h.amount);
+      }
+    }
+    for (const hits of groups(f.hits.filter(h => h.by === 'Corrupted Tear'), h => h.byInstance).values()) add('Tear swing', ...gaps(hits));
+    for (const hits of groups(f.hits.filter(h => h.name === 'Violent Swell'), h => h.onId).values()) add('Swell spacing', ...gaps(hits));
+  }
   if (id === 'tangleclaw') {
     const res = done('Totemic Resurgence')[0].t;
     const later = done('Summon Totem').filter(c => c.t > res);

@@ -75,7 +75,7 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
     const well = r.trial === 'well';
     const rows: Row[] = well ? [
       ['Tears defeated by raid', String(r.tears), null],
-      ['Cleanses', String(r.cleanses), r.peak > 8 ? 'Step into green before Flood.' : null],
+      ['Cleanses', String(r.cleanses), r.peak > 20 ? 'Step into green before Flood.' : null],
       ['Highest Power', String(r.peak), null],
     ] : [
       ['Totems destroyed by raid', String(r.totems), null],

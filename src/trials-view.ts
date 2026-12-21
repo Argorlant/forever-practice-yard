@@ -94,7 +94,7 @@ export class TrialView {
       this.pointer.position.set(target.x, 4.61 + 0.16 * Math.sin(time * 6), target.z);
     }
     const left = f.nextCast - f.t;
-    this.warning.visible = !!f.phase && left <= 3;
+    this.warning.visible = !!f.phase && left <= (f.well ? 2 : 3);
     this.warning.material.opacity = 0.6 + 0.36 * Math.sin(time * 10);
     if (f.over) return;
     const cast = (f.well ? 'Flood' : 'Chain Lightning') + ' ' + Math.ceil(left) + 's';
@@ -106,9 +106,10 @@ export class TrialView {
         action = 'Power ×' + f.stacks + ' · ' + cast + ' · Enrage ' + Math.max(0, Math.ceil(300 - f.t)) + 's';
         if (f.exposed) notes.push('Return to melee!');
         else if (f.tank && f.nextPress - f.t <= 4) notes.push('Press ' + Math.ceil(f.nextPress - f.t) + 's');
-        if (f.stacks >= 5) notes.push(f.pools.length ? 'Cleanse in green' : 'Kill a Tear');
+        if (f.nextPower - f.t <= 3) notes.push('Power in ' + Math.ceil(f.nextPower - f.t) + 's');
+        if (f.stacks >= (f.role.job === 'focus' ? 5 : 15)) notes.push(f.pools.length ? 'Cleanse in green' : f.role.job === 'boss' ? 'Wait for green' : 'Kill a Tear');
         else if (f.stacks) notes.push('Free casts · +' + f.stacks * 3 + '% haste');
-        danger = f.exposed || f.stacks >= 7 || left <= 3;
+        danger = f.exposed || f.stacks >= 20 || left <= 2;
       } else {
         action = (target ? 'Focus ' + target.name : 'Attack Elder') + ' · ' + cast;
         if (f.wind) notes.push('Wind +' + f.wind * 10 + '%');

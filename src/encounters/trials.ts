@@ -13,14 +13,16 @@ export function trialJobs(id: Id): JobList<Job, Reference> {
   const well = id === 'well';
   return {
     choices: [
-      { id: 'damage', name: 'Damage', for: 'damage', description: well
+      { id: 'damage', name: well ? 'Cleave Tears' : 'Break totems', for: 'damage', description: well
         ? 'Cleave Tears. Step into green to clear high stacks.' : 'Switch to the gold marker. Keep 5 yd from allies.' },
       { id: 'tank', name: 'Tank', for: 'tank', description: well
-        ? 'Stay in melee. Clear stacks in green before Flood.' : 'Hold Elder. Defend during Wind and help break totems.' },
-      ...(!well ? [
+        ? 'Stay in melee. Cleave Tears and clear Power before Flood.' : 'Hold Elder. Defend during Wind and help break totems.' },
+      ...(well ? [
+        { id: 'boss' as const, name: 'Stay on the Well', for: 'damage' as const, description: 'Focus the Well. Use green pools to clear high Power.' },
+      ] : [
         { id: 'boss' as const, name: 'Stay on Elder', for: 'damage' as const, description: 'Keep attacking Elder. Spread for Lightning.' },
         { id: 'gather' as const, name: 'Gather Rumblers', for: 'tank' as const, description: 'Move within 5 yd of gold Rumblers. Bring them to Elder and cleave.' },
-      ] : []),
+      ]),
       { id: 'focus', name: well ? 'Cleanse practice' : 'Resurgence practice', for: 'either', description: well
         ? 'Start at 5 stacks. Kill a Tear and step into green.' : 'Start at 30%. Free the healer, then focus Fire and Wind.' },
     ],
@@ -29,7 +31,7 @@ export function trialJobs(id: Id): JobList<Job, Reference> {
       // Ours: separate the two low-totem specs (6–9%) and the tank
       // putting 37% into Rumblers from the other tanks (10–14%).
       const job = tank ? !well && logs.values[2] >= 30 ? 'gather' : 'tank'
-        : !well && logs.values[1] < 15 ? 'boss' : 'damage';
+        : logs.values[1] < (well ? 10 : 15) ? 'boss' : 'damage';
       return { job, logs };
     },
     assign: (job, usual) => ({ job, logs: usual.logs }),
@@ -45,6 +47,7 @@ type Element = typeof elements[number];
 export type Kind = Element | 'bubble' | 'rumble' | 'tear';
 interface Add { kind: Kind; unit: Unit; next: number; gathered?: boolean; slot: number }
 const power = 'powerOverwhelming';
+const pressTimes = [18, 36.3, 54.6, 75.2, 93, 111.2, 128.8, 148.2, 168.4, 186.8, 204];
 export const poolRadius = 1.65;
 export class TrialFight {
   readonly room = { radius: 38 };
@@ -66,11 +69,14 @@ export class TrialFight {
   nextCast = 0;
   nextWave = 0;
   private nextId = 510;
-  private nextStack = 0;
+  nextPower = 0;
+  // Slot zero is the trainee, 1 and 2 are the blue allies. Ours: assume
+  // all other players are safely spread and cleanse after the median duration.
+  readonly carriers: { slot: number; stacks: number; next: number; until: number }[] = [];
+  private press = 0;
   private nextSwing = 0;
   nextPress = 0;
   private nextSwell = 0;
-  private nextTick = 0;
   private healAt = 0;
   private pairs = 0;
   private wave = 0;
@@ -83,7 +89,7 @@ export class TrialFight {
     this.startAt = { x: 0, z: this.tank ? -5 : -15 };
     this.allies = [-1, 1].map(s => ({ x: s * (this.well ? 10 : 7), z: -11 }));
     this.spread = (this.well ? 8 : 5) * yd;
-    const hp = this.well ? 1120000 : 514404;
+    const hp = this.well ? 842098 : 514404;
     this.boss = { id: this.well ? 502 : 501, name: trials[id], level: 63, armor: 3731, health: hp,
       maxHealth: hp, radius: 2.6, facing: Math.PI, x: 0, z: 0, auras: new Map(), stayDead: true };
     this.bosses = [this.boss];
@@ -92,7 +98,7 @@ export class TrialFight {
   get crowded() { return this.allies.some(a => distance(a, this.c.player) < this.spread); }
   get exposed() { return this.well && this.tank && distance(this.boss, this.c.player) > 6; }
   get priority() {
-    if (this.well) return this.stacks >= 5 && !this.pools.length ? this.find('tear')?.unit : undefined;
+    if (this.well) return this.role.job === 'boss' ? this.boss : this.find('tear')?.unit;
     if (this.role.job === 'boss') return this.boss;
     if (this.role.job === 'gather') {
       const loose = this.adds.find(a => a.kind === 'rumble' && !a.gathered);
@@ -110,12 +116,12 @@ export class TrialFight {
     this.adds.length = this.pools.length = 0;
     this.over = false;
     this.phase = this.t = this.wave = this.pairs = this.wind = this.healAt = this.nextSwell = 0;
-    this.nextWave = this.well ? 9 : 14.5;
-    this.nextCast = this.well ? 23 : 9;
-    this.nextStack = 3;
+    this.nextWave = this.well ? 30.3 : 14.5;
+    this.nextCast = this.well ? 24.9 : 9;
+    this.nextPower = 13.7;
+    this.carriers.length = this.press = 0;
     this.nextSwing = 2;
-    this.nextPress = 13;
-    this.nextTick = 1;
+    this.nextPress = 18;
     b.health = b.maxHealth;
     b.facing = Math.PI;
     b.auras.clear();
@@ -136,8 +142,8 @@ export class TrialFight {
     this.boss.facing = this.tank ? Math.PI : 0;
     if (this.role.job !== 'focus') return;
     if (this.well) {
-      this.setPower(5);
-      this.nextStack = 4;
+      this.empower(5);
+      this.nextPower = 30.4;
       this.nextWave = 0;
       this.summonTears();
     } else {
@@ -281,61 +287,89 @@ export class TrialFight {
   }
   private setPower(n: number) {
     this.stacks = n;
-    if (!n) { this.c.removeAura(this.c.player, power); return; }
+    if (n === 0) { this.c.removeAura(this.c.player, power); return; }
     this.review.peak = Math.max(this.review.peak, n);
     this.c.applyAura(this.c.player, { id: power, name: 'Power Overwhelming', icon: 'spell_shadow_shadowworddominate',
       stacks: n, duration: Infinity, haste: n * 0.03, rangedHaste: n * 0.03, castHaste: n * 0.03, freeCasts: true });
   }
   private summonTears() {
-    this.nextWave += 44;
+    this.nextWave += 40.2;
     for (const x of [-4, 0, 4]) {
       const p = { x, z: x ? -2 : -4.5 };
-      if (!this.adds.some(a => distance(a.unit, p) < 1)) this.spawn('tear', 'Corrupted Tear', p, 5300, 2);
+      if (!this.adds.some(a => distance(a.unit, p) < 1)) this.spawn('tear', 'Corrupted Tear', p, 9999, 2);
+    }
+  }
+  private empower(initial: number) {
+    // Three new carriers per cast. Prefer a free trainee, never restart
+    // an existing stack sequence when the next application lands.
+    let left = 3;
+    for (let slot = 0; slot < 10 && left > 0; slot++) {
+      if (this.carriers.some(a => a.slot === slot)) continue;
+      this.carriers.push({ slot, stacks: initial, next: this.t + 3, until: slot === 0 ? Infinity : this.t + 55.9 });
+      this.pulse(slot, initial);
+      left--;
+    }
+  }
+  private pulse(slot: number, stacks: number) {
+    // 4,107 unambiguous self hits: 41 per stack, including the application.
+    if (slot === 0) {
+      this.setPower(stacks);
+      if (this.crowded) this.review.splashes++;
+      this.hurt(41 * stacks, 'Power Overwhelming');
+    } else if (slot <= this.allies.length && distance(this.allies[slot - 1], this.c.player) < this.spread) {
+      this.hurt(41 * stacks, 'Power Overwhelming');
     }
   }
   private wellTick(dt: number) {
     const c = this.c;
-    if (this.t >= this.nextWave) this.summonTears();
-    if (this.t >= this.nextStack) {
-      this.setPower(this.stacks + 1);
-      this.nextStack = this.t + 4;
-    }
-    const pool = this.pools.findIndex(p => distance(c.player, p) <= poolRadius);
-    if (this.stacks && pool >= 0) {
-      this.pools.splice(pool, 1);
-      this.review.cleanses++;
-      this.setPower(0);
-      this.nextStack = this.t + 6;
-      this.onImpact(c.player, 4, 0x66ffad);
-    }
-    if (this.t >= this.nextTick) {
-      this.nextTick++;
-      if (this.stacks) {
-        if (this.crowded) this.review.splashes++;
-        this.hurt(this.stacks * (this.crowded ? 170 : 105), 'Power Overwhelming');
+    if (this.t + 1e-7 >= this.nextWave) this.summonTears();
+    for (let i = this.carriers.length - 1; i >= 0; i--) {
+      const a = this.carriers[i];
+      if (a.until <= this.t) this.carriers.splice(i, 1);
+      else if (this.t + 1e-7 >= a.next) {
+        a.next += 3;
+        this.pulse(a.slot, ++a.stacks);
       }
     }
-    if (this.t >= this.nextCast) {
+    if (this.t + 1e-7 >= this.nextPower) {
+      this.empower(1);
+      this.nextPower += 30.4;
+    }
+    const pool = this.pools.findIndex(p => distance(c.player, p) <= poolRadius);
+    if (this.stacks > 0 && pool >= 0) {
+      this.pools.splice(pool, 1);
+      this.carriers.splice(this.carriers.findIndex(a => a.slot === 0), 1);
+      this.review.cleanses++;
+      this.setPower(0);
+      this.onImpact(c.player, 4, 0x66ffad);
+    }
+    if (this.t + 1e-7 >= this.nextCast) {
       this.nextCast += 28;
-      this.hurt(2750, 'Merciless Flood');
+      this.hurt(1522, 'Merciless Flood');
       this.onImpact(this.boss, 38, 0x469bff);
     }
-    if (this.tank && this.t >= this.nextPress) {
-      this.nextPress += 18;
-      this.hurt(3400, 'Hydraulic Press', true);
+    if (this.tank && this.t + 1e-7 >= this.nextPress) {
+      // The fourth and eighth presses slip behind other mechanics.
+      this.nextPress = pressTimes[++this.press] ?? this.nextPress + 18;
+      this.hurt(2412, 'Hydraulic Press', true);
     }
     if (this.exposed && this.t + 1e-7 >= this.nextSwell) {
-      this.nextSwell = this.t + 0.25;
-      this.hurt(880, 'Violent Swell');
+      this.nextSwell = this.t + 7.3;
+      this.hurt(1105, 'Violent Swell');
       this.review.swells++;
+    }
+    if (this.tank && !this.exposed && this.t >= this.nextSwing) {
+      this.nextSwing = this.t + c.enemySwingTime(this.boss);
+      c.enemySwingAtPlayer(this.boss, 2457);
     }
     for (const a of this.adds) {
       if (this.t >= a.next) {
         a.next += 2;
-        this.hurt(260, 'Corrupted Tear', true);
+        if (this.tank) c.enemySwingAtPlayer(a.unit, 1167);
       }
-      c.damageUnit(a.unit, dt * 410);
+      c.damageUnit(a.unit, dt * a.unit.maxHealth / 17.3);
     }
+    // Guide only. The longest kill in this pack ended at 238.7 s.
     if (this.t + 1e-7 >= 300) this.hurt(100000, 'Enrage');
   }
   update(dt: number) {
@@ -344,7 +378,7 @@ export class TrialFight {
     const c = this.c, p = c.player, b = this.boss;
     if (p.health <= 0) return this.finish(false);
     this.reap();
-    c.damageUnit(b, (this.well ? 3500 : b.maxHealth / 251.3) * dt);
+    c.damageUnit(b, b.maxHealth / (this.well ? 210.7 : 251.3) * dt);
     if (b.health <= 0) return this.finish(true);
     if (this.well) this.wellTick(dt);
     else this.elder(dt);
@@ -357,8 +391,11 @@ export class TrialFight {
       c.healPlayer(this.crowded ? 0 : heal - (this.find('bubble') ? 687 : 0));
       this.healAt = this.t + 1.5;
     } else if (this.well && this.t >= this.healAt && p.health < p.maxHealth - 150) {
-      c.healPlayer(Math.min(p.maxHealth - p.health, Math.round(p.maxHealth * (this.tank ? 0.25 : 0.22))));
-      this.healAt = this.t + 1.6;
+      // Ours: support tapers off above 20 stacks. Cleanse before the
+      // observed median peak of 32. Leaving melee costs the tank support.
+      const scale = Math.max(0, Math.min(1, (32 - this.stacks) / 12));
+      if (!this.exposed) c.healPlayer(Math.round((this.tank ? 2350 : 750) * scale));
+      this.healAt = this.t + 1.5;
     }
   }
   private finish(won: boolean) {

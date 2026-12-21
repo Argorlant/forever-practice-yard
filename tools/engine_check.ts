@@ -3248,7 +3248,9 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(f.pools.length === 2 && !f.stacks && f.review.cleanses === 1 && c.cost(strike) > 0, 'cleanse and restore costs');
     check(Math.abs(h / c.haste() - 1.15) < 0.001 && Math.abs(ch / c.castHaste() - 1.15) < 0.001, 'Power haste');
     Object.assign(c.player, f.allies[0]);
-    step(7);
+    step(29);
+    check(!f.stacks, 'no Power until the next cast');
+    step(1.5);
     check(f.stacks === 1 && f.review.splashes > 0, 'Power returns');
     f.reset();
     check(f.pools.length === 0 && !f.stacks && c.cost(strike) > 0, 'well reset');
@@ -3259,15 +3261,38 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(!f.review.swells, 'tank melee');
     c.player.z = -11;
     step(1);
-    check(f.review.swells >= 3, 'tank left melee');
+    check(f.review.swells === 1, 'tank left melee');
+    step(6.5);
+    check(f.review.swells === 2, 'Swell interval');
     f.boss.health = 0;
     step(1);
     check(f.review.won && !c.player.auras.has('powerOverwhelming'), 'victory clears aura');
   }
   {
+    const { f, c, step } = trial('well', 'boss');
+    const pulses: number[] = [];
+    c.on('hurt', h => { if (h.source === 'Power Overwhelming') pulses.push(h.amount); });
+    step(13.65);
+    check(f.carriers.length === 0, 'no early Power');
+    step(0.1);
+    check(f.carriers.length === 3 && f.stacks === 1, 'three carriers');
+    step(16.6);
+    check(f.adds.length === 3 && f.adds[0].unit.maxHealth === 9999 && f.priority === f.boss, 'first Tear wave');
+    check(pulses.slice(0, 5).join() === '41,82,123,164,205', 'per-stack Power damage');
+    step(14);
+    check(f.carriers.length === 6 && f.stacks === 11, 'staggered Power waves');
+    step(170);
+    check(f.review.won && Math.abs(f.t - 210.7) < 0.1 && f.review.tears === 15, 'idle Well kill');
+    const tears = trial('well', 'damage');
+    tears.step(70.6);
+    check(tears.f.priority?.name === 'Corrupted Tear' && tears.f.review.tears === 3, 'second Tear wave');
+    check(trialJobs('well').defaultFor('rogue', 'hemo-gs', false).job === 'boss' &&
+      trialJobs('well').defaultFor('warlock-affliction', undefined, false).job === 'damage', 'Well split');
+  }
+  {
     const { f, step } = trial('well', 'damage', false);
-    step(90);
-    check(f.over && !f.review.won && f.review.peak >= 6, 'ignoring Power wipes');
+    step(155);
+    check(f.over && !f.review.won && f.review.peak >= 25, 'ignoring Power wipes');
   }
   for (const job of ['damage', 'tank'] as const) {
     const { f, c } = trial('well', job, false);
@@ -3276,7 +3301,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
       if (job === 'damage') c.damageUnit(f.boss, 25);
       f.update(0.05);
     }
-    check(f.over && (job === 'damage' ? f.review.won : f.review.cause === 'Enrage'), job + ' full Well cycle ' + f.review.cause + ' at ' + f.t);
+    check(f.over && f.review.won && f.review.cleanses >= 3, job + ' full Well cycle ' + f.review.cause + ' at ' + f.t);
   }
   for (const job of ['damage', 'tank'] as const) {
     const { f, c } = trial('tangleclaw', job, false);

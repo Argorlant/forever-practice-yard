@@ -406,6 +406,15 @@ At 30% all four totems appear. **Resurgence practice** starts there. More pairs 
 
 The raid takes about 4:11. See [the totem and Rumbler measurements](research/trials.md).
 
+### Well of Sorrow
+
+**Power Overwhelming** gives free casts and stacking haste. Spread eight yards and watch the stack
+counter. Each new stack hurts more. Cleave Corrupted Tears or stay on the Well as assigned, then
+walk through a green pool before the next Flood. Tanks stay inside the gold ring. **Cleanse practice**
+starts at five stacks with three Tears.
+
+The raid takes about 3:31. See [the measurement per stack](research/trials.md#well-of-sorrow--20-kills).
+
 The engine is shared, so more specs plug in as data.
 
 ## Run it
