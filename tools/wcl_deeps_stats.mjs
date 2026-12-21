@@ -1,0 +1,171 @@
+// node tools/wcl_deeps_stats.mjs [boss ...] [--samples]
+// Offline. Only emit aggregate measurements, spell names and known targets.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const root = 'downloads/wcl/deeps';
+const read = file => JSON.parse(readFileSync(join(root, file), 'utf8'));
+const args = process.argv.slice(2);
+const samples = args.includes('--samples');
+const ids = ['chillhowl', 'amethrax', 'tangleclaw', 'well', 'dellynar', 'ravus', 'sonya', 'umbrinoth'];
+const current = readFileSync(join(root, 'README.md'), 'utf8').split('\n')
+  .filter(s => /^\| .* \| [\d,]+ \| \d+ \[/.test(s)).map(s => Number(s.split('|')[3].replaceAll(',', '')));
+if (current.length !== ids.length) throw Error('Check the current HP table');
+const specs = [
+  ['Warrior-Protection', 'prot'], ['Paladin-Protection', 'paladin-prot'], ['Druid-Guardian', 'druid-bear'],
+  ['Warrior-Fury', 'fury'], ['Warrior-Arms', 'arms'], ['Rogue-Combat', 'combat'], ['Rogue-Subtlety', 'subtlety'],
+  ['Rogue-Assassination', 'assassination'], ['Druid-Feral', 'druid-cat'], ['Druid-Balance', 'druid-balance'],
+  ['Hunter-Marksmanship', 'hunter-mm'], ['Hunter-BeastMastery', 'hunter-bm'], ['Hunter-Survival', 'hunter-sv'],
+  ['Mage-Arcane', 'mage-arcane'], ['Mage-Fire', 'mage-fire'], ['Mage-Frost', 'mage-frost'],
+  ['Paladin-Retribution', 'paladin-ret'], ['Priest-Shadow', 'priest-shadow'],
+  ['Shaman-Enhancement', 'shaman-enhancement'], ['Shaman-Elemental', 'shaman-elemental'],
+  ['Warlock-Affliction', 'warlock-affliction'], ['Warlock-Destruction', 'warlock-destruction'],
+  ['Warlock-Demonology', 'warlock-demonology'],
+];
+function split(id, boss) {
+  const { shares } = read(join(id, 'split.json'));
+  // Sum published rounded shares. Preserve missing targets and rounding error.
+  const groups = {
+    tangleclaw: [[boss], ['Fire Totem', 'Earth Totem', 'Water Totem', 'Wind Totem'], ['Raging Rumbler'], ['Crushing Waters']],
+    well: [[boss], ['Corrupted Tear']],
+    ravus: [['Ravus'], ['Darlissa'], ['a charmed raider']],
+    sonya: [[boss], ['Avatar of Vengeance']],
+    umbrinoth: [[boss], ['Fel Imp'], ['Enraged Felguard'], ['Felhunter']],
+  }[id] ?? [[boss]];
+  if (samples) console.log('  ' + id + ': [');
+  else console.log('Players and whole-kill %', groups.map(g => g.join('+')).join(' / '));
+  for (const [spec, key] of specs) {
+    const s = shares[spec];
+    if (!s || s.players < 5) continue;
+    const values = groups.map(names => names.reduce((sum, n) => sum + (s.targets[n] ?? 0), 0));
+    if (samples) console.log("    ['" + key + "', " + s.players + ', ' + values.join(', ') + '],');
+    else console.log(spec, s.players, ...values);
+  }
+  if (samples) console.log('  ],');
+}
+
+function range(xs) {
+  const a = xs.filter(Number.isFinite).sort((x, y) => x - y);
+  if (!a.length) return '-';
+  const q = p => +a[Math.round(p * (a.length - 1))].toFixed(2);
+  return q(.5) + ' [' + q(.1) + ', ' + q(.9) + ']';
+}
+function groups(events, key) {
+  const result = new Map();
+  for (const e of events) {
+    const k = key(e);
+    if (!result.has(k)) result.set(k, []);
+    result.get(k).push(e);
+  }
+  return result;
+}
+function bursts(events) {
+  const result = [];
+  for (const e of events) {
+    const prev = result.at(-1);
+    if (prev && e.t - prev.end < .8) { prev.n++; prev.end = e.t; }
+    else result.push({ t: e.t, end: e.t, n: 1 });
+  }
+  return result;
+}
+const landed = h => h.amount > 0 && h.hitType !== 0;
+const gaps = events => events.slice(1).map((e, i) => e.t - events[i].t);
+
+function measure(id, fights, boss) {
+  const hp = current[ids.indexOf(id)];
+  console.log('\n##', id, fights.length, 'kills, current HP', hp);
+  const stats = new Map();
+  function add(k, ...values) {
+    if (!stats.has(k)) stats.set(k, []);
+    for (const v of values) if (Number.isFinite(v)) stats.get(k).push(v);
+  }
+  const clock = new Map(), amounts = new Map();
+  const histories = new Set();
+  for (const f of fights) {
+    const enemy = new Set(f.enemies.map(e => e.name));
+    const casts = f.casts.filter(c => c.type === 'cast' && enemy.has(c.by));
+    const done = name => casts.filter(c => c.name === name);
+    const max = casts.find(c => c.by === boss && c.maxHp)?.maxHp;
+    if (!max) throw Error('No boss HP for ' + id);
+    add('Kill (s)', f.duration);
+    add('Scaled kill (s)', f.duration * hp / max);
+    for (const [by, list] of groups(casts, c => c.by)) {
+      for (const n of new Set(list.map(c => c.maxHp).filter(Number.isFinite))) histories.add(by + ' ' + n);
+    }
+    for (const [name, list] of groups(casts, c => c.name)) {
+      if (!clock.has(name)) clock.set(name, []);
+      clock.get(name).push(bursts(list));
+      for (const c of list) {
+        const start = f.casts.findLast(x => x.type === 'begincast' && x.name === name && x.by === c.by &&
+          x.byInstance === c.byInstance && x.t <= c.t && c.t - x.t < 15);
+        if (start) add(name + ' cast (s)', c.t - start.t);
+        if (['Totemic Resurgence', 'Time Stop', 'Avatar of Vengeance', 'Might of the Legion', 'Nether Tear'].includes(name))
+          add(name + ' HP %', c.hp);
+      }
+    }
+    const hits = f.hits.filter(h => enemy.has(h.by) || ['Power Overwhelming', 'Unstable Amethyst'].includes(h.name));
+    for (const [name, list] of groups(hits.filter(landed), h => (h.name === 'Melee' ? h.by + ' ' : '') + h.name + (h.tick ? ' tick' : ''))) {
+      if (!amounts.has(name)) amounts.set(name, []);
+      amounts.get(name).push(...list);
+      if (list[0].tick) for (const player of groups(list, h => h.onId).values())
+        add(name + ' spacing (s)', ...gaps(player).filter(n => n > 0 && n <= 5));
+    }
+    for (const [name, list] of groups(f.adds, a => a.name)) {
+      if (!enemy.has(name)) continue;
+      add(name + ' seen', list.length);
+      add(name + ' first to last hit (s)', ...list.map(a => a.last - a.first));
+      add(name + ' peak', Math.max(...list.map(a => list.filter(b => b.first <= a.first && b.last >= a.first).length)));
+    }
+    const pending = new Map();
+    for (const a of f.auras) {
+      if (!enemy.has(a.by) && a.name !== 'Power Overwhelming') continue;
+      const k = a.name + '|' + a.on, q = pending.get(k) ?? [];
+      if (a.type === 'applydebuff') q.push(a.t);
+      if (a.type === 'removedebuff' && q.length) add(a.name + ' duration (FIFO)', a.t - q.shift());
+      pending.set(k, q);
+    }
+    details(id, f, done, add);
+  }
+  console.log('Observed HP:', [...histories].sort().join(', '));
+  console.log('Nth completions (s), grouped within 0.8 s, x = median multiplicity');
+  for (const [name, rows] of clock) {
+    const cols = [];
+    for (let i = 0; i < 24; i++) {
+      const at = rows.map(row => row[i]).filter(Boolean);
+      if (at.length < .4 * fights.length) break;
+      const mult = at.map(e => e.n).sort((a, b) => a - b)[Math.round((at.length - 1) / 2)];
+      cols.push(range(at.map(e => e.t)) + (mult > 1 ? 'x' + mult : ''));
+    }
+    console.log(name, rows.length + '/' + fights.length, cols.join('  ') || range(rows.map(r => r[0].t)));
+  }
+  console.log('Landed hits: n, after mitigation, raw');
+  for (const [key, list] of amounts) console.log(key, list.length, range(list.map(h => h.amount)), range(list.map(h => h.raw)));
+  for (const [key, list] of stats) if (list.length) console.log(key, list.length, range(list), /count|landed|anyone/.test(key) ? 'total ' + list.reduce((a, b) => a + b, 0) : '');
+}
+
+function details(id, f, done, add) {
+  if (id === 'chillhowl') {
+    for (const c of done('Frigid Squall')) {
+      add('Squall to Smash', done('Furious Smash').find(s => s.t >= c.t)?.t - c.t);
+    }
+    add('Toss pair spacing', ...gaps(done('Snowlder Toss')).filter(g => g < 3));
+    add('Upheaval count', done('Stalagmite Upheaval').length);
+    add('Upheaval landed', f.hits.filter(h => h.name === 'Stalagmite Upheaval' && landed(h)).length);
+    add('Smash hit anyone', Number(f.hits.some(h => h.name === 'Furious Smash' && landed(h))));
+  }
+}
+
+if (samples) console.log(`// Generated by node tools/wcl_deeps_stats.mjs --samples. Non-healers with n >= 5.
+// Each row is [spec, players, ...whole-kill percentages] in review column order.
+export type LogRow = [string, number, ...number[]];
+export const samples: Record<string, LogRow[]> = {`);
+for (const id of ids) {
+  if (args.some(a => a !== '--samples') && !args.includes(id)) continue;
+  const dir = join(id, 'first-kills');
+  const fights = readdirSync(join(root, dir)).filter(n => n.endsWith('.json')).sort()
+    .map(n => read(join(dir, n))).filter(f => f.kill && f.size === 10);
+  const boss = id === 'ravus' ? 'Ravus' : fights[0].name;
+  if (!samples) measure(id, fights, boss);
+  split(id, boss);
+}
+if (samples) console.log('};');

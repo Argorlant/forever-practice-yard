@@ -379,6 +379,16 @@ animated GLB for each spider, and each import replaces only its own boss. In loc
 cave and the fallback spiders are drawn in code. See [the measurements and assumptions](research/khalith_forever.md)
 and `tools/wcl_khalith_stats.mjs` for the offline analysis.
 
+### Chillhowl
+
+Spread five yards from the blue allies. Strafe out of **both** orange circles in each Snowlder Toss pair.
+When Frigid Squall pulls you in, run past the red 20-yard ring and keep moving until Smash lands.
+Follow the boss clockwise and leave the ice. Tanks trade after two Slams. **Smash practice** starts at Squall.
+
+The raid takes about 3:08 alone. The review compares your target shares with first kills, including the
+number of players behind the reference. See [the clock and measurements](research/deeps.md).
+Run `node tools/wcl_deeps_stats.mjs` with the local pack for all eight encounters.
+
 The engine is shared, so more specs plug in as data.
 
 ## Run it

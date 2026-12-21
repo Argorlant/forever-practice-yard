@@ -2,6 +2,7 @@
 // how often, with a tip for each mistake, and your job in the raid: where your
 // damage went, in shares, beside raiders of your spec in the logs' first kills.
 // No damage numbers, as everywhere in the yard.
+import type { Reference } from '../encounters/deeps-logs';
 import type { Review, Share } from '../encounters/onyxia';
 import { prisonJobs, prisonNames, type PrisonReview } from '../encounters/prison';
 import { trialJobs, trials, type TrialReview } from '../encounters/trials';
@@ -26,6 +27,15 @@ const TARGETS: Record<Job, (keyof Share)[]> = {
 };
 
 const pct = (part: number, all: number) => (all > 0 ? Math.round((100 * part) / all) : 0);
+
+function comparison(ref: Reference | null, labels: string[], shares: number[], total: number): string {
+  if (!ref) return '';
+  const cells = (values: string[]) => values.map(v => '<td>' + v + '</td>').join('');
+  return '<table class="chances shares"><tr class="head"><td></td>' + cells(labels) + '</tr>' +
+    '<tr><td>You</td>' + cells(shares.map(v => total ? pct(v, total) + ' %' : '—')) + '</tr>' +
+    '<tr class="theirs"><td>' + ref.name + ' (n=' + ref.players + ')</td>' +
+    cells(ref.values.map(v => v + ' %')) + '</tr></table>';
+}
 
 export function showFightReview(parent: HTMLElement, r: Review | KhalithReview | DeepsReview | TrialReview | PrisonReview, again: () => void, openOptional?: () => void): void {
   if ('prison' in r) {
@@ -98,7 +108,8 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
     if (r.cause) rows.push(['Last hit', r.cause, null]);
     const task = deepsJobs(r.drill).choices.find(j => j.id === r.job)!;
     return render(parent, encounters[r.drill] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
-      task.name + ' · ' + task.description, '', ['Practice timings and damage are estimates.'], again);
+      task.name + ' · ' + task.description, comparison(r.logs, [encounters[r.drill]], [r.damage], r.damage),
+      ['20 first kills on Warcraft Logs. Tank order is a practice choice.'], again);
   }
   if ('blights' in r) return khalithReview(parent, r, again);
   // Her front is the tank's place: holding her yourself, what hits you there is no mistake.

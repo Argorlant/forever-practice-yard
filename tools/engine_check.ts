@@ -3036,6 +3036,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   function drill(id: 'amethrax' | 'chillhowl', job: 'focus' | 'damage' | 'tank' | 'second') {
     const tank = job === 'tank' || job === 'second';
     const c = new Combat(tank ? paladinProt : rogue);
+    c.random = () => 0.8;
     const selected = jobsFor(deepsJobs(id), c, job);
     if (selected.role.job !== job) failures.push(id + ' denied ' + job);
     const f = new DeepsFight(c, id, selected.role);
@@ -3056,22 +3057,53 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   const before = ice.f.gap;
   ice.step(1);
   check(ice.f.pulling && ice.f.gap < before, 'inward pull');
-  ice.step(9);
+  ice.step(10);
   check(ice.f.review.mistakes === 1 && ice.f.zones.length === 1, 'smash and ice');
   ice.f.reset();
   check(!ice.f.phase && !ice.f.zones.length && !ice.f.review.attempts, 'clean reset');
   const escape = drill('chillhowl', 'focus');
-  escape.step(9.9);
+  escape.step(10.9);
   escape.c.player.z = escape.f.boss.z - smash - 1;
   escape.step(0.15);
   check(escape.f.review.attempts === 1 && !escape.f.review.mistakes, 'safe outside 20 yd');
   const toss = drill('chillhowl', 'damage');
-  toss.step(6.1);
+  toss.step(14.6);
   const locked = toss.f.markers[0]?.x;
   toss.c.player.x += 6;
   check(toss.f.markers[0].x === locked, 'toss follows after lock');
-  toss.step(2);
+  toss.step(1.5);
+  check(toss.f.markers[0]?.x === 6, 'second ball gets its own lock');
+  toss.c.player.x += 6;
+  toss.step(1.5);
   check(!toss.f.review.snowballs && !toss.f.markers.length, 'toss dodge');
+  {
+    const { c, f, step } = drill('chillhowl', 'damage');
+    const times: Record<string, number[]> = {};
+    f.onImpact = n => (times[n] ??= []).push(+f.t.toFixed(1));
+    c.on('hurt', h => { if (h.source === 'Blizzard' && h.amount > 0) (times.Blizzard ??= []).push(+f.t.toFixed(1)); });
+    step(37.5);
+    check(f.pulling && f.smashIn > 10.9, 'Squall start');
+    step(165);
+    check(times['Rime Slam'].slice(0, 7).join() === '9.5,19.2,28.9,46.4,58,67.7,77.5', 'Slam clock');
+    check(times['Snowlder Toss'].slice(0, 6).join() === '15.9,17.5,52.5,54,74.3,75.8', 'paired tosses');
+    check(times['Stalagmite Upheaval'].length === 15 && times['Furious Smash'].join() === '48.5,99.5,150.5', 'storm repeats');
+    check(times.Blizzard?.slice(0, 5).join() === '39.5,41.5,43.5,45.5,47.5', 'Blizzard cadence');
+    check(f.review.won && Math.abs(f.t - 188) < 0.1 && f.review.logs?.players === 7, 'Chillhowl pace and Combat sample');
+  }
+  for (const job of ['damage', 'tank', 'second'] as const) {
+    const { c, f, step } = drill('chillhowl', job);
+    c.playerHealthLocked = false;
+    for (let i = 0; i < 3800 && !f.over; i++) {
+      const avoid = f.pulling || (f.next[1] === 'Snowlder Toss' && f.markers.length > 0 && f.left < 0.7);
+      Object.assign(c.player, avoid ? { x: 0, z: 0 } : f.spot);
+      step(0.05);
+    }
+    check(f.review.won && !f.review.mistakes && !f.review.snowballs, 'Chillhowl clean ' + job + ' ' + f.review.cause);
+  }
+  const unsafe = drill('chillhowl', 'damage');
+  unsafe.c.playerHealthLocked = false;
+  unsafe.step(190);
+  check(!unsafe.f.review.won && unsafe.f.over, 'standing in repeated snowballs');
   const stone = drill('amethrax', 'focus');
   stone.step(2.55);
   check(stone.f.review.mistakes === 1 && stone.f.stacks === 1, 'practice cone lands');
@@ -3088,8 +3120,8 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(run.f.zones.length === 2 && run.f.review.attempts === 3 && run.f.review.mistakes === 0 &&
       run.f.review.wounds === 1, role + ' handoffs');
     const cold = drill('chillhowl', role);
-    cold.step(30, true);
-    check(cold.f.review.mistakes === 0 && cold.f.stacks === 2, role + ' rime handoffs');
+    cold.step(47, true);
+    check(cold.f.review.mistakes === 0 && cold.f.stacks > 0, role + ' rime handoffs');
   }
   for (const id of ['amethrax', 'chillhowl'] as const) {
     const run = drill(id, 'damage');

@@ -1,5 +1,6 @@
-// Original positioning drills. Sequence and distances from the guides in research/deeps.md.
-// All schedules, HP, healing, damage, route and automatic handoffs are training parameters.
+// First-kill clocks and hits, see research/deeps.md. Ours: paths, warning
+// lengths, positional handoffs, target selection and healing.
+import { reference, type Reference } from './deeps-logs';
 import type { Combat } from '../engine/combat';
 import type { Hit, Unit } from '../engine/types';
 import type { Assignment, JobList } from './jobs';
@@ -9,8 +10,8 @@ import { raidHealth } from './raid';
 export const encounters = { chillhowl: 'Chillhowl', amethrax: 'Amethrax' };
 export type DeepsId = keyof typeof encounters;
 type Job = 'damage' | 'tank' | 'second' | 'focus';
-export type Role = Assignment<Job, null>;
-export function deepsJobs(id: DeepsId): JobList<Job, null> {
+export type Role = Assignment<Job, Reference>;
+export function deepsJobs(id: DeepsId): JobList<Job, Reference> {
   const ice = id === 'chillhowl';
   return {
     choices: [
@@ -26,13 +27,13 @@ export function deepsJobs(id: DeepsId): JobList<Job, null> {
       { id: 'focus', name: ice ? 'Smash practice' : 'Breaker practice', for: 'either',
         description: ice ? 'Start at the pull. Run out past the red ring.' : 'Start at the first cone. Dodge all three.' },
     ],
-    defaultFor: (_spec, _build, tank) => ({ job: tank ? 'tank' : 'damage', logs: null }),
-    assign: job => ({ job, logs: null }),
+    defaultFor: (spec, build, tank) => ({ job: tank ? 'tank' : 'damage', logs: reference(id, spec, build, tank) }),
+    assign: (job, usual) => ({ job, logs: usual.logs }),
   };
 }
 
-export interface DeepsReview {
-  drill: DeepsId; job: Job; won: boolean; time: number; damage: number;
+export interface DeepsReview extends Role {
+  drill: DeepsId; won: boolean; time: number; damage: number;
   attempts: number; mistakes: number; snowballs: number; crowded: number;
   ground: number; wounds: number; cause: string;
 }
@@ -40,10 +41,22 @@ export interface DeepsReview {
 type Mechanic = 'Rime Slam' | 'Snowlder Toss' | 'Stalagmite Upheaval' | 'Furious Smash'
   | 'Geode Pulse' | 'Crystal Breaker' | 'Amethyst Attunement' | 'Amethyst Expulsion';
 type Step = [at: number, name: Mechanic, warning: number, tank?: 1 | 2];
+// The pull has just one pair. After Smash two pairs straddle the slams.
+// Keep the storm on its own clock as the fourth slam can fall inside it.
 const iceSteps: Step[] = [
-  [4, 'Rime Slam', 2, 1], [8, 'Snowlder Toss', 2], [12, 'Rime Slam', 2, 1],
-  [17, 'Stalagmite Upheaval', 2], [21, 'Rime Slam', 2, 2], [25, 'Snowlder Toss', 2],
-  [29, 'Rime Slam', 2, 2], [41, 'Furious Smash', 10],
+  [9.5, 'Rime Slam', 1, 1], [11.3, 'Stalagmite Upheaval', 1.5],
+  [15.9, 'Snowlder Toss', 1.5], [17.5, 'Snowlder Toss', 1.5],
+  [19.2, 'Rime Slam', 1, 1], [21.5, 'Stalagmite Upheaval', 1.5],
+  [28.9, 'Rime Slam', 1, 2], [30.4, 'Stalagmite Upheaval', 1.5],
+  [46.4, 'Rime Slam', 1, 2], [47.6, 'Stalagmite Upheaval', 1.2], [48.5, 'Furious Smash', 1],
+];
+const afterSmash: Step[] = [
+  [4, 'Snowlder Toss', 1.5], [5.5, 'Snowlder Toss', 1.5],
+  [9.5, 'Rime Slam', 1, 1], [11, 'Stalagmite Upheaval', 1.5],
+  [19.2, 'Rime Slam', 1, 1], [20.7, 'Stalagmite Upheaval', 1.5],
+  [25.8, 'Snowlder Toss', 1.5], [27.3, 'Snowlder Toss', 1.5],
+  [29, 'Rime Slam', 1, 2], [30.5, 'Stalagmite Upheaval', 1.5],
+  [49, 'Rime Slam', 1, 2], [50.2, 'Stalagmite Upheaval', 1.2], [51, 'Furious Smash', 1],
 ];
 const stoneSteps: Step[] = [
   [5, 'Geode Pulse', 2], [12, 'Geode Pulse', 2], [17, 'Amethyst Attunement', 3],
@@ -52,7 +65,10 @@ const stoneSteps: Step[] = [
 ];
 export const yd = 0.9144;
 export const smash = 20 * yd, storm = 35 * yd, splash = 5 * yd, cone = 12 * yd;
-export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+export const distance = (a: Point, b: Point) => {
+  const dx = a.x - b.x, dz = a.z - b.z;
+  return Math.sqrt(dx * dx + dz * dz);
+};
 export interface Zone extends Point { r: number }
 function position(a: number, radius: number): Point {
   return { x: Math.sin(a) * radius, z: Math.cos(a) * radius };
@@ -64,7 +80,7 @@ export class DeepsFight {
   readonly startAt: Point;
   readonly ice: boolean;
   readonly tank: number;
-  readonly steps: Step[];
+  get steps() { return this.ice ? this.offset > 0 ? afterSmash : iceSteps : stoneSteps; }
   readonly period: number;
   readonly zones: Zone[] = [];
   readonly markers: Point[] = [];
@@ -92,10 +108,9 @@ export class DeepsFight {
 
   constructor(private c: Combat, readonly id: DeepsId, readonly role: Role) {
     this.ice = id === 'chillhowl';
-    this.steps = this.ice ? iceSteps : stoneSteps;
-    this.period = this.ice ? 48 : 54;
+    this.period = this.ice ? 51 : 54;
     this.tank = role.job === 'tank' ? 1 : role.job === 'second' ? 2 : 0;
-    const hp = this.ice ? 792000 : 891000;
+    const hp = this.ice ? 533456 : 891000;
     this.target = position(0, 28);
     this.boss = { id: this.ice ? 401 : 402, name: encounters[id], level: 63, armor: 3731,
       health: hp, maxHealth: hp, radius: 2.6, facing: 0, ...this.target, auras: new Map(), stayDead: true };
@@ -107,7 +122,10 @@ export class DeepsFight {
   get next() { return this.steps[this.index]; }
   get left() { return Math.max(0, this.offset + this.next[0] - this.t); }
   get casting() { return !!this.phase && !this.over && this.left <= this.next[2] + 1e-7; }
-  get pulling() { return this.casting && this.next[1] === 'Furious Smash'; }
+  get smashIn() { return this.offset + this.steps[this.steps.length - 1][0] - this.t; }
+  get pulling() { return this.ice && this.phase > 0 && !this.over && this.smashIn <= 11 + 1e-7; }
+  private blizzardAt = 0;
+  private snowdriftAt = 0;
   get yourTurn() { return this.tank === this.active; }
   get spot() {
     const d = this.yourTurn ? 4.8 : -5;
@@ -126,6 +144,8 @@ export class DeepsFight {
     this.stacks = this.woundUntil = this.dotTicks = 0;
     this.over = this.locked = false;
     this.nextTick = 1;
+    this.blizzardAt = 39.5;
+    this.snowdriftAt = 0;
     this.nextSwing = 2;
     this.active = 1;
     this.zones.length = this.markers.length = 0;
@@ -142,7 +162,7 @@ export class DeepsFight {
     c.target = b;
     c.applyRaid('debuff');
     raidHealth(c, !!this.tank);
-    this.review = { drill: this.id, job: this.role.job, won: false, time: 0, damage: 0,
+    this.review = { drill: this.id, ...this.role, won: false, time: 0, damage: 0,
       attempts: 0, mistakes: 0, snowballs: 0, crowded: 0, ground: 0, wounds: 0, cause: '' };
   }
   pull() {
@@ -150,8 +170,9 @@ export class DeepsFight {
     this.phase = 1;
     this.boss.facing = 0;
     if (this.role.job === 'focus') {
-      this.index = this.ice ? 7 : 3;
-      this.offset = this.next[2] - this.next[0];
+      this.index = this.ice ? iceSteps.length - 1 : 3;
+      this.offset = this.ice ? -37.5 : this.next[2] - this.next[0];
+      if (this.ice) this.blizzardAt = 2;
     }
     this.lockCast();
   }
@@ -177,7 +198,7 @@ export class DeepsFight {
     const p = this.c.player;
     p.x += Math.sin(angle) * amount;
     p.z += Math.cos(angle) * amount;
-    const ratio = Math.max(1, Math.hypot(p.x, p.z) / (this.room.radius - 1));
+    const ratio = Math.max(1, Math.sqrt(p.x * p.x + p.z * p.z) / (this.room.radius - 1));
     p.x /= ratio; p.z /= ratio;
   }
   private hurt(n: number, name: string, physical = false) {
@@ -196,18 +217,21 @@ export class DeepsFight {
       case 'Snowlder Toss':
         if (distance(p, this.markers[0]) <= splash) {
           r.snowballs++;
-          this.hurt(2900, name);
+          this.hurt(3535, name);
           this.direction = Math.atan2(p.x - b.x, p.z - b.z); this.impactSpeed = 16;
         }
         break;
       case 'Stalagmite Upheaval':
-        this.hurt(1450, name);
-        if (this.allies.some(a => distance(a, p) < splash)) { r.crowded++; this.hurt(2300, name); }
+        // 898 landed hits across 347 casts. Ours: draw one of ten players.
+        if (this.c.random() < 898 / 3470) this.hurt(1563, name);
+        if (this.allies.some(a => distance(a, p) < splash)) { r.crowded++; this.hurt(1563, name); }
         break;
       case 'Furious Smash':
         r.attempts++;
-        if (this.gap <= smash) { r.mistakes++; this.hurt(8100, name); }
+        if (this.gap <= smash) { r.mistakes++; this.hurt(2404, name); }
         this.zones.push({ x: b.x, z: b.z, r: smash });
+        this.snowdriftAt = this.t + 2;
+        this.blizzardAt = this.t + this.period - 9;
         this.moveBoss();
         break;
       case 'Geode Pulse':
@@ -223,18 +247,23 @@ export class DeepsFight {
       case 'Rime Slam': {
         const breaker = name === 'Crystal Breaker';
         // Tanks trade places rather than requiring a taunt key in every spec.
+        // Do not ask a tank to run back into Smash for a late Slam.
+        if (this.pulling) {
+          if (this.yourTurn) this.hurt(2370, name, true);
+          break;
+        }
         if (breaker || this.tank) {
           r.attempts++;
           if (!this.correct) r.mistakes++;
         }
-        if (this.yourTurn && !this.correct) this.hurt(3600, 'Missed handoff');
+        if (this.yourTurn && !this.correct) this.hurt(breaker ? 4600 : 2370, 'Missed handoff');
         if ((breaker && this.front) || (!breaker && this.yourTurn && this.correct)) {
           if (breaker) {
             this.hurt(4600 * (1 + 0.5 * this.stacks), name, true);
             this.woundUntil = this.t + 15;
             this.direction = b.facing; this.impactSpeed = 30;
-          } else this.hurt(3600 * (1 + 0.02 * this.stacks), name, true);
-          this.stacks++;
+            this.stacks++;
+          } else this.hurt(2370, name, true);
           r.wounds = Math.max(r.wounds, this.stacks);
         }
         if (tank && (breaker || this.steps.slice(this.index + 1).find(step => step[3])?.[3] !== tank)) this.active = tank === 1 ? 2 : 1;
@@ -245,7 +274,7 @@ export class DeepsFight {
     this.locked = false;
     if (++this.index === this.steps.length) {
       this.index = 0;
-      this.offset += this.period;
+      this.offset += this.ice && this.offset <= 0 ? 48.5 : this.period;
       this.active = 1;
     }
   }
@@ -254,7 +283,7 @@ export class DeepsFight {
     const c = this.c, p = c.player, b = this.boss;
     this.t += dt;
     if (p.health <= 0) return this.finish(false);
-    c.damageUnit(b, Math.min(b.health, 3300 * dt));
+    c.damageUnit(b, (this.ice ? b.maxHealth / 187.92 : 3300) * dt);
     if (b.health <= 0) return this.finish(true);
     if (this.moving) {
       const f = Math.min(1, dt * 6.4 / distance(b, this.target));
@@ -273,27 +302,38 @@ export class DeepsFight {
     const nameAtImpact = this.left < 1e-7 ? this.next[1] : null;
     if (nameAtImpact) this.resolve();
     if (this.danger) this.review.ground += dt;
+    if (this.pulling && this.t + 1e-7 >= this.blizzardAt) {
+      this.blizzardAt += 2;
+      if (this.gap <= storm) this.hurt(605, 'Blizzard');
+    }
+    if (this.ice && this.danger && this.t >= this.snowdriftAt) {
+      this.snowdriftAt = this.t + 2;
+      this.hurt(1237, 'Snowdrift');
+    }
     if (this.t + 1e-7 >= this.nextTick) {
       this.nextTick++;
       // Allow the first second to move out of a freshly dropped zone.
-      if (this.danger && !['Furious Smash', 'Amethyst Attunement', 'Amethyst Expulsion'].includes(nameAtImpact ?? '')) this.hurt(1900, this.ice ? 'Frozen ground' : 'Unstable Amethyst');
-      if (this.pulling && this.gap <= storm) this.hurt(420, 'Blizzard');
+      if (!this.ice && this.danger && nameAtImpact === null) this.hurt(1900, 'Unstable Amethyst');
       if (this.dotTicks > 0 && nameAtImpact !== 'Geode Pulse') {
         this.dotTicks--;
         this.hurt(280, 'Geode Pulse');
       }
     }
-    if (this.t >= this.nextSwing && !this.casting && !this.moving) {
+    if (this.t >= this.nextSwing && !this.casting && !this.pulling && !this.moving) {
       this.nextSwing = this.t + c.enemySwingTime(b);
       if (this.yourTurn && this.gap <= 6) {
-        c.enemySwingAtPlayer(b, 2450);
+        c.enemySwingAtPlayer(b, this.ice ? 2851 : 2450);
+        // Bitter Cold applications line up with swings. The observed Slam
+        // already includes their effect, so do not multiply it again.
+        if (this.ice) this.review.wounds = Math.max(this.review.wounds, ++this.stacks);
         if (p.health <= 0 && !this.review.cause) this.review.cause = 'Melee';
       } else this.onImpact('Swing');
     }
     if (p.health <= 0) return this.finish(false);
-    if (this.t >= this.healAt && p.health < p.maxHealth - 150) {
-      c.healPlayer(Math.min(p.maxHealth - p.health, Math.round(p.maxHealth * 0.22)));
-      this.healAt = this.t + 1.6;
+    // Ours: steady raid healing, reduced in persistent hazards.
+    if (p.health < p.maxHealth - 150 && this.t >= this.healAt) {
+      c.healPlayer(this.danger ? 350 : this.tank ? 2000 : 900);
+      this.healAt = this.t + 1.5;
     }
   }
   private finish(won: boolean) {

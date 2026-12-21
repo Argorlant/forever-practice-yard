@@ -123,7 +123,7 @@ export class DeepsView {
     this.hint.position.set(spot.x, 1.7 + Math.sin(time * 5) * 0.2, spot.z);
     if (f.over) return;
     const countdown = f.left.toFixed(1) + 's';
-    let action = !f.phase ? 'Practice timings · Hit the boss or use PULL 10' : name + '  ' + countdown;
+    let action = !f.phase ? 'First kills · Hit the boss or use PULL 10' : name + '  ' + countdown;
     let danger = false;
     const notes: string[] = [];
     if (f.tank && !f.pulling) {
@@ -133,7 +133,7 @@ export class DeepsView {
     if (f.stacks) notes.push(f.ice ? 'Bitter Cold ×' + f.stacks :
       'Jagged Wounds ×' + f.stacks + ' · ' + Math.ceil(f.woundUntil - f.t) + 's');
     if (f.pulling) {
-      action = 'Frigid Squall → Smash  ' + countdown;
+      action = 'Frigid Squall → Smash  ' + f.smashIn.toFixed(1) + 's';
       danger = f.gap <= smash;
       notes.push((danger ? 'Run out! ' : 'Hold outside! ') + (f.gap / yd).toFixed(1) + ' / 20 yd');
     } else if (f.casting && name === 'Snowlder Toss') notes.push('Leave the orange circle!');
