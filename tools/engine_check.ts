@@ -3104,21 +3104,34 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   unsafe.c.playerHealthLocked = false;
   unsafe.step(190);
   check(!unsafe.f.review.won && unsafe.f.over, 'standing in repeated snowballs');
+  for (const job of ['damage', 'tank', 'second'] as const) {
+    const { c, f, step } = drill('amethrax', job);
+    const impacts: number[] = [];
+    f.onImpact = n => { if (n !== 'Swing') impacts.push(+f.t.toFixed(1)); };
+    c.playerHealthLocked = false;
+    step(200, true);
+    check(impacts.slice(0, 9).join() === '7.8,19.9,33.3,41.3,51,60.8,63.7,72.2,84.4', 'Geode opening and repeat');
+    check(f.review.won && Math.abs(f.t - 197) < 0.2 && !f.review.mistakes, 'Amethrax clean ' + job + ' ' + f.review.cause + ' ' + f.t);
+  }
+  const danger = drill('amethrax', 'focus');
+  danger.c.playerHealthLocked = false;
+  danger.step(13);
+  check(danger.f.review.cause === 'Crystal Breaker', 'repeated frontal wipe');
   const stone = drill('amethrax', 'focus');
   stone.step(2.55);
   check(stone.f.review.mistakes === 1 && stone.f.stacks === 1, 'practice cone lands');
-  stone.step(9);
+  stone.step(9.75);
   check(stone.f.stacks === 2, 'a second frontal refreshes wounds');
-  stone.step(16, true);
+  stone.step(20.1, true);
   check(stone.f.stacks === 0, 'wounds expire');
   for (const role of ['tank', 'second'] as const) {
     const run = drill('amethrax', role);
     const events: string[] = [];
     run.f.onImpact = n => { if (n !== 'Swing') events.push(n); };
-    run.step(50, true);
+    run.step(64, true);
     check(events.join('|') === 'Geode Pulse|Geode Pulse|Amethyst Attunement|Crystal Breaker|Crystal Breaker|Crystal Breaker|Amethyst Expulsion', 'amethyst cycle');
     check(run.f.zones.length === 2 && run.f.review.attempts === 3 && run.f.review.mistakes === 0 &&
-      run.f.review.wounds === 1, role + ' handoffs');
+      run.f.review.wounds === (role === 'tank' ? 2 : 1), role + ' handoffs');
     const cold = drill('chillhowl', role);
     cold.step(47, true);
     check(cold.f.review.mistakes === 0 && cold.f.stacks > 0, role + ' rime handoffs');

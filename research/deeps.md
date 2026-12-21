@@ -47,8 +47,22 @@ A missed handoff costs a Slam. Upheaval rolls 898 landed hits / (347 casts × 10
 for crowding. Every Toss targets your last position, with 1.5 s to move. Six rim stops, 2.25 m/s
 pull, lasting ice. Healing changes from 22% every 1.6 s to 900 (tank 2,000) every 1.5 s, 350 on ice.
 
-## Amethrax
+## Amethrax · 20 kills
 
-[Method, Dec 11](https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax) describes the cast sequence, knockback, rotating tanks and the 15 s wound. [Mobalytics, Dec 15](https://mobalytics.gg/wow-forever/raids/amethrax-boss-guide) gives 50% extra breaker damage per stack. The drill uses a 90 degree cone reaching 12 yards. The gold marker shows the position for the assigned tank. Stand on the wall side for your turn, then move behind. Tank one takes breakers 1 and 3. Tank two takes 2. The training partner swaps automatically. No manual taunt or threat reset is simulated.
+[Method](https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax) gives the order, knockback
+and tank rotation. Its 15 s wound is short. [Mobalytics](https://mobalytics.gg/wow-forever/raids/amethrax-boss-guide)
+gives +50% per stack. Compare actual repeat hits within 20 s, which also reflect cooldowns.
 
-The training cycle is 54 s. Pulses at 5 and 12 s have five additional ticks each. Attunement at 17 s and Expulsion at 49 s create lasting eight-yard hazards. The construct travels clockwise along twelve rim positions. Breaker casts connect at 26, 35 and 44 s. Breaker practice starts inside the first frontal with 2.5 s to get clear.
+| Item | Before | Now and evidence |
+| --- | --- | --- |
+| HP and pace | 891,000 at 3,300/s | All kills at 857,340, current 685,872. Scaled kill 196.88 [162.72, 225.60] s |
+| Cycle | 54 s | 60.7 s. Attunement 17 → 33.3 [33.1, 35.4], Expulsion 49 → 63.7 [63.4, 64.1] |
+| Pulse | 5 and 12, 1,600 + 5 × 280 | 7.8 and 19.9, then 72.2 and 84.4 repeating. 1,206 [1,072, 1,340] + 5 × 139 [124, 155] at 1 s. Skip the extra opener near 32 in 5/20 |
+| Breaker | 26, 35, 44 for 4,600 × (1 + 0.5 × stacks) | 41.3, 51, 60.8. Pooled 5,070, fresh 4,776 [4,144, 5,506], repeat 6,262 [4,026, 7,015]. Missed handoff costs a fresh hit |
+| Jagged Wounds | 15 s | 20 [20, 20.1] from last application to removal in 61 unique-class pairs. First tank can have two |
+| Unstable / raw melee | 1,900 / 2,450 | 585 [515, 651] each second / 3,355 [3,197, 4,047] |
+
+**Ours.** Keep the 2.5 s warning for the 1 s Breaker cast. Twelve rim stops, lasting 8 yd hazards,
+90° front to 12 yd, tank one takes 1 and 3. Simulate taunts by position. Same healing as Chillhowl,
+with the reduced heal inside crystals. Both single-target jobs use build role. The logs cannot assign
+tank order. Practice starts on the first cone.

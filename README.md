@@ -389,6 +389,14 @@ The raid takes about 3:08 alone. The review compares your target shares with fir
 number of players behind the reference. See [the clock and measurements](research/deeps.md).
 Run `node tools/wcl_deeps_stats.mjs` with the local pack for all eight encounters.
 
+### Amethrax
+
+After two Pulses, follow the construct clockwise away from the crystals. Stand behind it for all three
+**Crystal Breakers** unless the gold marker sends you to the wall. The first tank takes 1 and 3, the
+second takes 2. Jagged Wounds can still be active on the third hit. **Breaker practice** opens in the cone.
+
+The raid takes about 3:17. See [the tank hits and timing](research/deeps.md#amethrax--20-kills).
+
 The engine is shared, so more specs plug in as data.
 
 ## Run it

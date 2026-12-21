@@ -59,9 +59,13 @@ const afterSmash: Step[] = [
   [49, 'Rime Slam', 1, 2], [50.2, 'Stalagmite Upheaval', 1.2], [51, 'Furious Smash', 1],
 ];
 const stoneSteps: Step[] = [
-  [5, 'Geode Pulse', 2], [12, 'Geode Pulse', 2], [17, 'Amethyst Attunement', 3],
-  [26, 'Crystal Breaker', 2.5, 1], [35, 'Crystal Breaker', 2.5, 2],
-  [44, 'Crystal Breaker', 2.5, 1], [49, 'Amethyst Expulsion', 3],
+  [7.8, 'Geode Pulse', 1.9], [19.9, 'Geode Pulse', 1.9], [33.3, 'Amethyst Attunement', 3],
+  [41.3, 'Crystal Breaker', 2.5, 1], [51, 'Crystal Breaker', 2.5, 2],
+  [60.8, 'Crystal Breaker', 2.5, 1], [63.7, 'Amethyst Expulsion', 3],
+];
+// The first two pulses are early. Later pairs follow Expulsion by 8.5 and 20.7 s.
+const afterExpulsion: Step[] = [
+  [11.5, 'Geode Pulse', 1.9], [23.7, 'Geode Pulse', 1.9], ...stoneSteps.slice(2),
 ];
 export const yd = 0.9144;
 export const smash = 20 * yd, storm = 35 * yd, splash = 5 * yd, cone = 12 * yd;
@@ -80,7 +84,8 @@ export class DeepsFight {
   readonly startAt: Point;
   readonly ice: boolean;
   readonly tank: number;
-  get steps() { return this.ice ? this.offset > 0 ? afterSmash : iceSteps : stoneSteps; }
+  get steps() { return this.ice ? this.offset > 0 ? afterSmash : iceSteps
+    : this.offset > 0 ? afterExpulsion : stoneSteps; }
   readonly period: number;
   readonly zones: Zone[] = [];
   readonly markers: Point[] = [];
@@ -95,6 +100,7 @@ export class DeepsFight {
   private offset = 0;
   private nextTick = 1;
   private dotTicks = 0;
+  private dotAt = 0;
   private route = 0;
   private nextSwing = 2;
   private healAt = 0;
@@ -108,9 +114,9 @@ export class DeepsFight {
 
   constructor(private c: Combat, readonly id: DeepsId, readonly role: Role) {
     this.ice = id === 'chillhowl';
-    this.period = this.ice ? 51 : 54;
+    this.period = this.ice ? 51 : 60.7;
     this.tank = role.job === 'tank' ? 1 : role.job === 'second' ? 2 : 0;
-    const hp = this.ice ? 533456 : 891000;
+    const hp = this.ice ? 533456 : 685872;
     this.target = position(0, 28);
     this.boss = { id: this.ice ? 401 : 402, name: encounters[id], level: 63, armor: 3731,
       health: hp, maxHealth: hp, radius: 2.6, facing: 0, ...this.target, auras: new Map(), stayDead: true };
@@ -235,7 +241,8 @@ export class DeepsFight {
         this.moveBoss();
         break;
       case 'Geode Pulse':
-        this.hurt(1600, name);
+        this.hurt(1206, name);
+        this.dotAt = this.t + 1;
         this.dotTicks = 5;
         break;
       case 'Amethyst Attunement':
@@ -256,11 +263,12 @@ export class DeepsFight {
           r.attempts++;
           if (!this.correct) r.mistakes++;
         }
-        if (this.yourTurn && !this.correct) this.hurt(breaker ? 4600 : 2370, 'Missed handoff');
+        if (this.yourTurn && !this.correct) this.hurt(breaker ? 4776 : 2370, 'Missed handoff');
         if ((breaker && this.front) || (!breaker && this.yourTurn && this.correct)) {
           if (breaker) {
-            this.hurt(4600 * (1 + 0.5 * this.stacks), name, true);
-            this.woundUntil = this.t + 15;
+            // 145 fresh and 49 repeat hits inside the observed 20 s debuff.
+            this.hurt(this.stacks > 0 ? 6262 : 4776, name, true);
+            this.woundUntil = this.t + 20;
             this.direction = b.facing; this.impactSpeed = 30;
             this.stacks++;
           } else this.hurt(2370, name, true);
@@ -283,7 +291,7 @@ export class DeepsFight {
     const c = this.c, p = c.player, b = this.boss;
     this.t += dt;
     if (p.health <= 0) return this.finish(false);
-    c.damageUnit(b, (this.ice ? b.maxHealth / 187.92 : 3300) * dt);
+    c.damageUnit(b, b.maxHealth / (this.ice ? 187.92 : 196.88) * dt);
     if (b.health <= 0) return this.finish(true);
     if (this.moving) {
       const f = Math.min(1, dt * 6.4 / distance(b, this.target));
@@ -313,16 +321,17 @@ export class DeepsFight {
     if (this.t + 1e-7 >= this.nextTick) {
       this.nextTick++;
       // Allow the first second to move out of a freshly dropped zone.
-      if (!this.ice && this.danger && nameAtImpact === null) this.hurt(1900, 'Unstable Amethyst');
-      if (this.dotTicks > 0 && nameAtImpact !== 'Geode Pulse') {
-        this.dotTicks--;
-        this.hurt(280, 'Geode Pulse');
-      }
+      if (!this.ice && this.danger && nameAtImpact === null) this.hurt(585, 'Unstable Amethyst');
+    }
+    if (this.dotTicks > 0 && this.t + 1e-7 >= this.dotAt) {
+      this.dotAt++;
+      this.dotTicks--;
+      this.hurt(139, 'Geode Pulse');
     }
     if (this.t >= this.nextSwing && !this.casting && !this.pulling && !this.moving) {
       this.nextSwing = this.t + c.enemySwingTime(b);
       if (this.yourTurn && this.gap <= 6) {
-        c.enemySwingAtPlayer(b, this.ice ? 2851 : 2450);
+        c.enemySwingAtPlayer(b, this.ice ? 2851 : 3355);
         // Bitter Cold applications line up with swings. The observed Slam
         // already includes their effect, so do not multiply it again.
         if (this.ice) this.review.wounds = Math.max(this.review.wounds, ++this.stacks);

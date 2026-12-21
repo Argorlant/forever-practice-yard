@@ -144,6 +144,22 @@ function measure(id, fights, boss) {
 }
 
 function details(id, f, done, add) {
+  if (id === 'amethrax') {
+    add('Extra opening pulse count', Number(done('Geode Pulse')[2]?.t < 34));
+    const wounds = new Map();
+    for (const a of f.auras.filter(a => a.name === 'Jagged Wounds')) {
+      if (f.players.filter(p => 'player:' + p === a.on).length !== 1) continue;
+      if (a.type === 'removedebuff') {
+        add('Wounds last application to removal', a.t - wounds.get(a.on));
+        wounds.delete(a.on);
+      } else wounds.set(a.on, a.t);
+    }
+    const recent = new Map();
+    for (const h of f.hits.filter(h => h.name === 'Crystal Breaker' && landed(h))) {
+      add(h.t - recent.get(h.onId) < 20 ? 'Breaker repeat' : 'Breaker fresh', h.amount);
+      recent.set(h.onId, h.t);
+    }
+  }
   if (id === 'chillhowl') {
     for (const c of done('Frigid Squall')) {
       add('Squall to Smash', done('Furious Smash').find(s => s.t >= c.t)?.t - c.t);
