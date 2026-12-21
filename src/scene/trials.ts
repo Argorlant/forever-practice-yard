@@ -97,7 +97,9 @@ export class TrialFigure implements EnemyView {
     } else if (shape === 'rumble') {
       piece(body, rock, wood, 0, 0.78, 0, 0.86, 0.72, 0.82);
       piece(body, gem, gold, 0, 0.92, -0.69, 0.6, 0.22, 0.16);
-      this.height = 1.6;
+      // Keep all twelve independently targetable below the totem crowns.
+      body.scale.setScalar(0.55);
+      this.height = 0.88;
     } else {
       const tint = glow(colors[shape]);
       piece(body, new T.CylinderGeometry(0.59, 0.81, 1.95, 6), wood, 0, 1, 0);

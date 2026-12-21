@@ -85,11 +85,15 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
     ];
     rows.push([well ? 'Pulses near allies' : 'Lightning bounces', String(r.splashes),
       r.splashes ? 'Stay clear of blue circles.' : null]);
+    if (r.job === 'gather') rows.push(['Rumblers gathered', r.gathered + ' / ' + r.rumblers,
+      r.gathered < r.rumblers ? 'Run within 5 yards of each gold target.' : null]);
     if (r.job === 'tank' && well) rows.push(['Swell hits', String(r.swells), r.swells ? 'Stay in melee range.' : null]);
     if (r.cause) rows.push(['Last hit', r.cause, r.cause === 'Enrage' ? 'Use Power to burn the boss faster.' : null]);
     const task = trialJobs(r.trial).choices.find(j => j.id === r.job)!;
     return render(parent, trials[r.trial] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
-      task.name + ' · ' + task.description, '', ['Simulated raid support and estimated timings.'], again);
+      task.name + ' · ' + task.description,
+      comparison(r.logs, well ? ['Well', 'Tears'] : ['Elder', 'Totems', 'Rumblers', 'Waters'], r.share, r.damage),
+      ['20 first kills on Warcraft Logs. Percentages are rounded by target.'], again);
   }
   if ('drill' in r) {
     const ice = r.drill === 'chillhowl';

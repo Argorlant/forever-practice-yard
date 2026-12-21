@@ -144,6 +144,31 @@ function measure(id, fights, boss) {
 }
 
 function details(id, f, done, add) {
+  if (id === 'tangleclaw') {
+    const res = done('Totemic Resurgence')[0].t;
+    const later = done('Summon Totem').filter(c => c.t > res);
+    add('Later wave count', Number(later.length > 0));
+    add('After Resurgence', later[0]?.t - res);
+    add('Later waves', ...gaps(later));
+    const waves = [...done('Summon Totem'), ...done('Totemic Resurgence')].sort((a, b) => a.t - b.t);
+    for (const name of ['Call of the Earth', 'Flame Nova', 'Crushing Waters']) {
+      const events = name === 'Call of the Earth' ? done(name) : bursts(f.hits.filter(h => h.name === name));
+      for (const wave of waves) {
+        const delay = events.find(e => e.t > wave.t)?.t - wave.t;
+        if (delay < 20) add(name + ' first after wave', delay);
+      }
+      add(name + ' consecutive', ...gaps(events).filter(n => n < 12));
+    }
+    const rumblers = f.hits.filter(h => h.by === 'Raging Rumbler');
+    for (const list of groups(rumblers, h => h.byInstance).values()) add('Rumbler swing', ...gaps(list));
+    const adds = f.adds.filter(a => a.name === 'Raging Rumbler');
+    add('Rumbler peak excluding last', Math.max(...adds.map(a => adds.filter(b => b.first <= a.first && b.last > a.first).length)));
+    const spans = [...groups(rumblers, h => h.byInstance).values()].map(g => [g[0].t, g.at(-1).t]);
+    add('Rumbler peak melee', Math.max(...spans.map(([t]) => spans.filter(([a, b]) => a <= t && b >= t).length)));
+    add('Rumbler instances', new Set(rumblers.map(h => h.byInstance)).size);
+    add('Rumbler per Earth', adds.length / done('Call of the Earth').length);
+    for (const c of done('Chain Lightning')) add('Chain landed', f.hits.filter(h => h.name === c.name && landed(h) && Math.abs(h.t - c.t) < 3).length);
+  }
   if (id === 'amethrax') {
     add('Extra opening pulse count', Number(done('Geode Pulse')[2]?.t < 34));
     const wounds = new Map();

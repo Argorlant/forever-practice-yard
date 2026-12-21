@@ -99,7 +99,7 @@ export class TrialView {
     if (f.over) return;
     const cast = (f.well ? 'Flood' : 'Chain Lightning') + ' ' + Math.ceil(left) + 's';
     const notes: string[] = [];
-    let action = 'Practice timings · Attack or use PULL 10';
+    let action = 'First kills · Attack or use PULL 10';
     let danger = false;
     if (f.phase) {
       if (f.well) {
@@ -113,7 +113,9 @@ export class TrialView {
         action = (target ? 'Focus ' + target.name : 'Attack Elder') + ' · ' + cast;
         if (f.wind) notes.push('Wind +' + f.wind * 10 + '%');
         if (f.phase === 2) notes.push('Resurgence');
-        else if (f.nextWave - f.t <= 5) notes.push('Totems ' + Math.ceil(f.nextWave - f.t) + 's');
+        const pack = f.adds.filter(a => a.kind === 'rumble');
+        if (pack.length) notes.push('Rumblers ' + (f.role.job === 'gather' ? pack.filter(a => a.gathered).length + '/' : '') + pack.length);
+        if (f.nextWave - f.t <= 5) notes.push('Totems ' + Math.ceil(f.nextWave - f.t) + 's');
         danger = target?.name === 'Crushing Waters';
       }
       if (f.crowded) {

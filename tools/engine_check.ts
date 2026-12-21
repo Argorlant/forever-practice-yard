@@ -3150,9 +3150,10 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
 
 {
   const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Trials: ' + msg); };
-  function trial(id: 'well' | 'tangleclaw', job: 'focus' | 'damage' | 'tank', lock = true) {
-    const c = new Combat(job === 'tank' ? paladinProt : rogue);
+  function trial(id: 'well' | 'tangleclaw', job: 'focus' | 'damage' | 'tank' | 'gather' | 'boss', lock = true) {
+    const c = new Combat(job === 'tank' || job === 'gather' ? paladinProt : rogue);
     const f = new TrialFight(c, id, jobsFor(trialJobs(id), c, job).role);
+    c.on('damage', h => f.noteDamage(h));
     check(f.role.job === job, id + ' ' + job);
     c.playerHealthLocked = lock;
     c.random = () => 0.1;
@@ -3174,16 +3175,18 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(fire.health === fire.maxHealth, 'totem splash');
     c.target = fire;
     c.deal(hit);
-    check(fire.health < fire.maxHealth, 'totem focus');
+    check(fire.maxHealth === 24444 && fire.health < fire.maxHealth && f.review.share[1] === 160, 'totem focus');
     step(5.2);
     check(f.priority?.name === 'Crushing Waters' && f.wind > 0 && f.adds.some(a => a.kind === 'rumble'), 'totem effects');
     c.target = f.priority!;
     c.damageUnit(c.target, 9999);
     step(0.1);
     check(f.review.rescues === 1 && c.target === f.boss, 'rescue');
-    c.damageUnit(f.adds.find(a => a.kind === 'Earth')!.unit, 9999);
+    const earth = f.adds.find(a => a.kind === 'Earth')!.unit;
+    check(earth.maxHealth === 19643, 'hotfixed Earth');
+    c.damageUnit(earth, earth.health);
     step(0.1);
-    check(!f.adds.some(a => a.kind === 'rumble'), 'rumblers despawn');
+    check(f.adds.some(a => a.kind === 'rumble'), 'Rumblers outlive Earth');
     Object.assign(c.player, f.allies[0]);
     step(6);
     check(f.review.splashes === 1, 'lightning spread');
@@ -3192,14 +3195,45 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   }
   {
     const { f, step } = trial('tangleclaw', 'tank');
-    step(6);
+    step(14.4);
+    check(!f.adds.length, 'no early wave');
+    step(0.2);
     const totem = f.adds[0].unit;
     check(f.adds.length === 2 && totem.health < totem.maxHealth, 'pair of totems');
     f.boss.health = 0.3 * f.boss.maxHealth;
     step(0.05);
-    check(f.adds.length === 4 && totem.health > totem.maxHealth - 25, 'resurgence refresh');
-    step(100);
+    check(f.adds.length === 4 && totem.health > totem.maxHealth - 130, 'resurgence refresh');
+    step(16.2);
+    check(f.adds.filter(a => a.kind === 'rumble').length === 12, 'Resurgence Rumbler peak');
+    step(47);
+    check(f.adds.length === 2 && f.phase === 2 && Math.abs(f.nextWave - f.t - 45.8) < 0.1, 'post-Resurgence wave');
+    step(15);
     check(f.over && f.review.won, 'elder victory');
+  }
+  {
+    const jobs = trialJobs('tangleclaw');
+    check(jobs.defaultFor('priest-shadow', undefined, false).job === 'boss' &&
+      jobs.defaultFor('warlock-affliction', undefined, false).job === 'boss' &&
+      jobs.defaultFor('paladin-prot', undefined, true).job === 'gather' &&
+      jobs.defaultFor('hunter-mm', undefined, false).job === 'damage', 'Elder spec assignments');
+    const { f, step } = trial('tangleclaw', 'boss');
+    step(15);
+    check(f.priority === f.boss && f.nextWave === 59.8 && f.nextCast === 23, 'stay on Elder');
+    step(45);
+    check(f.nextWave === 111.9, 'third pair time');
+    step(200);
+    check(f.review.won && Math.abs(f.t - 251.3) < 0.1, 'Elder first-kill pace');
+    const pack = trial('tangleclaw', 'gather', false);
+    pack.c.random = () => 0.88;
+    pack.step(18.3);
+    check(pack.f.priority?.name === 'Raging Rumbler', 'off-tank priority');
+    Object.assign(pack.c.player, { x: 5, z: 4 });
+    pack.step(240);
+    check(pack.f.review.won && pack.f.review.gathered === pack.f.review.rumblers, 'gather and survive ' + pack.f.t);
+    const idle = trial('tangleclaw', 'damage', false);
+    Object.assign(idle.c.player, idle.f.allies[0]);
+    idle.step(80);
+    check(idle.f.over && !idle.f.review.won, 'repeated chain wipe');
   }
   {
     const { f, c, step } = trial('well', 'focus');

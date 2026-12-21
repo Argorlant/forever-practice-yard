@@ -397,6 +397,15 @@ second takes 2. Jagged Wounds can still be active on the third hit. **Breaker pr
 
 The raid takes about 3:17. See [the tank hits and timing](research/deeps.md#amethrax--20-kills).
 
+### Elder Tangleclaw
+
+Keep five yards from blue allies for Chain Lightning. Follow gold to break **Crushing Waters** and
+focus totems, or stay on Elder if assigned. The main tank defends during Wind. On **Gather Rumblers**,
+move within five yards to bring each pack back for cleave. The counter tracks how many are with you.
+At 30% all four totems appear. **Resurgence practice** starts there. More pairs can follow.
+
+The raid takes about 4:11. See [the totem and Rumbler measurements](research/trials.md).
+
 The engine is shared, so more specs plug in as data.
 
 ## Run it
