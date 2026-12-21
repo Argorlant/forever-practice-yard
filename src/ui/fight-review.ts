@@ -39,7 +39,6 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
         ['Rain hits', String(l.rain), l.rain ? 'Move as soon as the orange warning appears.' : null],
         ['Time in flames', r.ground.toFixed(1) + 's', r.ground > 2 ? 'Keep walking while Chaos is active.' : null],
         ['Portal waves · adds defeated', l.waves + ' · ' + l.kills, null],
-        ['Your DPS', Math.round(r.damage / Math.max(1, r.time)).toLocaleString(), l.enraged ? 'Save cooldowns for the final 20%.' : null],
       ];
       if (r.cause) rows.push(['Last hit', r.cause, null]);
       const task = prisonJobs(r.prison).choices.find(j => j.id === r.job)!;
@@ -57,7 +56,6 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
       ['Time in pools', r.ground.toFixed(1) + 's', r.ground > 2 ? 'Move out of purple.' : null],
     ];
     if (r.burst) rows.push(['Avatar defeated in', r.burst.toFixed(1) + 's', null]);
-    rows.push(['Your DPS', Math.round(r.damage / Math.max(1, r.time)).toLocaleString(), null]);
     if (r.cause) rows.push(['Last hit', r.cause, r.cause === 'Avatar overload' ? 'Save cooldowns for the Avatar.' : null]);
     const task = prisonJobs(r.prison).choices.find(j => j.id === r.job)!;
     return render(parent, prisonNames[r.prison] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
@@ -78,7 +76,6 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
     rows.push([well ? 'Pulses near allies' : 'Lightning bounces', String(r.splashes),
       r.splashes ? 'Stay clear of blue circles.' : null]);
     if (r.job === 'tank' && well) rows.push(['Swell hits', String(r.swells), r.swells ? 'Stay in melee range.' : null]);
-    rows.push(['Your DPS', Math.round(r.damage / Math.max(1, r.time)).toLocaleString(), null]);
     if (r.cause) rows.push(['Last hit', r.cause, r.cause === 'Enrage' ? 'Use Power to burn the boss faster.' : null]);
     const task = trialJobs(r.trial).choices.find(j => j.id === r.job)!;
     return render(parent, trials[r.trial] + (r.won ? ' defeated' : ' · Wipe'), r, rows,

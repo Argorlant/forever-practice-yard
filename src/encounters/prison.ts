@@ -3,7 +3,6 @@ import type { Combat } from '../engine/combat';
 import type { Unit, Hit } from '../engine/types';
 import { unitSpeed } from '../engine/slows';
 import type { JobList, Assignment } from './jobs';
-import { tankBuild } from './jobs';
 import { raidHealth } from './raid';
 import type { Point } from './onyxia';
 import { distance, yd } from './deeps';
@@ -96,7 +95,7 @@ export abstract class PrisonFight {
   onEnd = (_r: PrisonReview) => {};
   onImpact = (_p: Point, _r: number, _color: number) => {};
   protected constructor(protected c: Combat, readonly id: PrisonId, readonly role: Role, readonly boss: Unit, private shape: Shape) {
-    this.tank = role.job === 'tank' || (id === 'umbrinoth' && tankBuild(c));
+    this.tank = role.job === 'tank';
     this.bosses = [boss];
     if (this.tank) this.startAt = pos(0, -5);
   }
@@ -228,11 +227,8 @@ export class BondFight extends PrisonFight {
     this.other.x = 15;
     this.startAt = this.tank ? pos(-15, -5) : pos(0, -19);
     this.bosses.push(this.other);
-    // All engine damage paths subtract from the very same health pool.
-    const main = this.boss;
-    Object.defineProperty(this.other, 'health', {
-      get: () => main.health, set: (n: number) => { main.health = n; }, enumerable: true,
-    });
+    this.boss.healthPartner = this.other;
+    this.other.healthPartner = this.boss;
   }
   protected setup() {
     this.charmed.clear();

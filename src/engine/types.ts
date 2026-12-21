@@ -198,6 +198,8 @@ export interface Unit {
   focusedOnly?: boolean;
   /** Encounter shield multiplier, applied before the player damage meter. */
   incomingScale?: number;
+  /** Two independently targetable enemies with one health pool. */
+  healthPartner?: Unit;
   slowable?: boolean;
 }
 

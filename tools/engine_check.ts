@@ -3213,7 +3213,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
 
 {
   const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Prison: ' + msg); };
-  function run(id: PrisonId, job: 'focus' | 'tank' | 'damage' | 'second' | 'cover', lock = true) {
+  function prisonRun(id: PrisonId, job: 'focus' | 'tank' | 'damage' | 'second' | 'cover', lock = true) {
     const c = new Combat(job === 'tank' ? paladinProt : rogue);
     c.playerHealthLocked = lock;
     c.random = () => 0.8;
@@ -3235,10 +3235,12 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     return { c, f, step, hit };
   }
   {
-    const { c, f, step, hit } = run('ravus', 'focus');
+    const { c, f, step, hit } = prisonRun('ravus', 'focus');
     if (!(f instanceof BondFight)) throw Error();
     hit(f.other, 300);
     check(f.boss.health === f.boss.maxHealth - 300 && f.boss.health === f.other.health, 'linked damage');
+    c.damageUnit(f.boss, 123);
+    check(f.other.health === f.boss.maxHealth - 423, 'linked raid damage');
     const ally = [...f.charmed.keys()][0];
     c.target = ally;
     hit(ally, 3000);
@@ -3251,12 +3253,12 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(!f.pools.length && c.targets.length === 2 && f.boss.health === f.other.maxHealth, 'reset twins');
   }
   {
-    const { f, step } = run('ravus', 'tank');
+    const { f, step } = prisonRun('ravus', 'tank');
     step(33);
     check(f.review.attempts === 1 && !f.review.good, 'unattended charm');
   }
   for (const job of ['focus', 'second', 'tank'] as const) {
-    const { c, f, step } = run('dellynar', job);
+    const { c, f, step } = prisonRun('dellynar', job);
     if (!(f instanceof OrbFight)) throw Error();
     step(job === 'focus' ? 26 : 42, () => Object.assign(c.player, f.mine ? f.spot : { x: 5, z: 3 }));
     check(f.review.attempts === 2 && f.review.good === 2, job + ' orb alternation');
@@ -3271,7 +3273,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(!c.cocooned && !f.pools.length && !f.phase, 'reset after portal');
   }
   {
-    const { c, f, step } = run('dellynar', 'focus');
+    const { c, f, step } = prisonRun('dellynar', 'focus');
     if (!(f instanceof OrbFight)) throw Error();
     step(6);
     check(!f.review.good && !f.vulnerableUntil, 'missed orb');
@@ -3280,7 +3282,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(!f.review.good && f.vulnerableUntil > f.t, 'wrong soak');
   }
   {
-    const { f, step, c } = run('sonya', 'cover', false);
+    const { f, step, c } = prisonRun('sonya', 'cover', false);
     if (!(f instanceof RavenFight)) throw Error();
     check(f.effigies.every(a => !f.blocked(a)), 'initial line of sight');
     for (const point of f.cover) {
@@ -3291,12 +3293,12 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(f.review.good === 1 && !f.over, 'survive mark');
   }
   {
-    const { f, step } = run('sonya', 'cover', false);
+    const { f, step } = prisonRun('sonya', 'cover', false);
     step(20);
     check(f.over && f.review.cause === 'Mark of the Raven', 'beam wipe');
   }
   {
-    const { c, f, step, hit } = run('sonya', 'focus');
+    const { c, f, step, hit } = prisonRun('sonya', 'focus');
     if (!(f instanceof RavenFight)) throw Error();
     const hp = f.boss.health;
     hit(f.boss, 1000);
@@ -3310,14 +3312,14 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(f.review.won, 'finish Sonya');
   }
   {
-    const { c, f, step } = run('sonya', 'tank');
+    const { c, f, step } = prisonRun('sonya', 'tank');
     step(16);
     check(c.player.z < -9 && c.moveSpeed() < 1, 'tank kick and slow');
     step(46);
     check(f.pools.length === 3 && f.review.misses >= 1, 'barrage sequence');
   }
   for (const job of ['tank', 'damage'] as const) for (const id of ['ravus', 'dellynar', 'sonya'] as const) {
-    const { c, f, step } = run(id, job, false);
+    const { c, f, step } = prisonRun(id, job, false);
     step(300, () => {
       if (f instanceof BondFight) {
         Object.assign(c.player, { x: -15, z: f.t % 30 >= 13 && f.t % 30 < 16.3 ? -22 : -6 });
@@ -3341,6 +3343,13 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
 
 {
   const check = (ok: boolean, label: string) => { if (!ok) failures.push('Umbrinoth: ' + label); };
+  {
+    const c = new Combat(paladinProt);
+    for (const job of ['tank', 'doom', 'chaos', 'wave', 'focus']) {
+      const role = jobsFor(prisonJobs('umbrinoth'), c, job).role;
+      check(new UmbrinothFight(c, role).tank === (job === 'tank'), 'tank override ' + job);
+    }
+  }
   function challenge(job: string, locked = true) {
     const c = new Combat(job === 'tank' ? paladinProt : rogue);
     c.playerHealthLocked = locked;

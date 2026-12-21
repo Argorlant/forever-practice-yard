@@ -1406,7 +1406,7 @@ export class Combat {
       }
     }
     if (!this.healthLocked && u.health > 0) {
-      u.health = Math.max(0, u.health - h.amount);
+      this.subtractHealth(u, h.amount);
       if (u.health === 0) {
         this.emit('death', u);
         if (this.target === u) this.stopAutoAttack();
@@ -1700,10 +1700,19 @@ export class Combat {
     if (p.health > 0) p.health = Math.min(p.maxHealth, p.health + amount);
   }
 
+  // Mirror both player and raid hits before death listeners or procs read HP.
+  private subtractHealth(u: Unit, amount: number): void {
+    u.health = Math.max(0, u.health - amount);
+    if (u.healthPartner) {
+      u.healthPartner.health = u.health;
+      if (u.health === 0 && this.target === u.healthPartner) this.stopAutoAttack();
+    }
+  }
+
   /** Damage from outside the player (the rest of a raid): it moves the fight on and can kill. */
   damageUnit(u: Unit, amount: number): void {
     if (u.health <= 0 || amount <= 0) return;
-    u.health = Math.max(0, u.health - amount);
+    this.subtractHealth(u, amount);
     if (u.health === 0) {
       this.emit('death', u);
       if (this.target === u) this.stopAutoAttack();
