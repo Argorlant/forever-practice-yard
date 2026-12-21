@@ -53,7 +53,8 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
       if (r.cause) rows.push(['Last hit', r.cause, null]);
       const task = prisonJobs(r.prison).choices.find(j => j.id === r.job)!;
       return render(parent, 'Umbrinoth' + (r.won ? ' defeated' : ' · Wipe'), r, rows, task.name + ' · ' + task.description,
-        '', ['Simulated raid, dispels and practice timings.'], again);
+        comparison(r.logs, ['Boss', 'Imps', 'Guard', 'Hounds'], r.share, r.damage),
+        ['15 ranked kills on Warcraft Logs. Raid support and dispels are simulated.'], again);
     }
     const duo = r.prison === 'ravus', orb = r.prison === 'dellynar';
     const rows: Row[] = [
@@ -69,7 +70,10 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
     if (r.cause) rows.push(['Last hit', r.cause, r.cause === 'Avatar overload' ? 'Save cooldowns for the Avatar.' : null]);
     const task = prisonJobs(r.prison).choices.find(j => j.id === r.job)!;
     return render(parent, prisonNames[r.prison] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
-      task.name + ' · ' + task.description, '', ['Practice timings and simulated raid support.'], again, r.prison === 'sonya' && r.won ? openOptional : undefined);
+      task.name + ' · ' + task.description,
+      comparison(r.logs, duo ? ['Ravus', 'Darlissa', 'Charmed'] : orb ? ['Songwood'] : ['Sonya', 'Avatar'], r.share, r.damage),
+      [orb ? '20 first kills. The logs do not identify orb teams by spec.' :
+        (duo ? '20' : '17') + ' first kills on Warcraft Logs. Percentages are rounded by target.'], again, r.prison === 'sonya' && r.won ? openOptional : undefined);
   }
   if ('trial' in r) {
     const well = r.trial === 'well';

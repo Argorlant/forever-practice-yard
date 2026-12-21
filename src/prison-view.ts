@@ -55,8 +55,11 @@ export class PrisonView {
         dummy = new PrisonFigure(unit, shape);
         this.root.add(dummy.root);
         this.figures.set(unit, dummy);
-        // Put the assigned raider immediately after Ravus in the Tab order.
-        if (shape === 'raider') enemies.splice(1 + Number(unit.x > 0), 0, { unit, dummy });
+        // Put each rescue immediately after its boss in the Tab order.
+        if (shape === 'raider') {
+          const i = enemies.findIndex(e => f.bosses.includes(e.unit) && e.unit.x * unit.x > 0);
+          enemies.splice(i + 1, 0, { unit, dummy });
+        }
         else enemies.push({ unit, dummy });
       }
       dummy.setSelected(unit === this.d.combat.target);

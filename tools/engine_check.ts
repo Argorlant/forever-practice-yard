@@ -3317,13 +3317,14 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
 
 {
   const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Prison: ' + msg); };
-  function prisonRun(id: PrisonId, job: 'focus' | 'tank' | 'damage' | 'second' | 'cover', lock = true) {
-    const c = new Combat(job === 'tank' ? paladinProt : rogue);
+  function prisonRun(id: PrisonId, job: 'focus' | 'tank' | 'damage' | 'second' | 'cover' | 'tankDarlissa' | 'darlissa', lock = true) {
+    const c = new Combat(job === 'tank' || job === 'tankDarlissa' ? paladinProt : rogue);
     c.playerHealthLocked = lock;
     c.random = () => 0.8;
     const role = jobsFor(prisonJobs(id), c, job).role;
     check(role.job === job, id + ' job ' + job);
     const f = id === 'ravus' ? new BondFight(c, role) : id === 'sonya' ? new RavenFight(c, role) : new OrbFight(c, role);
+    c.on('damage', h => f.noteDamage(h));
     f.reset();
     Object.assign(c.player, f.startAt);
     f.pull();
@@ -3351,15 +3352,43 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     step(0.1);
     check(f.review.good === 1 && c.target === f.boss && c.targets.length === 3, 'rescue at half');
     Object.assign(c.player, f.allies[0]);
-    step(17);
+    step(22);
     check(f.review.misses === 1 && f.review.ground > 0 && !f.charmed.size, 'unsafe mark and pool');
     f.reset();
     check(!f.pools.length && c.targets.length === 2 && f.boss.health === f.other.maxHealth, 'reset twins');
   }
   {
     const { f, step } = prisonRun('ravus', 'tank');
-    step(33);
+    step(41);
     check(f.review.attempts === 1 && !f.review.good, 'unattended charm');
+  }
+  for (const job of ['darlissa', 'tankDarlissa'] as const) {
+    const { c, f, step, hit } = prisonRun('ravus', job);
+    if (!(f instanceof BondFight)) throw Error();
+    check(c.target === f.other && f.tank === (job === 'tankDarlissa'), job + ' right side');
+    step(15.8);
+    check(!f.pools.length && f.detail.includes('Mark'), 'Bang warning');
+    step(5);
+    check(f.nova[0] > 40 && f.nova[1] === 21.3 && !f.pools.length, 'separate Novas');
+    step(1.1);
+    check(f.pools.length === 2, 'simultaneous mark drops');
+    step(3.7);
+    const ally = [...f.charmed.keys()].find(a => a.x > 0)!;
+    check(f.charmed.size === 2 && f.cues.some(q => q.sign === 'arrow' && q.x > 0), 'right charm');
+    hit(f.other, 100);
+    hit(ally, 3000);
+    c.target = ally;
+    step(0.1);
+    check(f.review.good === 1 && c.target === f.other && f.review.share.join() === '0,100,3000', 'return to Darlissa and count shares');
+  }
+  {
+    const { f, step } = prisonRun('ravus', 'damage');
+    step(220);
+    check(f.review.won && Math.abs(f.t - 216.6) < 0.1 && f.bosses.every(b => b.health === 0), 'shared idle pace');
+    check(prisonJobs('ravus').defaultFor('druid-bear', undefined, true).job === 'tankDarlissa', 'Guardian preference');
+    const idle = prisonRun('ravus', 'damage', false);
+    idle.step(50);
+    check(idle.f.over && !idle.f.review.won, 'camping discharge wipes');
   }
   for (const job of ['focus', 'second', 'tank'] as const) {
     const { c, f, step } = prisonRun('dellynar', job);
@@ -3426,7 +3455,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     const { c, f, step } = prisonRun(id, job, false);
     step(300, () => {
       if (f instanceof BondFight) {
-        Object.assign(c.player, { x: -15, z: f.t % 30 >= 13 && f.t % 30 < 16.3 ? -22 : -6 });
+        Object.assign(c.player, { x: -15, z: f.t % 30.4 >= 19 && f.t % 30.4 < 22.1 ? -22 : -6 });
         c.damageUnit([...f.charmed.keys()][0] ?? f.boss, 40);
       } else if (f instanceof OrbFight) {
         Object.assign(c.player, f.blast.length ? { x: 0, z: -16 } : f.mine ? f.spot : { x: f.boss.x + 4, z: 4 });

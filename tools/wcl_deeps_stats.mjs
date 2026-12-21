@@ -146,6 +146,22 @@ function measure(id, fights, boss) {
 }
 
 function details(id, f, done, add) {
+  if (id === 'ravus') {
+    for (const by of ['Ravus', 'Darlissa']) {
+      for (const name of ['Passion Nova', 'Ravish']) {
+        const list = done(name).filter(c => c.by === by);
+        for (let i = 0; i < 4; i++) add(by + ' ' + name + ' #' + (i + 1), list[i]?.t);
+      }
+      for (const c of done('Out With a Bang').filter(c => c.by === by)) {
+        const bang = f.hits.find(h => h.name === c.name && h.by === by && h.t > c.t);
+        if (bang && bang.t - c.t < 10) add('Mark to explosion', bang.t - c.t);
+      }
+    }
+    for (const name of ['Passion Nova', 'Ravish']) {
+      const list = done(name);
+      add(name + ' first pair offset', Math.abs(list.find(c => c.by === 'Ravus')?.t - list.find(c => c.by === 'Darlissa')?.t));
+    }
+  }
   if (id === 'well') {
     const power = 'Power Overwhelming';
     const applications = f.auras.filter(a => a.name === power && (a.type === 'applydebuff' || a.type === 'applydebuffstack'));

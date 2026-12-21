@@ -3,6 +3,7 @@ import type { Combat } from '../engine/combat';
 import type { Unit, Hit } from '../engine/types';
 import { unitSpeed } from '../engine/slows';
 import type { JobList, Assignment } from './jobs';
+import { reference, type Reference } from './deeps-logs';
 import { raidHealth } from './raid';
 import type { Point } from './onyxia';
 import { distance, yd } from './deeps';
@@ -12,9 +13,9 @@ export type PrisonId = keyof typeof prisonNames;
 export function isPrison(id: string | null): id is PrisonId {
   return id !== null && Object.prototype.hasOwnProperty.call(prisonNames, id);
 }
-type Job = 'damage' | 'tank' | 'focus' | 'second' | 'cover' | 'doom' | 'chaos' | 'wave';
-export type Role = Assignment<Job, null>;
-export function prisonJobs(id: PrisonId): JobList<Job, null> {
+type Job = 'damage' | 'tank' | 'focus' | 'second' | 'cover' | 'doom' | 'chaos' | 'wave' | 'darlissa' | 'tankDarlissa';
+export type Role = Assignment<Job, Reference>;
+export function prisonJobs(id: PrisonId): JobList<Job, Reference> {
   if (id === 'umbrinoth') return {
     choices: [
       { id: 'damage', name: 'Slash team 1', for: 'damage', description: 'Share odd slashes in gold. Leave the front for even slashes.' },
@@ -25,18 +26,22 @@ export function prisonJobs(id: PrisonId): JobList<Job, null> {
       { id: 'wave', name: 'Portal practice', for: 'either', description: 'Start at 80%. Switch to the imps and avoid their blasts.' },
       { id: 'focus', name: 'Last 20%', for: 'either', description: 'Focus the boss through the final wave. Beat Berserk.' },
     ],
-    defaultFor: (_s, _b, tank) => ({ job: tank ? 'tank' : 'damage', logs: null }),
-    assign: job => ({ job, logs: null }),
+    defaultFor: (spec, build, tank) => ({ job: tank ? 'tank' : 'damage', logs: reference(id, spec, build, tank) }),
+    assign: (job, usual) => ({ job, logs: usual.logs }),
   };
   const duo = id === 'ravus', orb = id === 'dellynar';
   return {
     choices: [
-      { id: 'damage', name: orb ? 'Orb team 1' : 'Damage', for: 'damage', description: duo
+      { id: 'damage', name: duo ? 'Ravus side' : orb ? 'Orb team 1' : 'Damage', for: 'damage', description: duo
         ? 'Drop marks away from allies. Free the gold raider at 50%.' : orb
         ? 'Stand in gold for odd orbs. Dodge even orbs.' : 'Bait ambushes, hide behind pillars and switch to the Avatar.' },
-      { id: 'tank', name: orb ? 'First tank' : 'Tank', for: 'tank', description: duo
+      { id: 'tank', name: duo ? 'Tank Ravus' : orb ? 'First tank' : 'Tank', for: 'tank', description: duo
         ? 'Tank Ravus. Prepare for Ravish and help the gold raider.' : orb
         ? 'Hold the gold endpoint for odd orbs. Trade on even orbs.' : 'Brace for kicks. Hide from the beams and pick up the Avatar.' },
+      ...(duo ? [
+        { id: 'darlissa' as const, name: 'Darlissa side', for: 'damage' as const, description: 'Attack Darlissa. Free her gold raider and drop marks away from allies.' },
+        { id: 'tankDarlissa' as const, name: 'Tank Darlissa', for: 'tank' as const, description: 'Hold Darlissa. Defend for Ravish and free her gold raider.' },
+      ] : []),
       ...(orb ? [{ id: 'second' as const, name: 'Orb team 2', for: 'either' as const,
         description: 'Avoid the first orb. Stand in gold for even orbs.' }] : []),
       { id: 'focus', name: duo ? 'Charm practice' : orb ? 'Orb practice' : 'Avatar practice', for: 'either', description: duo
@@ -45,12 +50,17 @@ export function prisonJobs(id: PrisonId): JobList<Job, null> {
       ...(id === 'sonya' ? [{ id: 'cover' as const, name: 'Raven practice', for: 'either' as const,
         description: 'Move into gold behind a pillar until both beams break.' }] : []),
     ],
-    defaultFor: (_spec, _build, tank) => ({ job: tank ? 'tank' : 'damage', logs: null }),
-    assign: job => ({ job, logs: null }),
+    defaultFor: (spec, build, tank) => {
+      const logs = reference(id, spec, build, tank);
+      // Ours: send each spec to its larger whole-fight share.
+      const right = duo && logs.values[1] > logs.values[0];
+      return { job: tank ? right ? 'tankDarlissa' : 'tank' : right ? 'darlissa' : 'damage', logs };
+    },
+    assign: (job, usual) => ({ job, logs: usual.logs }),
   };
 }
-export interface PrisonReview {
-  prison: PrisonId; job: Job; won: boolean; time: number; damage: number; cause: string;
+export interface PrisonReview extends Role {
+  prison: PrisonId; share: number[]; won: boolean; time: number; damage: number; cause: string;
   legion?: { marks: number; cleared: number; rain: number; waves: number; kills: number; enraged: boolean };
   good: number; attempts: number; misses: number; ground: number; burst: number;
 }
@@ -95,13 +105,14 @@ export abstract class PrisonFight {
   onEnd = (_r: PrisonReview) => {};
   onImpact = (_p: Point, _r: number, _color: number) => {};
   protected constructor(protected c: Combat, readonly id: PrisonId, readonly role: Role, readonly boss: Unit, private shape: Shape) {
-    this.tank = role.job === 'tank';
+    this.tank = role.job === 'tank' || role.job === 'tankDarlissa';
     this.bosses = [boss];
     if (this.tank) this.startAt = pos(0, -5);
   }
   get obstacles() {
     return [...this.pillars, ...this.bosses.filter(b => b.health > 0).map(b => ({ x: b.x, z: b.z, r: 1.65 }))];
   }
+  get assignedBoss() { return this.boss; }
   protected get player() { return this.c.player; }
   protected add(unit: Unit, shape: Shape) {
     this.figures.push({ unit, shape });
@@ -110,7 +121,7 @@ export abstract class PrisonFight {
   protected remove(unit: Unit) {
     this.figures.splice(this.figures.findIndex(a => a.unit === unit), 1);
     this.c.targets = this.c.targets.filter(u => u !== unit);
-    if (this.c.target === unit) { this.c.stopAutoAttack(); this.c.target = this.boss; }
+    if (this.c.target === unit) { this.c.stopAutoAttack(); this.c.target = this.assignedBoss; }
     unit.health = 0;
   }
   protected cue(sign: Sign, p: Point, r: number, color: number, end?: Point) {
@@ -141,8 +152,8 @@ export abstract class PrisonFight {
       b.facing = this.tank ? Math.PI : 0;
     }
     this.add(this.boss, this.shape);
-    c.target = this.boss;
-    this.review = { prison: this.id, job: this.role.job, won: false, time: 0, cause: '', damage: 0,
+    c.target = this.assignedBoss;
+    this.review = { prison: this.id, ...this.role, share: (this.role.logs?.values ?? []).map(() => 0), won: false, time: 0, cause: '', damage: 0,
       good: 0, attempts: 0, misses: 0, ground: 0, burst: 0 };
     this.setup();
     c.applyRaid('debuff');
@@ -156,7 +167,13 @@ export abstract class PrisonFight {
     this.refresh();
   }
   noteDamage(h: Hit) {
-    if (this.phase && !this.over && h.amount > 0) this.review.damage += h.amount;
+    if (!this.phase || this.over || h.amount <= 0) return;
+    this.review.damage += h.amount;
+    const index = this.column(h.target);
+    if (index >= 0 && index < this.review.share.length) this.review.share[index] += h.amount;
+  }
+  protected column(u: Unit): number {
+    return u === this.boss ? 0 : 1;
   }
   private get standingInPool() {
     return this.pools.some(p => this.t >= (p.starts ?? 0) && distance(p, this.player) <= p.r);
@@ -191,14 +208,17 @@ export abstract class PrisonFight {
       this.review.ground += dt;
       if (this.t >= this.poolTick) {
         this.poolTick = this.t + (this.id === 'dellynar' ? 0.5 : 1);
-        this.hurt(this.id === 'ravus' ? 859 : this.id === 'sonya' ? 469 : 625, 'Standing in a pool');
+        if (this.id === 'ravus') this.hurt(651, 'Wicked Discharge');
+        else this.hurt(this.id === 'sonya' ? 469 : 625, 'Standing in a pool');
       }
     }
     const p = this.player;
     if (p.health <= 0) return this.finish(false);
     if (!this.c.cocooned && this.t >= this.nextHeal && p.health < p.maxHealth - 100) {
-      this.c.healPlayer(Math.round(p.maxHealth * (this.tank ? 0.27 : 0.22)));
-      this.nextHeal = this.t + 1.55;
+      // Ours: a healer cannot keep up with a player camping a pool.
+      if (this.id === 'ravus') this.c.healPlayer(this.standingInPool ? 200 : this.tank ? 1900 : 950);
+      else this.c.healPlayer(Math.round(p.maxHealth * (this.tank ? 0.27 : 0.22)));
+      this.nextHeal = this.t + (this.id === 'ravus' ? 1.5 : 1.55);
     }
     this.refresh();
   }
@@ -213,19 +233,22 @@ export abstract class PrisonFight {
 }
 
 export class BondFight extends PrisonFight {
-  readonly other = enemy(602, 'Darlissa', 584000);
+  readonly other = enemy(602, 'Darlissa', 582991);
   readonly allies = [pos(-15, -4), pos(15, -4)];
   readonly charmed = new Map<Unit, Unit>();
   private bang = 0;
-  private nova = 0;
+  readonly nova = [0, 0];
+  private swing = 0;
+  get assignedBoss() { return this.role.job === 'darlissa' || this.role.job === 'tankDarlissa' ? this.other : this.boss; }
+  protected column(u: Unit) { return u === this.boss ? 0 : u === this.other ? 1 : 2; }
   private charm = 0;
   private ravish = 0;
   private nextId = 620;
   constructor(c: Combat, role: Role) {
-    super(c, 'ravus', role, enemy(601, 'Ravus', 584000), 'sun');
+    super(c, 'ravus', role, enemy(601, 'Ravus', 582991), 'sun');
     this.boss.x = -15;
     this.other.x = 15;
-    this.startAt = this.tank ? pos(-15, -5) : pos(0, -19);
+    this.startAt = pos(this.assignedBoss.x, this.tank ? -5 : -15);
     this.bosses.push(this.other);
     this.boss.healthPartner = this.other;
     this.other.healthPartner = this.boss;
@@ -233,17 +256,20 @@ export class BondFight extends PrisonFight {
   protected setup() {
     this.charmed.clear();
     this.add(this.other, 'moon');
-    this.bang = 16;
-    this.nova = 20;
-    this.charm = 20;
-    this.ravish = 13;
+    this.nextId = 620;
+    this.bang = 15.8 + 6;
+    this.nova[0] = 20.6;
+    this.nova[1] = 21.3;
+    this.charm = 25.5;
+    this.ravish = this.assignedBoss === this.boss ? 13.3 : 14.2;
+    this.swing = 2;
     if (this.role.job === 'focus') this.startAt = pos(-9, -28);
   }
   protected begin() {
     if (this.role.job === 'focus') { this.charm = 0; this.summon(); }
   }
   private summon() {
-    this.charm += 40;
+    this.charm += 40.2;
     for (const b of this.bosses) {
       const ally = enemy(this.nextId++, b === this.boss ? 'Ravus Reverer' : 'Darlissa Devotee', 6000, 0.83);
       Object.assign(ally, pos(b.x * 0.57, -24), { slowable: true, level: 60, armor: 500 });
@@ -253,11 +279,13 @@ export class BondFight extends PrisonFight {
   }
   private get isolated() { return this.allies.every(a => distance(a, this.player) >= 15 * yd); }
   protected tick(dt: number) {
-    this.c.damageUnit(this.boss, dt * 2160);
+    this.c.damageUnit(this.boss, dt * this.boss.maxHealth / 216.6);
     if (this.t >= this.charm) this.summon();
     for (const [a, b] of this.charmed) {
-      const ours = b === this.boss;
-      this.c.damageUnit(a, (ours ? this.tank ? 315 : 155 : 520) * dt);
+      const ours = b === this.assignedBoss;
+      // Ours: the other side reaches half in the logged 12.5 s. Leave
+      // a little work on this side so a slow or a few hits can save it.
+      this.c.damageUnit(a, (ours ? 155 : 3000 / 12.5) * dt);
       const saved = a.health <= a.maxHealth / 2;
       const gap = distance(a, b);
       if (saved || gap <= 15 * yd) {
@@ -269,47 +297,55 @@ export class BondFight extends PrisonFight {
         this.onImpact(a, 2, saved ? green : danger);
         this.charmed.delete(a);
         this.remove(a);
-      } else Object.assign(a, lerp(a, b, Math.min(1, dt * 1.35 * unitSpeed(this.c, a) / gap)));
+      } else Object.assign(a, lerp(a, b, Math.min(1, dt * 0.83 * unitSpeed(this.c, a) / gap)));
     }
     if (this.t >= this.bang) {
-      this.bang += 30;
+      this.bang += 30.4;
       if (!this.isolated) this.review.misses++;
-      this.hurt(this.isolated ? 2000 : 4100, 'Out With a Bang');
+      // Ours: represent hitting a nearby ally with a second logged hit.
+      this.hurt(this.isolated ? 1823 : 3646, 'Out With a Bang');
       this.onImpact(this.player, 15 * yd, danger);
       this.pools.push({ ...copy(this.player), r: 3.4, until: Infinity });
+      // The second simultaneous mark is carried to the opposite wall.
+      this.pools.push({ x: -this.assignedBoss.x, z: 22, r: 3.4, until: Infinity });
     }
-    if (this.t >= this.nova) {
-      this.nova += 20;
-      for (const b of this.bosses) {
-        this.onImpact(b, 30 * yd, purple);
-        if (distance(b, this.player) <= 30 * yd) this.hurt(2000, 'Passion Nova');
-      }
+    for (let i = 0; i < this.bosses.length; i++) {
+      if (this.t + 1e-7 < this.nova[i]) continue;
+      this.nova[i] += 20.5;
+      const b = this.bosses[i];
+      this.onImpact(b, 30 * yd, purple);
+      if (distance(b, this.player) <= 30 * yd) this.hurt(985, 'Passion Nova');
     }
     if (this.t >= this.ravish) {
-      this.ravish += 13;
-      if (this.tank) this.hurt(6350 * (1 - this.c.playerArmorReduction()), 'Ravish', true);
+      this.ravish += 13.4;
+      if (this.tank) this.hurt(2623, 'Ravish', true);
+    }
+    if (this.tank && this.t >= this.swing && distance(this.player, this.assignedBoss) <= 6) {
+      this.swing = this.t + this.c.enemySwingTime(this.assignedBoss);
+      this.c.enemySwingAtPlayer(this.assignedBoss, this.assignedBoss === this.boss ? 1909 : 1887);
     }
   }
   protected draw() {
     for (const a of this.allies) this.cue('friend', a, 0.65, blue);
     this.cue('beam', this.boss, 0.055, gold, this.other);
-    const raider = [...this.charmed.keys()].find(a => this.charmed.get(a) === this.boss);
+    const raider = [...this.charmed.keys()].find(a => this.charmed.get(a) === this.assignedBoss);
     if (raider) {
       this.cue('arrow', raider, 1.5, gold);
-      this.cue('ring', this.boss, 15 * yd, danger);
-      this.cue('beam', raider, 0.09, danger, this.boss);
+      this.cue('ring', this.assignedBoss, 15 * yd, danger);
+      this.cue('beam', raider, 0.09, danger, this.assignedBoss);
     }
-    this.title = raider ? 'Free gold raider · ' + Math.ceil(raider.health / 60) + '% → 50%' : 'Shared HP · Charm ' + time(this.charm - this.t);
-    this.detail = 'Nova ' + time(this.nova - this.t);
+    this.title = raider ? 'Free gold raider · ' + Math.ceil(raider.health / 60) + '% → 50%' : this.assignedBoss.name + ' · Charm ' + time(this.charm - this.t);
+    const nova = Math.min(this.nova[0], this.nova[1]);
+    this.detail = 'Nova ' + time(nova - this.t);
     if (this.tank && this.ravish - this.t < 3) this.detail = 'Defend · Ravish ' + time(this.ravish - this.t);
-    if (this.nova - this.t <= 3) {
+    if (nova - this.t <= 2) {
       for (const b of this.bosses) this.cue('ring', b, 30 * yd, purple);
       if (this.bosses.every(b => distance(b, this.player) < 30 * yd)) {
         this.detail = 'Double Nova! Move to one side';
         this.danger = true;
       }
     }
-    if (this.bang - this.t <= 6) {
+    if (this.bang - this.t <= 6 + 1e-7) {
       this.cue('ring', this.player, 15 * yd, this.isolated ? green : danger);
       this.detail = (this.isolated ? 'Clear · Drop mark ' : 'Run out! Mark ') + time(this.bang - this.t);
       this.danger = !this.isolated;

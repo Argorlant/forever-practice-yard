@@ -1,14 +1,30 @@
-# Vord'anaar Prison solo drills
+# Vord'anaar Prison · first kills
 
-The names in the encounter selector identify the mechanics being practiced. The moving targets are original geometric constructs. The exercises use the simulator's own abilities, collisions, incoming damage, target switching and class rules. A timed script stands in for other players. Positions, raid assistance, health, telegraphs and damage are tuned for solo practice. This is not a combat log replay.
+See [method and sample selection](deeps.md). Run `node tools/wcl_deeps_stats.mjs ravus dellynar sonya`.
+Use whole-kill percentages even in a short drill, with the same spec baseline after a job change.
 
-## Ravus and Darlissa
+## Ravus and Darlissa · 20 kills
 
-[Encounter reference](https://umbralmarket.com/forever/guides/barrow-deeps/ravus-and-darlissa)
+[Guide](https://umbralmarket.com/forever/guides/barrow-deeps/ravus-and-darlissa) for the shared pool,
+30 yd novas, 15 yd isolation, charm slows and 50% rescue threshold. Raw Nova is 1,191 [1,191, 1,191].
+Time the two bosses separately. Pooling casts would mix one boss's recurrence with their short offsets.
 
-Both targets draw from one pool of 584,000 health. They are parked 30 metres apart. The trainee handles the Ravus side. Moving between bosses can expose the player to both 30-yard novas. Every 30 seconds a six-second warning precedes an explosion and a persistent purple pool. The exercise always assigns the trainee a mark. Drop it 15 yards away from blue allies and immediately move.
+| Item | Before | Now and evidence |
+| --- | --- | --- |
+| Shared HP | 584,000 at 2,160/s | 971,652 → 582,991, scaled kill 216.6 [181.6, 264.5] s |
+| Bang | explode at 16 then +30 for 2,000 or 4,100 | Two marks 15.8 [15.5, 16.1], +30.4. Explosion +6 [6, 6.1], 1,823 [1,823, 2,049]. Double near allies (**ours**) |
+| Discharge | 859 each second | 651 [569, 813] every 1 s. Observed exposure 1.3 [0.4, 2.4] s |
+| Attraction | 20 then +40 | 25.5 [25.2, 25.9], +40.2. Two victims, duration 12.5 [8.4, 19] |
+| Nova | simultaneous 20 then +20, 2,000 | Ravus 20.6 [18.8, 22.3], Darlissa 21.3 [19.2, 22.7], +20.5. 985 [833, 1,191] after mitigation, 2 s cast |
+| Ravish | 13 then +13, 6,350 before armor | 13.3 [11.1, 14.9] / 14.2 [11.8, 14.9], +13.4. 2,623 [2,161, 3,265] after armor |
+| Raw melee | absent | 1,909 [1,562, 2,593] / 1,887 [1,543, 3,132] |
 
-Charm practice starts with two moving targets. The raid handles the second. Select the gold raider, apply a supported slow and bring them down to 50% before they come within 15 yards of Ravus. An escaped raider costs player health instead of permanently removing a raid member. Tanks receive armor-adjusted Ravish strikes. The second tank is simulated.
+**Ours.** Pick the larger share. Guardian defaults right, all other eligible specs left. Each side
+changes initial target, facing, raider, rescue return and tank attacks. Charm practice still starts
+immediately on Ravus. Park bosses 30 m apart. Always mark the trainee and a raider on the far side.
+Use 6,000 proxy raider HP. Other side assistance 520 → 240/s for a 12.5 s rescue. Assigned 155/s
+for both roles (tank previously 315), speed 1.35 → 0.83 m/s, failed rescue costs 3,750. Heal
+950 (tank 1,900) every 1.5 s, 200 in pools, previously 22/27% per 1.55 s.
 
 ## Del'lynar Songwood
 

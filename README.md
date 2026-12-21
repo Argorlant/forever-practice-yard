@@ -415,6 +415,15 @@ starts at five stacks with three Tears.
 
 The raid takes about 3:31. See [the measurement per stack](research/trials.md#well-of-sorrow--20-kills).
 
+### Ravus and Darlissa
+
+The two bosses share health. Stay on your assigned side to avoid double Novas. When marked, move
+15 yards away from blue allies within six seconds and leave the purple pool. Select the gold raider,
+slow them and bring them to 50% before they reach the boss. **Charm practice** starts with a rescue.
+Both tanks can choose either side and should defend for Ravish.
+
+The raid takes about 3:37. See [the two clocks](research/prison.md#ravus-and-darlissa--20-kills).
+
 The engine is shared, so more specs plug in as data.
 
 ## Run it
