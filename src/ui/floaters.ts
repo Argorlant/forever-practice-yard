@@ -60,6 +60,12 @@ export class Floaters {
     if (this.live.length > 40) this.live.shift()!.el.remove();
   }
 
+  clear(): void {
+    this.live.forEach(f => f.el.remove());
+    this.live.length = 0;
+    this.stack = this.lastSpawn = 0;
+  }
+
   update(): void {
     const now = performance.now();
     const w = this.layer.clientWidth, hgt = this.layer.clientHeight;

@@ -163,6 +163,9 @@ export class Controls {
     this.syncButtons(e);
   }
 
+  /** Start a new encounter at its intended zoom, still respecting wall clearance. */
+  snapZoom(): void { this.camRoom = this.camDist; }
+
   resetMotion(): void {
     this.thrown.left = this.fear.left = this.vy = 0;
     this.immobilized = false;

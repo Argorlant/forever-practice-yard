@@ -158,6 +158,7 @@ export interface Aura {
   spellPower?: number;
   /** On the player: cost multiplier; each ability that costs something spends a stack (Eureka!). */
   costMult?: number;
+  freeCasts?: boolean;
   /** On the player: extra spell crit in percentage points (Moonkin Aura). */
   spellCrit?: number;
   /** On the player: armor multiplier (a druid's Enrage lowers it). */
@@ -193,6 +194,10 @@ export interface Unit {
   altitude?: number;
   /** An encounter's unit stays dead (the practice dummies stand up again). */
   stayDead?: boolean;
+  /** Only the selected target takes direct damage from this hit. */
+  focusedOnly?: boolean;
+  /** Encounter shield multiplier, applied before the player damage meter. */
+  incomingScale?: number;
   slowable?: boolean;
 }
 

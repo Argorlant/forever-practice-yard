@@ -222,9 +222,11 @@ export class Combat {
   /** Feared until then (Bellowing Roar): no abilities, no auto attacks. */
   fearedUntil = -Infinity;
   cocooned = false;
+  private encasedBy = 'Coiled Gallows';
 
   /** Encased until the raid breaks the cocoon, even if a cast was queued. */
-  encase(): void {
+  encase(reason = 'Coiled Gallows'): void {
+    this.encasedBy = reason;
     this.cocooned = true;
     this.cancelCast();
     this.stopChannel();
@@ -540,7 +542,13 @@ export class Combat {
   // -------------------------------------------------------------- abilities
   ability(id: string): Ability | undefined { return this.abilitiesById.get(id); }
 
+  private get freeCasts() {
+    for (const aura of this.player.auras.values()) if (aura.freeCasts) return true;
+    return false;
+  }
+
   cost(a: Ability): number {
+    if (this.freeCasts) return 0;
     // Locked mana: a caster's spells are free.
     if (this.manaLocked && this.spec.resource === 'mana') return 0;
     if (!a.cost) return 0;
@@ -665,7 +673,7 @@ export class Combat {
 
   /** Why the ability cannot be used now, or null. Ignores the GCD. */
   blocker(a: Ability, u: Unit | null = this.target): string | null {
-    if (this.cocooned) return 'Coiled Gallows';
+    if (this.cocooned) return this.encasedBy;
     if (this.t < this.fearedUntil) return UI.fleeing;
     if (this.cooldownLeft(a.id).left > 0) return UI.notReady;
     if (a.race && !a.race.includes(this.race.split('-')[0])) return UI.wrongRace;
@@ -681,7 +689,7 @@ export class Combat {
     const r = a.requirements?.(this, u);
     if (r) return r;
     if (this.cost(a) > this.player.resource) return UI.notEnough(this.spec.resource);
-    if (a.manaCost && !this.manaLocked && a.manaCost(this) > this.player.mana) return UI.notEnough('mana');
+    if (a.manaCost && !this.manaLocked && !this.freeCasts && a.manaCost(this) > this.player.mana) return UI.notEnough('mana');
     return null;
   }
 
@@ -689,7 +697,7 @@ export class Combat {
   use(id: string): boolean {
     const a = this.ability(id);
     if (!a) return false;
-    if (this.cocooned) { this.emit('error', 'Coiled Gallows'); return false; }
+    if (this.cocooned) { this.emit('error', this.encasedBy); return false; }
     const p = this.player;
     if (a.onNextSwing) return this.queueSwing(a);
     if (this.casting && a.gcd > 0) {
@@ -729,7 +737,7 @@ export class Combat {
     this.costPaid = this.cost(a);
     p.resource -= this.costPaid;
     if (this.costPaid > 0 && this.spec.resource === 'mana') this.lastSpend = this.t;
-    if (a.manaCost && !this.manaLocked) p.mana -= a.manaCost(this);
+    if (a.manaCost && !this.manaLocked && !this.freeCasts) p.mana -= a.manaCost(this);
     if (a.gcd > 0) { p.gcdStart = this.t; p.gcdEnd = this.t + this.gcdOf(a); }
     const cd = typeof a.cooldown === 'function' ? a.cooldown(this) : a.cooldown;
     if (cd) this.startCooldown(a.id, cd);
@@ -772,7 +780,7 @@ export class Combat {
     this.costPaid = this.cost(a);
     this.player.resource -= this.costPaid;
     if (this.costPaid > 0 && this.spec.resource === 'mana') this.lastSpend = this.t;
-    if (a.manaCost && !this.manaLocked) this.player.mana -= a.manaCost(this);
+    if (a.manaCost && !this.manaLocked && !this.freeCasts) this.player.mana -= a.manaCost(this);
     const cd = typeof a.cooldown === 'function' ? a.cooldown(this) : a.cooldown;
     if (cd) this.startCooldown(a.id, cd);
     this.breakStealth();
@@ -1367,8 +1375,10 @@ export class Combat {
 
   deal(h: Hit): void {
     const u = h.target;
+    if (u.focusedOnly && u !== this.target && !h.periodic) return;
     // Magic damage taken debuffs (Curse of the Elements) apply to every non-physical hit.
     if (h.school !== 'physical' && h.amount > 0 && !h.final) h.amount = Math.round(h.amount * this.schoolTaken(u, h.school));
+    if (u.incomingScale !== undefined && u.incomingScale !== 1) h.amount = Math.round(h.amount * u.incomingScale);
     // Damage keeps you in combat but does not break stealth by itself: your
     // own bleeds and poisons tick on after Vanish. Attacking breaks it.
     this.player.inCombat = true;
@@ -1740,7 +1750,7 @@ export class Combat {
       ability: a,
       cost,
       cooldown: cd.left > gcd.left ? cd : gcd,
-      noResource: cost > p.resource || (!!a.manaCost && !this.manaLocked && a.manaCost(this) > p.mana),
+      noResource: cost > p.resource || (!!a.manaCost && !this.manaLocked && !this.freeCasts && a.manaCost(this) > p.mana),
       outOfRange: a.target === 'enemy' && !!a.range && !!u && !this.inRange(u, a.range),
       usable: a.usable ? a.usable(this) : true,
       highlight: (a.highlight?.(this) ?? false) || this.queuedSwing === a.id,

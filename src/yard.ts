@@ -19,6 +19,13 @@ import { OnyxiaFight, type Review } from './encounters/onyxia';
 import { KhalithFight, type KhalithReview } from './encounters/khalith';
 import { jobsFor, tankBuild } from './encounters/jobs';
 import { khalithJobs } from './encounters/khalith-jobs';
+import { DeepsFight, deepsJobs, type DeepsReview } from './encounters/deeps';
+import { UmbrinothFight } from './encounters/umbrinoth';
+import { PrisonFight, isPrison, prisonFight, prisonJobs, type PrisonReview } from './encounters/prison';
+import { PrisonView } from './prison-view';
+import { TrialFight, trialJobs, type TrialReview } from './encounters/trials';
+import { TrialView } from './trials-view';
+import { DeepsView } from './deeps-view';
 import { KhalithView } from './khalith-view';
 import { onyxiaJobs } from './encounters/onyxia-jobs';
 import { OnyxiaView, type ViewDeps } from './encounter-view';
@@ -320,7 +327,13 @@ for (const [kind, slot] of Object.entries(ownForms) as [DruidForm, OwnModel][]) 
 const groundY = (x: number, z: number, y = 0) => place?.groundAt(x, z, y) ?? 0;
 controls.ground = groundY;
 controls.canStep = (x, z, y, toX, toZ) => place?.canStep(x, z, y, toX, toZ) ?? true;
-controls.clearance = (from, dir, far) => place?.clearance(from, dir, far) ?? far;
+controls.clearance = (from, dir, far) => {
+  if (!(fight instanceof DeepsFight) && !(fight instanceof TrialFight) && !(fight instanceof PrisonFight)) return place?.clearance(from, dir, far) ?? far;
+  // Keep the third-person camera inside the crystal pillars, even with the tank at the wall.
+  const a = dir.x ** 2 + dir.z ** 2, b = from.x * dir.x + from.z * dir.z;
+  const c = from.x ** 2 + from.z ** 2 - 42 ** 2;
+  return a < 1e-6 ? far : Math.min(far, (-b + Math.sqrt(b * b - a * c)) / a);
+};
 /**
  * The floor under what stands apart from you (a pet, a totem, a range ring). Near you it is the floor closest to your feet,
  * or level with you at a cliff's edge; further away, the floor seen from your height or the dummies', whichever is higher.
@@ -387,7 +400,7 @@ function applyPlace(): void {
   place?.dispose();
   place = null;
   // The Onyxia fight in her lair if you have it; the dummies in your yard.
-  const slot = fight instanceof KhalithFight ? null : fight && ownLair.on ? ownLair : ownYard;
+  const slot = fight && !(fight instanceof OnyxiaFight) ? null : fight && ownLair.on ? ownLair : ownYard;
   if (slot?.on) {
     place = new CustomPlace(slot.source!, slot.anchor, slot.turns);
     world.scene.add(place.root);
@@ -498,6 +511,7 @@ function fullReset(): void {
   dash = null;
   controls.resetMotion();
   hud.resetEncounter();
+  floaters.clear();
   applyStats();
   applyEnemy();
   combat.reset();
@@ -512,11 +526,11 @@ function fullReset(): void {
 }
 
 // ----------------------------------------------------------- encounters
-let fight: OnyxiaFight | KhalithFight | null = null;
-let fightView: OnyxiaView | KhalithView | null = null;
 let spiderReady: Promise<void[]> | undefined;
+let fight: OnyxiaFight | KhalithFight | DeepsFight | TrialFight | PrisonFight | null = null;
+let fightView: OnyxiaView | KhalithView | DeepsView | TrialView | PrisonView | null = null;
 
-function setFight(id: string): void {
+function setFight(id: string, practice?: string): void {
   if ((prefs.encounter ?? 'dummies') !== id) { prefs.encounter = id; persist(); }
   hud.setFight(id);
   if (fight) {
@@ -530,15 +544,17 @@ function setFight(id: string): void {
   }
   const onyxiaFrom = ({ onyxia: 1, 'onyxia-p2': 2, 'onyxia-p3': 3 } as const)[id as 'onyxia'];
   controls.obstacles = [];
-  if (onyxiaFrom || id === 'khalith') {
+  const deeps = id === 'amethrax' || id === 'chillhowl';
+  const trial = id === 'tangleclaw' || id === 'well';
+  if (onyxiaFrom || id === 'khalith' || deeps || trial || isPrison(id)) {
     for (const d of dummies) d.dummy.root.removeFromParent();
     dummies.length = 0;
     combat.encounter = true;
-    const deps: ViewDeps<Review | KhalithReview> = {
+    const deps: ViewDeps<Review | KhalithReview | DeepsReview | TrialReview | PrisonReview> = {
       scene: world.scene, camera: world.camera, vfx, hud, floaters, controls, combat, enemies: dummies, modelUrl: MODEL_URL,
       tankLook: tankBuild(combat) ? null : specById('warrior').look, whelpTankLook: specById('warrior').look, healerLook: specById('priest-smite').look,
       raidModel: (role) => localFigure(`raid:${role}`),
-      playerPos, groundAt: (x, z) => groundY(x, z, 3), onEnd: (r) => showFightReview(app, r, fullReset),
+      playerPos, groundAt: (x, z) => groundY(x, z, 3), onEnd: (r) => showFightReview(app, r, fullReset, () => setFight('umbrinoth')),
     };
     if (onyxiaFrom) {
       const arriving = Promise.all(dragonSlots.map((slot) => slot.start()));
@@ -548,6 +564,21 @@ function setFight(id: string): void {
       fight = new OnyxiaFight(combat, !tankBuild(combat), onyxiaFrom, jobs.role);
       fightView = new OnyxiaView(fight, deps);
       dragonSources();
+    } else if (isPrison(id)) {
+      const jobs = jobsFor(prisonJobs(id), combat, practice ?? prefs.jobs?.[id]);
+      hud.setJobs(jobs);
+      fight = id === 'umbrinoth' ? new UmbrinothFight(combat, jobs.role) : prisonFight(combat, id, jobs.role);
+      fightView = new PrisonView(fight, deps);
+    } else if (trial) {
+      const jobs = jobsFor(trialJobs(id), combat, prefs.jobs?.[id]);
+      hud.setJobs(jobs);
+      fight = new TrialFight(combat, id, jobs.role);
+      fightView = new TrialView(fight, deps);
+    } else if (deeps) {
+      const jobs = jobsFor(deepsJobs(id), combat, prefs.jobs?.[id]);
+      hud.setJobs(jobs);
+      fight = new DeepsFight(combat, id, jobs.role);
+      fightView = new DeepsView(fight, deps);
     } else {
       const jobs = jobsFor(khalithJobs, combat, prefs.jobs?.khalith);
       hud.setJobs(jobs);
@@ -588,7 +619,9 @@ function placeAtStart(): void {
   if (!fight) return;
   controls.x = fight.startAt.x;
   controls.z = fight.startAt.z;
-  controls.facing = Math.atan2(-controls.x, -controls.z);
+  controls.facing = fight instanceof DeepsFight || (fight instanceof PrisonFight && (fight.id !== 'ravus' || fight.tank))
+    ? Math.atan2(fight.boss.x - controls.x, fight.boss.z - controls.z)
+    : Math.atan2(-controls.x, -controls.z);
   controls.y = groundY(controls.x, controls.z, 5);
 }
 
@@ -630,7 +663,8 @@ const hud = new Hud(app, combat, prefs.bar, {
   fight: (id) => setFight(id),
   job: (id) => {
     if (!fight) return;
-    (prefs.jobs ??= {})[fight instanceof KhalithFight ? 'khalith' : 'onyxia'] = id;
+    const key = fight instanceof DeepsFight || fight instanceof TrialFight || fight instanceof PrisonFight ? fight.id : fight instanceof KhalithFight ? 'khalith' : 'onyxia';
+    (prefs.jobs ??= {})[key] = id;
     persist();
     setFight(prefs.encounter!);
   },
@@ -1144,6 +1178,8 @@ function frame(): void {
   if (!previewForm) combat.update(dt);
   if (fight && !previewForm) {
     fight.update(dt);
+    // Carry knockback and the inward pull into the next input frame.
+    if (fight instanceof DeepsFight || fight instanceof PrisonFight) { controls.x = p.x; controls.z = p.z; }
     controls.obstacles = fight.obstacles;
   }
 
@@ -1189,7 +1225,10 @@ function updatePet(dt: number): void {
 
 window.addEventListener('resize', () => world.resize());
 
-if (prefs.encounter && prefs.encounter !== 'dummies') setFight(prefs.encounter);
+const drill = params.get('drill');
+if (drill === 'umbrinoth') setFight(drill, params.get('practice') ?? '');
+else if (drill === 'chillhowl' || drill === 'amethrax' || drill === 'tangleclaw' || drill === 'well' || isPrison(drill)) setFight(drill);
+else if (prefs.encounter && prefs.encounter !== 'dummies') setFight(prefs.encounter);
 else hud.setFight('dummies');
 
 let fallbackLoad: Promise<void> | null = null;

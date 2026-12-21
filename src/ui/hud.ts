@@ -84,6 +84,14 @@ export const FIGHTS = [
   { id: 'onyxia-p2', label: 'Onyxia: phase 2' },
   { id: 'onyxia-p3', label: 'Onyxia: phase 3' },
   { id: 'khalith', label: 'Khalith the Dreadspinner' },
+  { id: 'chillhowl', label: 'Chillhowl' },
+  { id: 'amethrax', label: 'Amethrax' },
+  { id: 'tangleclaw', label: 'Elder Tangleclaw' },
+  { id: 'well', label: 'Well of Sorrow' },
+  { id: 'ravus', label: 'Ravus and Darlissa' },
+  { id: 'dellynar', label: "Del'lynar Songwood" },
+  { id: 'sonya', label: 'Sonya Darkhallow' },
+  { id: 'umbrinoth', label: 'Umbrinoth' },
 ];
 
 export class Hud {

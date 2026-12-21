@@ -3,6 +3,9 @@
 // damage went, in shares, beside raiders of your spec in the logs' first kills.
 // No damage numbers, as everywhere in the yard.
 import type { Review, Share } from '../encounters/onyxia';
+import { prisonJobs, prisonNames, type PrisonReview } from '../encounters/prison';
+import { trialJobs, trials, type TrialReview } from '../encounters/trials';
+import { deepsJobs, encounters, type DeepsReview } from '../encounters/deeps';
 import type { KhalithReview } from '../encounters/khalith';
 import { khalithJobs } from '../encounters/khalith-jobs';
 import { jobAverage, type Job } from '../encounters/onyxia-jobs';
@@ -24,7 +27,82 @@ const TARGETS: Record<Job, (keyof Share)[]> = {
 
 const pct = (part: number, all: number) => (all > 0 ? Math.round((100 * part) / all) : 0);
 
-export function showFightReview(parent: HTMLElement, r: Review | KhalithReview, again: () => void): void {
+export function showFightReview(parent: HTMLElement, r: Review | KhalithReview | DeepsReview | TrialReview | PrisonReview, again: () => void, openOptional?: () => void): void {
+  if ('prison' in r) {
+    if (r.legion) {
+      const l = r.legion;
+      const rows: Row[] = [
+        ['Slash turns handled', r.attempts ? r.good + ' / ' + r.attempts : '—',
+          r.good === r.attempts ? null : 'Stand in front for gold and away from the red sector.'],
+        ['Marks handled', l.marks ? l.cleared + ' / ' + l.marks : '—',
+          l.marks === l.cleared ? null : 'Leave the group before the dispel or the Infernal lands.'],
+        ['Rain hits', String(l.rain), l.rain ? 'Move as soon as the orange warning appears.' : null],
+        ['Time in flames', r.ground.toFixed(1) + 's', r.ground > 2 ? 'Keep walking while Chaos is active.' : null],
+        ['Portal waves · adds defeated', l.waves + ' · ' + l.kills, null],
+        ['Your DPS', Math.round(r.damage / Math.max(1, r.time)).toLocaleString(), l.enraged ? 'Save cooldowns for the final 20%.' : null],
+      ];
+      if (r.cause) rows.push(['Last hit', r.cause, null]);
+      const task = prisonJobs(r.prison).choices.find(j => j.id === r.job)!;
+      return render(parent, 'Umbrinoth' + (r.won ? ' defeated' : ' · Wipe'), r, rows, task.name + ' · ' + task.description,
+        '', ['Simulated raid, dispels and practice timings.'], again);
+    }
+    const duo = r.prison === 'ravus', orb = r.prison === 'dellynar';
+    const rows: Row[] = [
+      [duo ? 'Assigned raiders freed' : orb ? 'Orb turns handled' : 'Full Raven marks avoided',
+        r.attempts ? r.good + ' / ' + r.attempts : '—', r.good === r.attempts ? null :
+          duo ? 'Slow the gold target and hit it down to half health.' :
+          orb ? 'Stand in gold on your turn and avoid the red line on the next.' : 'Get behind the pillar before the beam turns red.'],
+      [duo ? 'Marks near allies' : orb ? 'Teleport hits' : 'Knife and barrage hits', String(r.misses), r.misses ?
+        duo ? 'Move 15 yards from blue allies.' : 'Leave the red circles before impact.' : null],
+      ['Time in pools', r.ground.toFixed(1) + 's', r.ground > 2 ? 'Move out of purple.' : null],
+    ];
+    if (r.burst) rows.push(['Avatar defeated in', r.burst.toFixed(1) + 's', null]);
+    rows.push(['Your DPS', Math.round(r.damage / Math.max(1, r.time)).toLocaleString(), null]);
+    if (r.cause) rows.push(['Last hit', r.cause, r.cause === 'Avatar overload' ? 'Save cooldowns for the Avatar.' : null]);
+    const task = prisonJobs(r.prison).choices.find(j => j.id === r.job)!;
+    return render(parent, prisonNames[r.prison] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
+      task.name + ' · ' + task.description, '', ['Practice timings and simulated raid support.'], again, r.prison === 'sonya' && r.won ? openOptional : undefined);
+  }
+  if ('trial' in r) {
+    const well = r.trial === 'well';
+    const rows: Row[] = well ? [
+      ['Tears defeated by raid', String(r.tears), null],
+      ['Cleanses', String(r.cleanses), r.peak > 8 ? 'Step into green before Flood.' : null],
+      ['Highest Power', String(r.peak), null],
+    ] : [
+      ['Totems destroyed by raid', String(r.totems), null],
+      ['Healer rescues by raid', String(r.rescues), null],
+      ['Your add damage on priority', r.addDamage ? Math.round(100 * r.priorityDamage / r.addDamage) + '%' : '—',
+        r.priorityDamage < r.addDamage * 0.7 ? 'Follow the gold marker.' : null],
+    ];
+    rows.push([well ? 'Pulses near allies' : 'Lightning bounces', String(r.splashes),
+      r.splashes ? 'Stay clear of blue circles.' : null]);
+    if (r.job === 'tank' && well) rows.push(['Swell hits', String(r.swells), r.swells ? 'Stay in melee range.' : null]);
+    rows.push(['Your DPS', Math.round(r.damage / Math.max(1, r.time)).toLocaleString(), null]);
+    if (r.cause) rows.push(['Last hit', r.cause, r.cause === 'Enrage' ? 'Use Power to burn the boss faster.' : null]);
+    const task = trialJobs(r.trial).choices.find(j => j.id === r.job)!;
+    return render(parent, trials[r.trial] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
+      task.name + ' · ' + task.description, '', ['Simulated raid support and estimated timings.'], again);
+  }
+  if ('drill' in r) {
+    const ice = r.drill === 'chillhowl';
+    const tank = r.job === 'tank' || r.job === 'second';
+    const rows: Row[] = [
+      [ice ? tank ? 'Slams and smashes handled' : 'Smashes avoided' : tank ? 'Breakers handled' : 'Cones avoided',
+        r.attempts ? (r.attempts - r.mistakes) + ' / ' + r.attempts : '—',
+        !r.mistakes ? null : tank ? 'Use the gold marker to trade places.' :
+          ice ? 'Run or strafe past 20 yards before the cast ends.' : 'Stay behind the construct.'],
+      [ice ? 'Time on ice' : 'Time near crystals', r.ground.toFixed(1) + 's',
+        r.ground > 2 ? 'Follow the outer ring clockwise after each drop.' : null],
+    ];
+    if (ice) rows.push(['Snowball hits', String(r.snowballs), r.snowballs ? 'Move as soon as the orange circle appears.' : null],
+      ['Upheavals too close to allies', String(r.crowded), r.crowded ? 'Stay outside the pale blue rings.' : null]);
+    if (tank) rows.push([ice ? 'Peak Bitter Cold' : 'Peak Jagged Wounds', String(r.wounds), null]);
+    if (r.cause) rows.push(['Last hit', r.cause, null]);
+    const task = deepsJobs(r.drill).choices.find(j => j.id === r.job)!;
+    return render(parent, encounters[r.drill] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
+      task.name + ' · ' + task.description, '', ['Practice timings and damage are estimates.'], again);
+  }
   if ('blights' in r) return khalithReview(parent, r, again);
   // Her front is the tank's place: holding her yourself, what hits you there is no mistake.
   const front = (n: number, tip: string) => (n && !r.tank ? tip : null);
@@ -99,8 +177,8 @@ function khalithReview(parent: HTMLElement, r: KhalithReview, again: () => void)
   render(parent, r.won ? 'Arrax and Khalith are defeated' : 'Wiped in Barrow Deeps', r, rows, intro, table, tips, again);
 }
 
-function render(parent: HTMLElement, title: string, r: Review | KhalithReview, rows: Row[], intro: string,
-  jobTable: string, tips: string[], again: () => void): void {
+function render(parent: HTMLElement, title: string, r: Review | KhalithReview | DeepsReview | TrialReview | PrisonReview, rows: Row[], intro: string,
+  jobTable: string, tips: string[], again: () => void, optional?: () => void): void {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `<div class="modal fight-review"><div class="modal-body">
@@ -115,6 +193,13 @@ function render(parent: HTMLElement, title: string, r: Review | KhalithReview, r
   </div></div>`;
   parent.append(overlay);
   const close = () => overlay.remove();
+  if (optional) {
+    const button = document.createElement('button');
+    button.className = 'hud-btn';
+    button.textContent = 'Practice Umbrinoth';
+    button.addEventListener('click', () => { close(); optional(); });
+    overlay.querySelector('.presets')!.prepend(button);
+  }
   overlay.querySelector('.again')!.addEventListener('click', () => { close(); again(); });
   overlay.querySelector('.close')!.addEventListener('click', close);
 }

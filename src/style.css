@@ -57,6 +57,14 @@ a { color: var(--gold); }
 .fight-select.job-select { max-width: 145px; }
 .encounter-status { align-self: center; font-size: 13px; font-weight: 600; border-radius: 5px; background: #161324de; padding: 5px 12px; color: #eee5ff; white-space: pre-line; line-height: 1.45; }
 .encounter-status.danger { color: #ffad96; box-shadow: inset 0 0 0 1px #d65c4c; }
+/* Keep the center clear for target switches even on a compact desktop. */
+@media (min-width: 721px) and (max-width: 1049px) {
+  .boss-text:has(.trial-status) {
+    top: 82px; left: 117px; width: min(250px, 50vw - 204px); transform: none; text-align: left;
+  }
+  .boss-text:has(.trial-status) > * { align-self: stretch; font-size: 12px; padding: 4px 7px; }
+  .boss-text:has(.trial-status.engaged) .job-line { display: none; }
+}
 /* Keep the chase visible between the two spiders. */
 @media (min-width: 1050px) {
   .boss-text:has(.encounter-status) {

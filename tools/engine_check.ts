@@ -1,3 +1,6 @@
+import { UmbrinothFight } from '../src/encounters/umbrinoth';
+import { BondFight, OrbFight, RavenFight, prisonJobs, type PrisonFight, type PrisonId } from '../src/encounters/prison';
+import { TrialFight, trialJobs } from '../src/encounters/trials';
 // Headless check of the combat engine: plays the suggested rotation against
 // one dummy for 5 minutes, several times, and prints DPS and a breakdown.
 // Usage: npm test
@@ -25,6 +28,7 @@ import { animKey } from '../src/scene/custom-model';
 import { CRACKS, OnyxiaFight, ROOM, type Guard, type Whelp } from '../src/encounters/onyxia';
 import { onyxiaJobs, roleFor, type Role } from '../src/encounters/onyxia-jobs';
 import { jobsFor } from '../src/encounters/jobs';
+import { DeepsFight, deepsJobs, smash } from '../src/encounters/deeps';
 import { KhalithFight } from '../src/encounters/khalith';
 import { khalithJobs, type KhalithJob } from '../src/encounters/khalith-jobs';
 import { snare } from '../src/engine/slows';
@@ -3026,6 +3030,422 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   check(miss.f.speed === 1, 'a dodged strike applied a slow');
   console.log(`Khalith: ${r.time.toFixed(1)} s idle, ${fixates.length} Fixates, ${pierces.length} Pierce casts, ${blights.length} Blights.`);
   Math.random = original;
+}
+
+{
+  function drill(id: 'amethrax' | 'chillhowl', job: 'focus' | 'damage' | 'tank' | 'second') {
+    const tank = job === 'tank' || job === 'second';
+    const c = new Combat(tank ? paladinProt : rogue);
+    const selected = jobsFor(deepsJobs(id), c, job);
+    if (selected.role.job !== job) failures.push(id + ' denied ' + job);
+    const f = new DeepsFight(c, id, selected.role);
+    c.playerHealthLocked = true;
+    f.reset();
+    Object.assign(c.player, f.startAt);
+    f.pull();
+    const step = (seconds: number, follow = false) => {
+      for (let i = 0; i < Math.round(seconds * 20); i++) {
+        if (follow) Object.assign(c.player, f.spot);
+        f.update(0.05);
+      }
+    };
+    return { f, c, step };
+  }
+  const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Deeps: ' + msg); };
+  const ice = drill('chillhowl', 'focus');
+  const before = ice.f.gap;
+  ice.step(1);
+  check(ice.f.pulling && ice.f.gap < before, 'inward pull');
+  ice.step(9);
+  check(ice.f.review.mistakes === 1 && ice.f.zones.length === 1, 'smash and ice');
+  ice.f.reset();
+  check(!ice.f.phase && !ice.f.zones.length && !ice.f.review.attempts, 'clean reset');
+  const escape = drill('chillhowl', 'focus');
+  escape.step(9.9);
+  escape.c.player.z = escape.f.boss.z - smash - 1;
+  escape.step(0.15);
+  check(escape.f.review.attempts === 1 && !escape.f.review.mistakes, 'safe outside 20 yd');
+  const toss = drill('chillhowl', 'damage');
+  toss.step(6.1);
+  const locked = toss.f.markers[0]?.x;
+  toss.c.player.x += 6;
+  check(toss.f.markers[0].x === locked, 'toss follows after lock');
+  toss.step(2);
+  check(!toss.f.review.snowballs && !toss.f.markers.length, 'toss dodge');
+  const stone = drill('amethrax', 'focus');
+  stone.step(2.55);
+  check(stone.f.review.mistakes === 1 && stone.f.stacks === 1, 'practice cone lands');
+  stone.step(9);
+  check(stone.f.stacks === 2, 'a second frontal refreshes wounds');
+  stone.step(16, true);
+  check(stone.f.stacks === 0, 'wounds expire');
+  for (const role of ['tank', 'second'] as const) {
+    const run = drill('amethrax', role);
+    const events: string[] = [];
+    run.f.onImpact = n => { if (n !== 'Swing') events.push(n); };
+    run.step(50, true);
+    check(events.join('|') === 'Geode Pulse|Geode Pulse|Amethyst Attunement|Crystal Breaker|Crystal Breaker|Crystal Breaker|Amethyst Expulsion', 'amethyst cycle');
+    check(run.f.zones.length === 2 && run.f.review.attempts === 3 && run.f.review.mistakes === 0 &&
+      run.f.review.wounds === 1, role + ' handoffs');
+    const cold = drill('chillhowl', role);
+    cold.step(30, true);
+    check(cold.f.review.mistakes === 0 && cold.f.stacks === 2, role + ' rime handoffs');
+  }
+  for (const id of ['amethrax', 'chillhowl'] as const) {
+    const run = drill(id, 'damage');
+    let ends = 0;
+    run.f.onEnd = () => ends++;
+    run.step(280);
+    check(ends === 1 && run.f.review.won && run.f.boss.health === 0, id + ' victory');
+    run.f.reset(); run.f.pull(); run.c.player.health = 0; run.step(1);
+    check(ends === 2 && !run.f.review.won, id + ' wipe');
+  }
+  console.log('Barrow Deeps: both tank orders, casts, escape, floor hazards, death, victory and reset tested.');
+}
+
+{
+  const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Trials: ' + msg); };
+  function trial(id: 'well' | 'tangleclaw', job: 'focus' | 'damage' | 'tank', lock = true) {
+    const c = new Combat(job === 'tank' ? paladinProt : rogue);
+    const f = new TrialFight(c, id, jobsFor(trialJobs(id), c, job).role);
+    check(f.role.job === job, id + ' ' + job);
+    c.playerHealthLocked = lock;
+    c.random = () => 0.1;
+    f.reset();
+    Object.assign(c.player, f.startAt);
+    f.pull();
+    const step = (seconds: number) => {
+      for (let i = 0; i < Math.round(20 * seconds); i++) f.update(0.05);
+    };
+    return { c, f, step };
+  }
+  {
+    const { c, f, step } = trial('tangleclaw', 'focus');
+    check(f.phase === 2 && f.adds.length === 4 && f.priority?.name === 'Fire Totem', 'resurgence start');
+    const fire = f.priority!;
+    const hit = { target: fire, source: 'sinisterStrike', outcome: 'hit' as const, school: 'physical' as const,
+      amount: 160, white: false };
+    c.deal(hit);
+    check(fire.health === fire.maxHealth, 'totem splash');
+    c.target = fire;
+    c.deal(hit);
+    check(fire.health < fire.maxHealth, 'totem focus');
+    step(5.2);
+    check(f.priority?.name === 'Crushing Waters' && f.wind > 0 && f.adds.some(a => a.kind === 'rumble'), 'totem effects');
+    c.target = f.priority!;
+    c.damageUnit(c.target, 9999);
+    step(0.1);
+    check(f.review.rescues === 1 && c.target === f.boss, 'rescue');
+    c.damageUnit(f.adds.find(a => a.kind === 'Earth')!.unit, 9999);
+    step(0.1);
+    check(!f.adds.some(a => a.kind === 'rumble'), 'rumblers despawn');
+    Object.assign(c.player, f.allies[0]);
+    step(6);
+    check(f.review.splashes === 1, 'lightning spread');
+    f.reset();
+    check(!f.phase && f.adds.length === 0 && !f.wind && c.targets.length === 1, 'elder reset');
+  }
+  {
+    const { f, step } = trial('tangleclaw', 'tank');
+    step(6);
+    const totem = f.adds[0].unit;
+    check(f.adds.length === 2 && totem.health < totem.maxHealth, 'pair of totems');
+    f.boss.health = 0.3 * f.boss.maxHealth;
+    step(0.05);
+    check(f.adds.length === 4 && totem.health > totem.maxHealth - 25, 'resurgence refresh');
+    step(100);
+    check(f.over && f.review.won, 'elder victory');
+  }
+  {
+    const { f, c, step } = trial('well', 'focus');
+    const strike = c.ability('sinisterStrike')!;
+    const h = c.haste(), ch = c.castHaste();
+    check(f.stacks === 5 && c.cost(strike) === 0 && f.adds.length === 3, 'Power start');
+    for (const a of f.adds) c.damageUnit(a.unit, 9999);
+    step(0.1);
+    check(f.pools.length === 3 && f.review.tears === 3 && c.targets.length === 1, 'Tear deaths');
+    Object.assign(c.player, f.pools[0]);
+    step(0.1);
+    check(f.pools.length === 2 && !f.stacks && f.review.cleanses === 1 && c.cost(strike) > 0, 'cleanse and restore costs');
+    check(Math.abs(h / c.haste() - 1.15) < 0.001 && Math.abs(ch / c.castHaste() - 1.15) < 0.001, 'Power haste');
+    Object.assign(c.player, f.allies[0]);
+    step(7);
+    check(f.stacks === 1 && f.review.splashes > 0, 'Power returns');
+    f.reset();
+    check(f.pools.length === 0 && !f.stacks && c.cost(strike) > 0, 'well reset');
+  }
+  {
+    const { f, c, step } = trial('well', 'tank');
+    step(4);
+    check(!f.review.swells, 'tank melee');
+    c.player.z = -11;
+    step(1);
+    check(f.review.swells >= 3, 'tank left melee');
+    f.boss.health = 0;
+    step(1);
+    check(f.review.won && !c.player.auras.has('powerOverwhelming'), 'victory clears aura');
+  }
+  {
+    const { f, step } = trial('well', 'damage', false);
+    step(90);
+    check(f.over && !f.review.won && f.review.peak >= 6, 'ignoring Power wipes');
+  }
+  for (const job of ['damage', 'tank'] as const) {
+    const { f, c } = trial('well', job, false);
+    for (let i = 0; !f.over && i < 6100; i++) {
+      Object.assign(c.player, f.stacks >= 5 && f.pools.length ? f.pools[0] : { x: 0, z: job === 'tank' ? 4 : -9 });
+      if (job === 'damage') c.damageUnit(f.boss, 25);
+      f.update(0.05);
+    }
+    check(f.over && (job === 'damage' ? f.review.won : f.review.cause === 'Enrage'), job + ' full Well cycle ' + f.review.cause + ' at ' + f.t);
+  }
+  for (const job of ['damage', 'tank'] as const) {
+    const { f, c } = trial('tangleclaw', job, false);
+    c.random = () => 0.88;
+    for (let i = 0; !f.over && i < 6400; i++) {
+      c.damageUnit(f.priority ?? f.boss, 22);
+      f.update(0.05);
+    }
+    check(f.review.won && f.review.rescues > 0 && f.review.totems >= 4, job + ' Elder cycle ' + f.review.cause + ' at ' + f.t);
+  }
+  console.log('Barrow Deeps: totems, rescues, Power, cleanses, tank range and full Well cycles tested.');
+}
+
+{
+  const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Prison: ' + msg); };
+  function run(id: PrisonId, job: 'focus' | 'tank' | 'damage' | 'second' | 'cover', lock = true) {
+    const c = new Combat(job === 'tank' ? paladinProt : rogue);
+    c.playerHealthLocked = lock;
+    c.random = () => 0.8;
+    const role = jobsFor(prisonJobs(id), c, job).role;
+    check(role.job === job, id + ' job ' + job);
+    const f = id === 'ravus' ? new BondFight(c, role) : id === 'sonya' ? new RavenFight(c, role) : new OrbFight(c, role);
+    f.reset();
+    Object.assign(c.player, f.startAt);
+    f.pull();
+    const step = (seconds: number, act?: (fight: PrisonFight) => void) => {
+      for (let i = 0; i < Math.round(seconds * 20) && !f.over; i++) {
+        act?.(f);
+        c.update(0.05);
+        f.update(0.05);
+      }
+    };
+    const hit = (target: typeof f.boss, amount: number) =>
+      c.deal({ target, source: 'melee_mh', outcome: 'hit', school: 'physical', amount, white: true });
+    return { c, f, step, hit };
+  }
+  {
+    const { c, f, step, hit } = run('ravus', 'focus');
+    if (!(f instanceof BondFight)) throw Error();
+    hit(f.other, 300);
+    check(f.boss.health === f.boss.maxHealth - 300 && f.boss.health === f.other.health, 'linked damage');
+    const ally = [...f.charmed.keys()][0];
+    c.target = ally;
+    hit(ally, 3000);
+    step(0.1);
+    check(f.review.good === 1 && c.target === f.boss && c.targets.length === 3, 'rescue at half');
+    Object.assign(c.player, f.allies[0]);
+    step(17);
+    check(f.review.misses === 1 && f.review.ground > 0 && !f.charmed.size, 'unsafe mark and pool');
+    f.reset();
+    check(!f.pools.length && c.targets.length === 2 && f.boss.health === f.other.maxHealth, 'reset twins');
+  }
+  {
+    const { f, step } = run('ravus', 'tank');
+    step(33);
+    check(f.review.attempts === 1 && !f.review.good, 'unattended charm');
+  }
+  for (const job of ['focus', 'second', 'tank'] as const) {
+    const { c, f, step } = run('dellynar', job);
+    if (!(f instanceof OrbFight)) throw Error();
+    step(job === 'focus' ? 26 : 42, () => Object.assign(c.player, f.mine ? f.spot : { x: 5, z: 3 }));
+    check(f.review.attempts === 2 && f.review.good === 2, job + ' orb alternation');
+    step(job === 'focus' ? 23 : 7);
+    check(f.review.misses === 1 && f.pools.length > 0 && f.boss.x === 12, 'advance impact');
+    f.boss.health = 1;
+    step(1);
+    check(c.cocooned && !f.over && !c.use('sinisterStrike'), 'Time Stop');
+    step(12);
+    check(!c.cocooned && f.review.won, 'portal victory');
+    f.reset();
+    check(!c.cocooned && !f.pools.length && !f.phase, 'reset after portal');
+  }
+  {
+    const { c, f, step } = run('dellynar', 'focus');
+    if (!(f instanceof OrbFight)) throw Error();
+    step(6);
+    check(!f.review.good && !f.vulnerableUntil, 'missed orb');
+    Object.assign(c.player, f.spot);
+    step(20);
+    check(!f.review.good && f.vulnerableUntil > f.t, 'wrong soak');
+  }
+  {
+    const { f, step, c } = run('sonya', 'cover', false);
+    if (!(f instanceof RavenFight)) throw Error();
+    check(f.effigies.every(a => !f.blocked(a)), 'initial line of sight');
+    for (const point of f.cover) {
+      Object.assign(c.player, point);
+      check(f.effigies.every(a => f.blocked(a)), 'both pillars provide cover');
+    }
+    step(19.2);
+    check(f.review.good === 1 && !f.over, 'survive mark');
+  }
+  {
+    const { f, step } = run('sonya', 'cover', false);
+    step(20);
+    check(f.over && f.review.cause === 'Mark of the Raven', 'beam wipe');
+  }
+  {
+    const { c, f, step, hit } = run('sonya', 'focus');
+    if (!(f instanceof RavenFight)) throw Error();
+    const hp = f.boss.health;
+    hit(f.boss, 1000);
+    check(hp - f.boss.health === 10 && c.targets.length === 2, 'Avatar shield');
+    c.target = f.avatar!;
+    hit(f.avatar!, 250000);
+    step(0.1);
+    hit(f.boss, 1000);
+    check(f.phase === 3 && !f.avatar && c.target === f.boss && f.boss.incomingScale === 1, 'shield removal');
+    step(60);
+    check(f.review.won, 'finish Sonya');
+  }
+  {
+    const { c, f, step } = run('sonya', 'tank');
+    step(16);
+    check(c.player.z < -9 && c.moveSpeed() < 1, 'tank kick and slow');
+    step(46);
+    check(f.pools.length === 3 && f.review.misses >= 1, 'barrage sequence');
+  }
+  for (const job of ['tank', 'damage'] as const) for (const id of ['ravus', 'dellynar', 'sonya'] as const) {
+    const { c, f, step } = run(id, job, false);
+    step(300, () => {
+      if (f instanceof BondFight) {
+        Object.assign(c.player, { x: -15, z: f.t % 30 >= 13 && f.t % 30 < 16.3 ? -22 : -6 });
+        c.damageUnit([...f.charmed.keys()][0] ?? f.boss, 40);
+      } else if (f instanceof OrbFight) {
+        Object.assign(c.player, f.blast.length ? { x: 0, z: -16 } : f.mine ? f.spot : { x: f.boss.x + 4, z: 4 });
+        c.damageUnit(f.boss, 30);
+      } else {
+        const hide = f.t >= 70 && (f.t - 70) % 30 < 20;
+        const dodge = f.cues.find(q => q.sign === 'field' && q.color === 0xff4b40);
+        const goal = hide ? f.cover[1] : f.avatar ? { x: 5, z: -11 } : { x: -3, z: -4 };
+        Object.assign(c.player, dodge && Math.hypot(goal.x - dodge.x, goal.z - dodge.z) < dodge.r ?
+          f.cover[0] : goal);
+        c.damageUnit(f.avatar ?? f.boss, job === 'tank' ? 14 : 37);
+      }
+    });
+    check(f.review.won, id + ' ' + job + ' full run at ' + f.t + ' ' + f.review.cause);
+  }
+  console.log('Prison: linked HP, rescue, drops, orb rotations, Time Stop, cover, shield, kick, wipes, resets and full runs tested.');
+}
+
+{
+  const check = (ok: boolean, label: string) => { if (!ok) failures.push('Umbrinoth: ' + label); };
+  function challenge(job: string, locked = true) {
+    const c = new Combat(job === 'tank' ? paladinProt : rogue);
+    c.playerHealthLocked = locked;
+    c.random = () => 0.8;
+    const role = jobsFor(prisonJobs('umbrinoth'), c, job).role;
+    check(role.job === job, 'assignment ' + job);
+    const f = new UmbrinothFight(c, role);
+    f.reset();
+    Object.assign(c.player, f.startAt);
+    f.pull();
+    function step(duration: number, act?: () => void) {
+      for (let i = 0; i < Math.round(duration * 20) && !f.over; i++) {
+        act?.();
+        c.update(0.05);
+        f.update(0.05);
+      }
+    }
+    return { c, f, step };
+  }
+  {
+    const { c, f, step } = challenge('doom', false);
+    c.player.x = 6;
+    step(1.2);
+    check(!f.mark && f.review.legion?.cleared === 1, 'isolated Doom dispel');
+    f.reset();
+    check(!f.review.legion?.marks && c.targets.length === 1, 'mark reset');
+  }
+  {
+    const { f, step } = challenge('doom', false);
+    step(11);
+    check(f.over && !f.review.won && f.review.cause === 'Mark of Doom', 'Doom wipe');
+  }
+  {
+    const { c, f, step } = challenge('chaos');
+    step(10.1, () => { c.player.x = f.t * 2; });
+    check(f.pools.length === 10 && f.infernals.length === 1 && f.review.legion?.cleared === 1, 'Chaos drops');
+    step(14);
+    check(f.review.ground > 0 && f.infernals[0].pulse > f.t, 'fire and infernal pulse');
+    step(23);
+    check(f.pools.length === 0, 'fire expires');
+    f.reset();
+    check(!f.infernals.length && !f.pools.length, 'infernal reset');
+  }
+  for (const job of ['damage', 'second', 'tank']) {
+    const { c, f, step } = challenge(job);
+    step(10.1, () => Object.assign(c.player, f.assigned ? f.stack : { x: 6, z: 1 }));
+    check(f.review.good === 1 && f.assigned === (job !== 'damage'), 'first slash and rotation ' + job);
+    c.player.x = 10;
+    step(15);
+    Object.assign(c.player, f.assigned ? f.stack : { x: 6, z: 1 });
+    step(5);
+    check(f.review.good === 2, 'second slash ' + job);
+    step(6);
+    check(f.review.legion?.rain === 12, 'twelve half-second rain hits ' + job);
+  }
+  {
+    const { c, f, step } = challenge('wave');
+    check(f.adds.length === 4 && f.adds.every(a => a.kind === 'spark'), 'imp portal');
+    c.target = f.adds[0].unit;
+    c.damageUnit(c.target, 50000);
+    step(0.1);
+    check(c.target === f.boss && c.targets.length === 4, 'dead add targeting');
+    step(16.1);
+    check(f.adds.some(a => a.unit.z === c.player.z), 'imp blink');
+    for (const [hp, kind, count] of [[60, 'guard', 1], [40, 'hound', 4], [20, 'all', 9]] as const) {
+      for (const a of f.adds) c.damageUnit(a.unit, 50000);
+      f.boss.health = f.boss.maxHealth * hp / 100;
+      step(0.15);
+      check(f.adds.length === count && (kind === 'all' || f.adds.every(a => a.kind === kind)), kind + ' portal');
+    }
+    check(f.review.legion?.waves === 4, 'one wave per threshold');
+    step(20.1);
+    check(c.cocooned && !c.use('sinisterStrike'), 'Cave In');
+    step(2.2);
+    check(!c.cocooned, 'stun expires');
+    f.reset();
+    check(!f.adds.length && !c.cocooned && f.boss.health === f.boss.maxHealth, 'final wave reset');
+  }
+  {
+    const { c, f, step } = challenge('focus');
+    check(f.boss.health === 452000 && f.adds.length === 9, 'last 20% entry');
+    step(101);
+    check(f.review.legion?.enraged === true && f.boss.health > 0, 'Berserk threshold');
+    c.player.health = 0;
+    step(1);
+    check(f.over && !f.review.won, 'end on death');
+  }
+  for (const job of ['damage', 'tank', 'second']) {
+    const { c, f, step } = challenge(job, false);
+    // Deterministic positioning and player contribution, independent of rotation and gear.
+    step(530, () => {
+      let point = { x: f.boss.x - 5, z: 1 };
+      if (f.mark === 'Chaos') point = { x: 7 + (f.t - 50) % 80 * 2.5, z: -13 };
+      else if (f.mark === 'Doom') point = { x: f.boss.x + 6, z: 1 };
+      else if (f.cues.some(q => q.sign === 'slash') && f.assigned) point = f.stack;
+      else if (f.rain && Math.hypot(point.x - f.rain.x, point.z - f.rain.z) <= 6) point = { x: f.boss.x + 6, z: 1 };
+      if (!f.mark && f.adds.some(a => a.destination && Math.hypot(a.destination.x - point.x, a.destination.z - point.z) < 9.2) &&
+        !f.cues.some(q => q.sign === 'slash')) point = { x: 1, z: 14 };
+      Object.assign(c.player, point);
+      const target = f.phase < 5 && f.adds.length ? f.adds[0].unit : f.boss;
+      if (!c.cocooned) c.damageUnit(target, job === 'tank' ? 14 : 29);
+    });
+    check(f.review.won && f.review.legion?.waves === 4, job + ' full run at ' + f.t + ' ' + f.review.cause);
+  }
+  console.log('Umbrinoth: slash teams, both marks, portals, Cave In, rain, Berserk, reset and full runs tested.');
 }
 
 if (failures.length) {
