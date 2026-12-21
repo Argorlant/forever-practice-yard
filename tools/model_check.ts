@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CustomModel, ModelSource, animKey } from '../src/scene/custom-model';
+import { Spider } from '../src/scene/spider';
 import { CustomPlace } from '../src/scene/custom-place';
 import { unpackMapBundle } from '../src/scene/model-bundle';
 import { factionForRace, trainingAreaKeys } from '../src/scene/training-area';
@@ -177,3 +178,45 @@ assert(files.some((f) => /tex_31_49\.png$/.test(f.name)));
 assert(files.every((f) => f.data.size > 0));
 await assert.rejects(unpackMapBundle(data.slice(0, data.size - 1)), /Incomplete map file/);
 console.log(`Published druid: 28 race/form choices, SD/HD policy, original geometry, textures, scale and ${checkedForms.size} animated models checked. Published hunter: ranged and melee attachments checked; both faction training floors, walls and edges and 16 race/sex choices checked; ${files.length} map files decoded and truncated archives rejected.`);
+
+// The yard rigs and user replacements must keep the same clickable target through a reset.
+for (const kind of ['arrax', 'khalith'] as const) {
+  const bytes = fs.readFileSync(`public/models/${kind}.glb`);
+  const g = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, '');
+  const source = new ModelSource(g.scene, g.animations, false, []);
+  const unit = { id: 1, name: kind, level: 63, health: 10, maxHealth: 10, armor: 0, auras: new Map(),
+    x: 0, z: 0, facing: 0, radius: kind === 'arrax' ? 2.7 : 1.2 };
+  const spider = new Spider(unit, kind);
+  const fallback = spider.pickables[0];
+  spider.setModel(source);
+  assert(!spider.pickables.includes(fallback));
+  const shell = spider.root.getObjectByName('Carapace')!;
+  const leg = spider.root.getObjectByName('Coxa0L')!;
+  const rest = leg.quaternion.clone();
+  const step = (n: number, speed = 0) => {
+    for (let i = 0; i < n; i++) {
+      unit.z += speed / 60;
+      spider.update(1 / 60, i / 60);
+    }
+  };
+  step(12, 4);
+  assert(leg.quaternion.angleTo(rest) > 0.01);
+  spider.attack(); step(18);
+  assert(shell.position.z > 0.1);
+  for (const frames of [6, 90]) {
+    unit.health = 0; step(frames);
+    if (frames > 60) assert(shell.position.y < -0.3);
+    unit.health = 10; step(90);
+    assert(Math.abs(shell.position.y) < 0.05, 'Reset clears both pending and held death poses');
+  }
+  spider.setModel(source, 1);
+  assert.notEqual(spider.root.getObjectByName('Carapace'), shell);
+  spider.root.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(new THREE.Vector3(0, unit.radius * 0.7, 14), new THREE.Vector3(0, 0, -1));
+  assert(ray.intersectObjects(spider.pickables, false).length > 0);
+  spider.setModel(null);
+  assert(spider.pickables.includes(fallback));
+  spider.dispose();
+  source.dispose();
+}
+console.log('Arrax and Khalith: movement, attacks, death, resets, rotation, picking and fallback checked.');

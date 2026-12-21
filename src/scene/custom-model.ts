@@ -74,7 +74,7 @@ const MOMENTS: Record<string, string[]> = {
 };
 /** AnimationData ids, for exports that name animations by number. */
 const IDS: Record<number, string> = {
-  0: 'stand', 4: 'walk', 5: 'run', 9: 'combatwound', 13: 'walkbackwards', 16: 'attackunarmed', 17: 'attack1h', 18: 'attack2h',
+  0: 'stand', 1: 'death', 4: 'walk', 5: 'run', 9: 'combatwound', 13: 'walkbackwards', 16: 'attackunarmed', 17: 'attack1h', 18: 'attack2h',
   21: 'parry1h', 24: 'shieldblock', 25: 'readyunarmed', 26: 'ready1h', 27: 'ready2h', 29: 'readybow', 32: 'spellcast',
   37: 'jumpstart', 38: 'jump', 39: 'jumpend', 40: 'fall', 46: 'attackbow', 47: 'firebow', 48: 'readyrifle', 49: 'attackrifle',
   51: 'readyspelldirected', 52: 'readyspellomni', 53: 'spellcastdirected', 54: 'spellcastomni', 57: 'special1h', 58: 'special2h',
@@ -144,8 +144,8 @@ export class ModelSource {
   get defaultTurns(): number { return this.fromWowExport ? 3 : 0; }
 
   /** A copy that moves on its own (a character, a form, a dummy); `scale` shrinks a creature to fit (Onyxia). */
-  figure(quarterTurns = this.defaultTurns, scale = 1): CustomModel {
-    return new CustomModel(cloneSkinned(this.scene), this.animations, quarterTurns, { yards: this.fromWowExport, scale });
+  figure(quarterTurns = this.defaultTurns, scale = 1, upright = false): CustomModel {
+    return new CustomModel(cloneSkinned(this.scene), this.animations, quarterTurns, { yards: this.fromWowExport, scale, upright });
   }
 
   dispose(): void {
@@ -218,7 +218,7 @@ export class CustomModel {
    * `yards`: a wow.export model, in yards with its feet at the origin, whatever its size (a whelp floats a
    * yard up, Onyxia is twenty tall). Otherwise it is set upright, sized as a person and stood on the ground.
    */
-  constructor(scene: THREE.Object3D, animations: THREE.AnimationClip[], quarterTurns = 0, opts: { yards?: boolean; scale?: number } = {}) {
+  constructor(scene: THREE.Object3D, animations: THREE.AnimationClip[], quarterTurns = 0, opts: { yards?: boolean; scale?: number; upright?: boolean } = {}) {
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
@@ -233,7 +233,7 @@ export class CustomModel {
     } else {
       // Upright (some exports are Z-up), a person's size unless it already is one in yards, and on the ground.
       const size = box.getSize(new THREE.Vector3());
-      if (size.y < Math.max(size.x, size.z) * 0.5) scene.rotation.x = -Math.PI / 2;
+      if (!opts.upright && size.y < Math.max(size.x, size.z) * 0.5) scene.rotation.x = -Math.PI / 2;
       box = new THREE.Box3().setFromObject(scene);
       const h = box.getSize(new THREE.Vector3()).y;
       scene.scale.multiplyScalar((h > 0.4 && h < 4.5 ? 0.9144 : 1.85 / Math.max(0.01, h)) * (opts.scale ?? 1));
@@ -471,6 +471,11 @@ export class CustomModel {
 
   /** Back from a held last frame (a dead boss standing up for the next try). */
   release(): void {
+    // A reset can also arrive while the death animation is still playing.
+    if (this.shot?.hold) {
+      this.shot.action.stop();
+      this.shot = null;
+    }
     this.held?.stop();
     this.held = null;
   }

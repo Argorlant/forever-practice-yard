@@ -1,8 +1,25 @@
 // Both spiders share a rig, but not a silhouette: Arrax has a high, heavy
 // shell. The smaller hunter has a long banded abdomen and a low stance.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { ModelSource, type CustomModel } from './custom-model';
 import type { EnemyView } from './enemy';
 import type { Unit } from '../engine/types';
+
+export type SpiderBoss = 'arrax' | 'khalith';
+const defaults = new Map<SpiderBoss, Promise<ModelSource | null>>();
+
+/** One immutable source per boss. Only load it if the player has no other model enabled. */
+export function yardSpider(kind: SpiderBoss): Promise<ModelSource | null> {
+  let source = defaults.get(kind);
+  if (!source) {
+    source = new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${kind}.glb`)
+      .then(g => new ModelSource(g.scene, g.animations, false, []))
+      .catch(() => { defaults.delete(kind); return null; });
+    defaults.set(kind, source);
+  }
+  return source;
+}
 
 const up = new THREE.Vector3(0, 1, 0);
 export function ring(radius: number, color: number, width = 0.1) {
@@ -38,6 +55,10 @@ export class Spider implements EnemyView {
   private lunge = 0;
   private stride = 0;
   private size: number;
+  private model: CustomModel | null = null;
+  private dead = false;
+  private reacting = 0;
+  private height = 2.5;
 
   constructor(readonly unit: Unit, kind: 'arrax' | 'khalith' | 'silk') {
     const heavy = kind === 'arrax';
@@ -114,10 +135,53 @@ export class Spider implements EnemyView {
     this.root.position.set(unit.x, 0, unit.z);
   }
 
-  get headPosition() { return this.root.position.clone().setY(this.size * 2.5); }
+  /** Replace only the figure. Keep the unit, ring and target, including during a chase. */
+  setModel(source: ModelSource | null, turns = 0): void {
+    this.model?.dispose();
+    this.model = null;
+    this.pickables.length = 0;
+    this.height = 2.5;
+    this.dead = false;
+    this.reacting = 0;
+    if (source) {
+      // A low, wide spider is already Y-up. Fit by leg span, independent of export units.
+      const figure = source.figure(turns, 1, true);
+      const box = new THREE.Box3().setFromObject(figure.root, true);
+      const size = box.getSize(new THREE.Vector3());
+      const span = Math.max(size.x, size.z);
+      if (Number.isFinite(span) && span > 0 && size.y > 0) {
+        const scale = 4.4 / span;
+        figure.root.scale.setScalar(scale);
+        figure.root.position.y = -box.min.y * scale;
+        this.height = size.y * scale + 0.15;
+        this.root.add(figure.root);
+        this.model = figure;
+      } else figure.dispose();
+    }
+    this.body.visible = !this.model;
+    (this.model?.root ?? this.body).traverse(o => { if (o instanceof THREE.Mesh) this.pickables.push(o); });
+    this.update(0, 0);
+  }
+
+  dispose(): void {
+    // ModelSource owns the shared meshes, so detach this copy before releasing the den.
+    this.model?.dispose();
+    release(this.root);
+  }
+
+  get headPosition() { return this.root.position.clone().setY(this.size * this.height); }
   setSelected(on: boolean) { this.selection.visible = on; }
-  hit() { this.recoil = 1; }
-  attack() { this.lunge = 1; }
+  hit() {
+    this.recoil = 1;
+    if (!this.dead && this.reacting <= 0 && this.model?.playNamed(['combatwound', 'wound'], 1.1)) this.reacting = 0.45;
+  }
+  attack() {
+    this.lunge = 1;
+    if (!this.dead && this.model?.playNamed(['attackunarmed', 'attack1h', 'attack2h', 'attack'])) this.reacting = 0.7;
+  }
+  cast() {
+    if (!this.dead && this.model?.playNamed(['spellcastdirected', 'spellcastomni', 'spellcast'])) this.reacting = 1.2;
+  }
   update(dt: number, t: number) {
     const u = this.unit;
     const d = Math.hypot(u.x - this.root.position.x, u.z - this.root.position.z);
@@ -126,6 +190,22 @@ export class Spider implements EnemyView {
     this.root.rotation.y = u.facing;
     this.recoil = Math.max(0, this.recoil - dt * 6);
     this.lunge = Math.max(0, this.lunge - dt * 3);
+    if (this.model) {
+      const m = this.model;
+      this.reacting = Math.max(0, this.reacting - dt);
+      if (!alive && !this.dead) {
+        if (!m.playNamed(['death', 'dead'], 1, true)) m.root.scale.y *= 0.21;
+      } else if (alive && this.dead) {
+        m.release();
+        m.root.scale.y = m.root.scale.x;
+        this.reacting = 0;
+      }
+      this.dead = !alive;
+      const speed = alive && dt > 0 ? d / dt : 0;
+      m.setLocomotion(speed > 0.01 ? (m.has('run') ? 'run' : 'walk') : 'idle', speed);
+      m.update(dt);
+      return;
+    }
     this.stride += d * 2.9;
     this.body.scale.y = alive ? 1 : 0.21;
     this.body.position.y = 0.025 * Math.sin(t * 3);

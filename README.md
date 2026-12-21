@@ -370,9 +370,14 @@ Watch for **Full speed** when the blue ring disappears. You can cover the gap wi
 - **Practice kiting** puts every Fixate on you. Try to finish without a catch.
 
 The raid alone takes about 4 minutes 18 seconds. The review compares your split with 20 first kills. The logs
-don't identify the assigned slower or kiter, so these two drills show the damage group's average. The spiders,
-silk and cave are drawn in code. See [the measurements and assumptions](research/khalith_forever.md) and
-`tools/wcl_khalith_stats.mjs` for the offline analysis.
+don't identify the assigned slower or kiter, so these two drills show the damage group's average.
+
+The spiders are the site's own animated models, `public/models/arrax.glb` and `public/models/khalith.glb`, built from
+simple shapes and colors with no game files. They load only for this fight. Settings → Your own models accepts an
+animated GLB for each spider, and each import replaces only its own boss. In local development the keys `arrax` and
+`khalith` in `yard-models.json` do the same. The rings, range checks and encounter timing stay the same. Silk, the
+cave and the fallback spiders are drawn in code. See [the measurements and assumptions](research/khalith_forever.md)
+and `tools/wcl_khalith_stats.mjs` for the offline analysis.
 
 The engine is shared, so more specs plug in as data.
 

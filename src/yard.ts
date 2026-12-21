@@ -286,8 +286,13 @@ const ownWhelp = new OwnModel({
   key: 'onyxian-whelp', title: 'Onyxian Whelp', kind: 'figure', moments: ['stand', 'attack', 'wound'], later: true,
   hint: `For the Onyxia fight. Models tab: ${CODE('creature/dragonwhelp/dragonwhelp.m2')} with its black skin, then Export GLB.`,
 });
-const fightSlots = [ownLair, ownOnyxia, ownWhelp];
-const ownSlots = [ownPlayer, ...Object.values(ownForms), ownDummy, ownYard, ...fightSlots];
+const dragonSlots = [ownLair, ownOnyxia, ownWhelp];
+const spiderSlots = (['arrax', 'khalith'] as const).map(key => new OwnModel({
+  key, title: key === 'arrax' ? 'Broodweaver Arrax' : 'Khalith the Dreadspinner',
+  kind: 'figure', moments: ['stand', 'run', 'attack', 'wound'], later: true,
+  hint: 'Barrow Deeps. Load an animated GLB for this spider. Leg span is fitted automatically.',
+}));
+const ownSlots = [ownPlayer, ...Object.values(ownForms), ownDummy, ownYard, ...dragonSlots, ...spiderSlots];
 /** The copies drawn now: yours, else null for the yard's own. */
 let ownCharacter: CustomModel | null = null;
 const ownForm: Partial<Record<DruidForm, CustomModel | null>> = {};
@@ -509,11 +514,14 @@ function fullReset(): void {
 // ----------------------------------------------------------- encounters
 let fight: OnyxiaFight | KhalithFight | null = null;
 let fightView: OnyxiaView | KhalithView | null = null;
+let spiderReady: Promise<void[]> | undefined;
 
 function setFight(id: string): void {
   if ((prefs.encounter ?? 'dummies') !== id) { prefs.encounter = id; persist(); }
   hud.setFight(id);
   if (fight) {
+    for (const slot of spiderSlots) slot.onChange = () => {};
+    spiderReady = undefined;
     fightView!.dispose();
     fightView = null;
     fight = null;
@@ -533,8 +541,8 @@ function setFight(id: string): void {
       playerPos, groundAt: (x, z) => groundY(x, z, 3), onEnd: (r) => showFightReview(app, r, fullReset),
     };
     if (onyxiaFrom) {
-      const arriving = Promise.all(fightSlots.map((slot) => slot.start()));
-      if (sceneUp && fightSlots.some((slot) => slot.loading)) void whileLoading("Loading Onyxia's lair...", arriving);
+      const arriving = Promise.all(dragonSlots.map((slot) => slot.start()));
+      if (sceneUp && dragonSlots.some((slot) => slot.loading)) void whileLoading("Loading Onyxia's lair...", arriving);
       const jobs = jobsFor(onyxiaJobs, combat, prefs.jobs?.onyxia);
       hud.setJobs(jobs);
       fight = new OnyxiaFight(combat, !tankBuild(combat), onyxiaFrom, jobs.role);
@@ -544,7 +552,17 @@ function setFight(id: string): void {
       const jobs = jobsFor(khalithJobs, combat, prefs.jobs?.khalith);
       hud.setJobs(jobs);
       fight = new KhalithFight(combat, jobs.role);
-      fightView = new KhalithView(fight, deps);
+      const view = new KhalithView(fight, deps);
+      fightView = view;
+      spiderReady = Promise.all(spiderSlots.map(async slot => {
+        await slot.start();
+        if (view !== fightView) return;
+        const kind = slot.slot.key === 'arrax' ? 'arrax' : 'khalith';
+        const apply = () => view.setSpider(kind, slot.on ? slot.source : null, slot.turns);
+        slot.onChange = apply;
+        await apply();
+      }));
+      if (sceneUp) void whileLoading('Loading Barrow Deeps...', spiderReady);
     }
   } else {
     layoutDummies(prefs.targets);
@@ -1180,7 +1198,7 @@ function prepareFallback(): Promise<void> {
 }
 
 showLoading('Loading your character and training area…');
-Promise.all([...ownSlots.filter((slot) => !slot.slot.later || (fight instanceof OnyxiaFight && fightSlots.includes(slot))).map((slot) => slot.ready), companionReady, totemsReady]).then(async () => {
+Promise.all([...ownSlots.filter((slot) => !slot.slot.later || (fight instanceof OnyxiaFight && dragonSlots.includes(slot))).map((slot) => slot.ready), spiderReady, companionReady, totemsReady]).then(async () => {
   // The very first rendered frame already has the WoW character, dummy, map
   // and companion. Load the mannequin only when a custom character is absent
   // or the player explicitly switches it off.

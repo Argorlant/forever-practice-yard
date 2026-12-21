@@ -5,7 +5,8 @@ import { khalithJobs } from './encounters/khalith-jobs';
 import type { Unit } from './engine/types';
 import { Character } from './scene/character';
 import { spiderDen } from './scene/den';
-import { release, ring, Spider } from './scene/spider';
+import type { ModelSource } from './scene/custom-model';
+import { release, ring, Spider, type SpiderBoss, yardSpider } from './scene/spider';
 
 export class KhalithView {
   private den = spiderDen();
@@ -20,6 +21,7 @@ export class KhalithView {
   private status: HTMLElement;
   private disposed = false;
   private swing = 0;
+  private revision = { arrax: 0, khalith: 0 };
 
   constructor(private fight: KhalithFight, private d: ViewDeps<KhalithReview>) {
     const f = fight;
@@ -40,7 +42,9 @@ export class KhalithView {
     f.on('pierce', casting => {
       if (!casting) this.figures.get(f.boss)?.attack();
     });
+    f.on('gallows', () => this.figures.get(f.khalith)?.cast());
     f.on('blight', () => {
+      this.figures.get(f.boss)?.cast();
       d.vfx.wave(new THREE.Vector3(f.boss.x, 0.6, f.boss.z), DEN.radius, 0x96ef46, { flat: true, duration: 0.85 });
       say('Ruinous Blight!');
     });
@@ -56,6 +60,14 @@ export class KhalithView {
       d.hud.setJob(null);
       d.onEnd(review);
     });
+  }
+
+  async setSpider(kind: SpiderBoss, source: ModelSource | null, turns: number): Promise<void> {
+    const revision = ++this.revision[kind];
+    const selected = source ?? await yardSpider(kind);
+    if (this.disposed || revision !== this.revision[kind]) return;
+    const unit = kind === 'arrax' ? this.fight.boss : this.fight.khalith;
+    this.figures.get(unit)?.setModel(selected, source ? turns : 0);
   }
 
   private dress(body: Character): void {
@@ -78,7 +90,7 @@ export class KhalithView {
 
   private remove(u: Unit) {
     const body = this.figures.get(u);
-    if (body) release(body.root);
+    body?.dispose();
     this.figures.delete(u);
     const i = this.d.enemies.findIndex(e => e.unit === u);
     if (i >= 0) this.d.enemies.splice(i, 1);
@@ -100,6 +112,8 @@ export class KhalithView {
     this.d.enemies.length = 0;
     this.tank.root.removeFromParent();
     this.runner.root.removeFromParent();
+    for (const body of this.figures.values()) body.dispose();
+    this.figures.clear();
     release(this.den);
   }
 
