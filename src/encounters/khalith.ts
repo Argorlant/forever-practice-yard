@@ -1,5 +1,5 @@
 // Barrow Deeps, level 60. Timers and damage are p10 / median / p90 in
-// 20 post-hotfix first kills. See research/khalith_forever.md. No rendering.
+// 20 first kills of December 19 to 22, after the hotfixes. See research/khalith_forever.md. No rendering.
 import { RUN, type Combat } from '../engine/combat';
 import type { Hit, Unit } from '../engine/types';
 import { unitSpeed } from '../engine/slows';
@@ -15,7 +15,7 @@ function spread(low: number, median: number, high: number): number {
   return Math.random() < 0.5 ? low + Math.random() * (median - low) : median + Math.random() * (high - median);
 }
 
-const DURATION = 258.2;
+const DURATION = 248.9;
 // Ours: 10% faster than a running player. Fixate is a threat without a snare.
 const CHASE_SPEED = RUN * 1.1;
 // Ours: the logs don't record raid slows. Allow one short lapse at a random
@@ -78,8 +78,8 @@ export class KhalithFight {
   readonly room = DEN;
   get bosses(): Unit[] { return [this.boss, this.khalith]; }
   pull(): void { this.start(); }
-  readonly boss = unit(300, 'Broodweaver Arrax', 514404, 2.7, { x: 0, z: 0 });
-  readonly khalith = unit(301, 'Khalith the Dreadspinner', 342936, 1.2, DEN.nest);
+  readonly boss = unit(300, 'Broodweaver Arrax', 462964, 2.7, { x: 0, z: 0 });
+  readonly khalith = unit(301, 'Khalith the Dreadspinner', 308642, 1.2, DEN.nest);
   readonly tankBot: boolean;
   readonly startAt: Point;
   phase = 0;
@@ -241,7 +241,7 @@ export class KhalithFight {
       this.emit('swing', a);
       // Method's Berserk modifiers. Use observed raw melee before the player's defenses.
       this.swingAt = t + this.c.enemySwingTime(a) / (this.berserk ? 2.5 : 1);
-      if (!this.tankBot) this.c.enemySwingAtPlayer(a, spread(2558, 2691, 3262) + (this.berserk ? 500 : 0));
+      if (!this.tankBot) this.c.enemySwingAtPlayer(a, spread(2578, 3142, 3292) + (this.berserk ? 500 : 0));
     }
     if (!this.windingUp && t >= this.pierceAt - 2) {
       this.windingUp = true;
@@ -249,12 +249,12 @@ export class KhalithFight {
     }
     if (t >= this.pierceAt) {
       this.windingUp = false;
-      this.pierceAt = t + spread(13.4, 15.3, 17);
+      this.pierceAt = t + spread(13.3, 14.6, 17);
       this.emit('pierce', false);
-      // 218 of 328 attempts landed. Logged post-armor hits still meet shields.
-      if (!this.tankBot && d <= 5.01 && Math.random() < 218 / 328) {
+      // 198 of 307 attempts landed. Logged post-armor hits still meet shields.
+      if (!this.tankBot && d <= 5.01 && Math.random() < 198 / 307) {
         this.review.pierces++;
-        this.c.hurtPlayer(Math.round(spread(3228, 3813, 4264)), 'Dreadful Pierce', 'physical');
+        this.c.hurtPlayer(Math.round(spread(2413, 2660, 2929)), 'Dreadful Pierce', 'physical');
       }
     }
     if (t >= this.blightAt) {
@@ -269,16 +269,16 @@ export class KhalithFight {
     if (t >= this.impact) {
       this.impact = Infinity;
       this.review.blights++;
-      const damage = this.tankBot ? spread(1758, 2261, 2512) : spread(1662, 2035, 2261);
+      const damage = this.tankBot ? spread(1537, 1730, 1922) : spread(1272, 1557, 1730);
       this.c.hurtPlayer(Math.round(damage), 'Ruinous Blight', 'magic');
-      this.poisonUntil = t + spread(0.4, 2.1, 8.2);
+      this.poisonUntil = t + spread(0.5, 3.3, 14);
       this.tickAt = t + 3;
     }
     if (this.poisonUntil <= 0) return;
     if (t >= this.tickAt && this.tickAt <= this.poisonUntil) {
       this.tickAt += 3;
       this.review.ticks++;
-      const damage = this.tankBot ? spread(329, 371, 412) : spread(272, 334, 371);
+      const damage = this.tankBot ? spread(210, 237, 263) : spread(174, 213, 263);
       this.c.hurtPlayer(Math.round(damage), 'Ruinous Blight', 'magic');
       this.emit('tick', undefined);
     }
@@ -335,13 +335,13 @@ export class KhalithFight {
     // swing as a proxy in reach with Method's 6x speed and +50 damage.
     if (this.enraged && f.you && gap(k, f.point) < 3 && t >= this.biteAt) {
       this.biteAt = t + 2 / 6;
-      this.c.enemySwingAtPlayer(k, 2691 + 50);
+      this.c.enemySwingAtPlayer(k, 3142 + 50);
       this.emit('swing', k);
     }
     if (this.gallowsAt !== null) {
       if (t >= this.gallowsAt) {
         const u = unit(this.nextId++, 'Coiled Gallows', 7600, 0.9, f.point);
-        const cocoon = { unit: u, you: f.you, target: f.name, rate: u.health / Math.max(0.5, spread(0, 7.6, 17.5)) };
+        const cocoon = { unit: u, you: f.you, target: f.name, rate: u.health / Math.max(0.5, spread(0.5, 7.3, 15)) };
         this.cocoons.push(cocoon);
         this.c.targets.push(u);
         if (f.you) this.c.encase();

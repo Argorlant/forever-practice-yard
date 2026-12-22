@@ -1,5 +1,6 @@
 # Vord'anaar Prison · first kills
 
+Runic Tempest, Shadow Sphere and the Avatar's melee [changed with the hotfixes](deeps.md#hits-after-the-december-hotfixes).
 See [method and sample selection](deeps.md). Run `node tools/wcl_deeps_stats.mjs ravus dellynar sonya`.
 Use whole-kill percentages even in a short drill, with the same spec baseline after a job change.
 

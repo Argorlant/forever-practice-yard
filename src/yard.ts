@@ -459,7 +459,8 @@ function applyEnemy(): void {
     combat.enemyAttacks.on = false;
     combat.enemyAttacks.speed = 2;
     // Onyxia uses the engine timer and attack power share. Arrax schedules his own swings.
-    if (fight instanceof OnyxiaFight) combat.enemyAttacks.damage = 5770;
+    // With both, she swings for the logs' 5,868 before armor.
+    if (fight instanceof OnyxiaFight) combat.enemyAttacks.damage = 4150;
     combat.enemyAttacker = fight.boss;
     return;
   }

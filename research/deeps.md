@@ -27,6 +27,41 @@ rules, targeting, fixed clocks, visual warnings, paths, healing and penalties ar
 links are the original drill references. The comparison tables below and in the other three notes use
 the uncalibrated patch as the baseline.
 
+## Hits after the December hotfixes
+
+The first kills run from December 10 to 18, and from December 17 many hits are a fifth to a quarter smaller. Four
+kills of each boss from December 21 and 22 give the raw amount today. The first kills still give the mitigation, landed
+over raw by medians, and the drills use one times the other. `tools/wcl_deeps_stats.mjs` prints both under "Hits today".
+Clocks and health match the first kills and the health table. What changed:
+
+| Boss | Hit | Raw then → now | Landed then → now |
+| --- | --- | --- | --- |
+| Chillhowl | Stalagmite Upheaval | 1,861 → 1,340 | 1,563 → 1,125 |
+| | Blizzard | 756 → 584 | 605 → 467 |
+| | Melee | 2,851 → 2,471 | |
+| Amethrax | Geode Pulse and its tick | 1,340 → 1,005, 155 → 137 | 1,206 → 905, 139 → 123 |
+| | Crystal Breaker, fresh and repeat | 9,303 → 7,443 | 4,776 → 3,821, 6,262 → 5,010 |
+| | Unstable Amethyst | 650 → 487 | 585 → 438 |
+| | Melee | 3,355 → 2,701 | |
+| Elder Tangleclaw | Chain Lightning | 2,406 → 1,935 | 2,160 → 1,737 |
+| | Flame Nova | 668 → 528 | 538 → 425 |
+| | Crushing Waters | 687 → 515 | 687 → 515 |
+| | Melee | 3,007 → 2,420 | |
+| Well of Sorrow | Power Overwhelming, per stack | 41 → 28 (611 pairs) | 41 → 28 |
+| | Merciless Flood | 1,853 → 1,390 | 1,522 → 1,142 |
+| | Melee | 2,457 → 2,254 | |
+| Del'lynar | Runic Tempest | 727 → 448 | 527 → 403 |
+| Sonya | Shadow Sphere | 892 → 669 | 561 → 421 |
+| | Avatar's melee | 1,807 → 1,446 | |
+
+A damage dealer in front of Crystal Breaker now takes the raw 7,443 through their own armor. All but one of the logged
+hits were on tanks, and the one on a Warlock landed for 80 % of the raw amount.
+
+Everything else is within 3 %: Rime Slam, Snowlder Toss, Hydraulic Press, the Tears, both sides of Ravus and Darlissa,
+the rest of Del'lynar and Sonya, and Umbrinoth, whose slash still adds up to 10,047. Healing (ours) came down with the
+hits, so a mistake costs what it did: 720 (tank 1,650) on Chillhowl and Amethrax, 280 in a hazard, 880 (2,080) on Elder
+Tangleclaw and 540 (1,900) in the Well. The tables below keep the first kills' hits.
+
 ## Chillhowl · 20 kills
 
 [Method](https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl) gives the 35 yd storm,

@@ -35,6 +35,31 @@ Forever's Onyxia is the Wrath-era fight at level 60, not Classic's. It adds Onyx
 | Phase three, first kills | 260 s [215, 379] (boss sample: 210 s) |
 | Her melee on the tank | every 2.1 s; raw 8,166 [7,841, 9,310] |
 
+## After the December hotfixes
+
+Blizzard cut the raids' health and hits after these samples were taken. The yard now uses a third sample for what changed:
+**20 first kills of December 19 to 22**, drawn the same way (seed 20261222, from 93 distinct first kills after a wipe in
+300 logs, skipping guilds that had killed her before). All 20 have the health below. The three samples agree on her
+timers, so those stay with the larger ones.
+
+| | December 9 to 11 | December 19 to 22 |
+|---|---|---|
+| Health | 6,044,247 | **3,989,203** |
+| Whelps, Lair Guards | 33,044 to 34,399, 472,079 | **23,131 to 24,079, 330,455** |
+| Phases | 144, 286 and 260 s | **110 [93, 128], 190 [153, 240] and 173 s [121, 226]** |
+| Her melee, raw | 8,226 [7,835, 9,466] | **5,868 [5,579, 7,105]** |
+| Cleave on the tank | 2,878, raw 8,566 | **2,158 [1,802, 2,716], raw 6,271**. Others 4,409 [2,575, 5,254] |
+| Knock Away on the tank | 2,760, raw 8,353 | **2,065 [1,731, 2,602], raw 5,917** |
+| A guard's swing, raw | 2,752 on tanks | **2,255**. Lands for 687 [561, 839] on tanks, 721 [575, 944] on others |
+| A guard's life | 102 s | **78 s [51, 104]** |
+| A whelp's life | 44 s | **36 s [16, 84]** |
+| First big wave after 40 % | 68 s [11, 154] | **40 s [10, 77]**: the same clock, over a shorter phase two |
+| Fireball, Flame Breath, Deep Breath, Wing Buffet, Tail Sweep, Lava, Blast Nova, Ignite, whelp bites | | the same |
+
+Eleven of the 20 had a Deep Breath in phase two, where 19 of 20 did before: it is shorter now. The yard still has one always.
+
+Sections below keep the first two samples' numbers.
+
 ## Phase one
 
 Her ground abilities stop at 65 %, within about 3 s.
@@ -177,7 +202,7 @@ The rest of phase two and phase three:
   - Ignite Weapon burning the guard's tank on its next two swings.
   - How often a fireball is at you: 12 %, where in the raid it is one in forty.
   - Blast Nova's reach: 10 m.
-  - Your job by spec (`src/encounters/onyxia-jobs.ts`), drawn from the table above. Of the raid's help, only the numbers are the logs': the guard dies in about 102 s and the whelps the whelp tanks hold in about 44 s. That a loose whelp reaching you dies in about 5 s is ours.
+  - Your job by spec (`src/encounters/onyxia-jobs.ts`), drawn from the table above. Of the raid's help, only the numbers are the logs': the guard dies in about 78 s and the whelps the whelp tanks hold in about 36 s. That a loose whelp reaching you dies in about 5 s is ours.
 - **Changed for practice:**
   - The Lair Guards always come. They did in the first kills, but not in the fastest ones.
   - At least one Deep Breath in each phase two. 19 of the 20 first kills had one.

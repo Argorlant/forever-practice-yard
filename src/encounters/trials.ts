@@ -233,13 +233,13 @@ export class TrialFight {
     if (this.t + 1e-7 >= this.nextCast) {
       this.nextCast += 14;
       if (this.crowded) this.review.splashes++;
-      if (this.crowded || c.random() < 0.1) this.hurt(2160, 'Chain Lightning');
+      if (this.crowded || c.random() < 0.1) this.hurt(1737, 'Chain Lightning');
       this.onImpact(c.player, this.spread, 0xa4ddff);
     }
     if (this.t >= this.nextSwing) {
       if (this.find('Wind')) this.wind++;
       this.nextSwing = this.t + c.enemySwingTime(b) / (1 + this.wind * 0.1);
-      if (this.role.job === 'tank') c.enemySwingAtPlayer(b, 3007);
+      if (this.role.job === 'tank') c.enemySwingAtPlayer(b, 2420);
     }
     // Independent raid rates from first-to-last hit medians. A player
     // shortening one lifetime should not stop damage on every other target.
@@ -267,7 +267,7 @@ export class TrialFight {
       switch (a.kind) {
         case 'Fire':
           a.next += 3;
-          this.hurt(538, 'Flame Nova');
+          this.hurt(425, 'Flame Nova');
           this.onImpact(u, 18, 0xff6430);
           break;
         case 'Water':
@@ -311,13 +311,13 @@ export class TrialFight {
     }
   }
   private pulse(slot: number, stacks: number) {
-    // 4,107 unambiguous self hits: 41 per stack, including the application.
+    // 28 per stack since the hotfixes, 41 before, including the application.
     if (slot === 0) {
       this.setPower(stacks);
       if (this.crowded) this.review.splashes++;
-      this.hurt(41 * stacks, 'Power Overwhelming');
+      this.hurt(28 * stacks, 'Power Overwhelming');
     } else if (slot <= this.allies.length && distance(this.allies[slot - 1], this.c.player) < this.spread) {
-      this.hurt(41 * stacks, 'Power Overwhelming');
+      this.hurt(28 * stacks, 'Power Overwhelming');
     }
   }
   private wellTick(dt: number) {
@@ -345,7 +345,7 @@ export class TrialFight {
     }
     if (this.t + 1e-7 >= this.nextCast) {
       this.nextCast += 28;
-      this.hurt(1522, 'Merciless Flood');
+      this.hurt(1142, 'Merciless Flood');
       this.onImpact(this.boss, 38, 0x469bff);
     }
     if (this.tank && this.t + 1e-7 >= this.nextPress) {
@@ -360,7 +360,7 @@ export class TrialFight {
     }
     if (this.tank && !this.exposed && this.t >= this.nextSwing) {
       this.nextSwing = this.t + c.enemySwingTime(this.boss);
-      c.enemySwingAtPlayer(this.boss, 2457);
+      c.enemySwingAtPlayer(this.boss, 2254);
     }
     for (const a of this.adds) {
       if (this.t >= a.next) {
@@ -385,16 +385,16 @@ export class TrialFight {
     this.reap();
     if (p.health <= 0) return this.finish(false);
     if (!this.well && this.t >= this.healAt && p.health < p.maxHealth - 150) {
-      // Ours: a trapped healer loses 687 per tick of support. Reserve
+      // Ours: a trapped healer loses 515 per tick of support. Reserve
       // healing for the tank even while the raid is breaking the prison.
-      const heal = this.tank ? 2600 : 1100;
-      c.healPlayer(this.crowded ? 0 : heal - (this.find('bubble') ? 687 : 0));
+      const heal = this.tank ? 2080 : 880;
+      c.healPlayer(this.crowded ? 0 : heal - (this.find('bubble') ? 515 : 0));
       this.healAt = this.t + 1.5;
     } else if (this.well && this.t >= this.healAt && p.health < p.maxHealth - 150) {
       // Ours: support tapers off above 20 stacks. Cleanse before the
       // observed median peak of 32. Leaving melee costs the tank support.
       const scale = Math.max(0, Math.min(1, (32 - this.stacks) / 12));
-      if (!this.exposed) c.healPlayer(Math.round((this.tank ? 2350 : 750) * scale));
+      if (!this.exposed) c.healPlayer(Math.round((this.tank ? 1900 : 540) * scale));
       this.healAt = this.t + 1.5;
     }
   }

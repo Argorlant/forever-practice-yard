@@ -5,6 +5,24 @@ Barrow Deeps, 10 players, December 2026. Run `node tools/wcl_khalith_stats.mjs` 
 The guide references below are the pack's December 12 summaries of Method (M), Talents Forever (TF)
 and Conquest Capped (CC). The latter was only partially reviewed by the pack's author.
 
+## After the December hotfixes
+
+The fight now uses **20 first kills of December 19 to 22** (seed 20261222, from 46 distinct first kills after a wipe in 300
+logs). `node tools/wcl_khalith_stats.mjs` reads them. Pass `downloads/wcl/khalith` for the first sample, which the
+sections below describe. The per-spec split still comes from that one.
+
+| | December 11 and 12 | December 19 to 22 |
+| --- | --- | --- |
+| Arrax and Khalith | 514,404 and 342,936 | **462,964 and 308,642** |
+| Kill | 258.2 [217.6, 299.7] s | **248.9 [183.3, 293] s**. A tenth less health, but slower raids |
+| Dreadful Pierce, raw | 11,164 | **7,815**. 2,660 [2,413, 2,929] on the tank. 198 of 307 landed, every 14.6 [13.3, 17] s |
+| Ruinous Blight, raw | 2,512 | **1,922**. 1,730 [1,537, 1,922] on others, 1,557 [1,272, 1,730] on the tank |
+| Blight tick, raw | 412 | **263**. 237 [210, 263] and 213 [174, 263] |
+| Poison lasts | 2.1 [0.4, 8.2] s | **3.3 [0.5, 14] s**: it hurts less and raids cure it later |
+| Arrax's melee, raw | 2,691 [2,558, 3,262] | 3,142 [2,578, 3,292] |
+| Coiled Gallows | 25 casts in 12 of 20 kills | 22 in 9 of 20. With you running, the yard has 11 in 8 of 20 |
+| Fixate, casts, first times, Blight's 25.5 s | | the same |
+
 ## Sample and method
 
 The pack sampled 30 of 363 distinct first kills after wipes, seed 20261212, and exported the first 20 usable

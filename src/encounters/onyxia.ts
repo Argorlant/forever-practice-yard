@@ -153,14 +153,15 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 /** A draw between the 10th and 90th percentiles, half of them on each side of the median. */
 const spread = ([p10, med, p90]: Range) => (Math.random() < 0.5 ? rand(p10, med) : rand(med, p90));
 
-// Her health in the logs (forty players), and the raid's damage on her in each phase: the health the phase
-// takes (65 % to 40 % to none) over its median length in the 20 first kills (144, 286 and 260 seconds; 342
-// first kills ran a median of 713 seconds in all), less your share as one of forty. Your own damage comes on top.
-const HEALTH = 6_044_247;
+// Her health in the logs since the December hotfixes (forty players; she opened with 6,044,247), and the raid's
+// damage on her in each phase: the health the phase takes (65 % to 40 % to none) over its median length in 20
+// first kills of December 19 to 22 (110, 190 and 173 seconds), less your share as one of forty. Your own damage
+// comes on top.
+const HEALTH = 3_989_203;
 const RAID_DPS: Record<number, number> = {
-  1: ((0.35 * HEALTH) / 144) * (39 / 40),
-  2: ((0.25 * HEALTH) / 286) * (39 / 40),
-  3: ((0.4 * HEALTH) / 260) * (39 / 40),
+  1: ((0.35 * HEALTH) / 109.8) * (39 / 40),
+  2: ((0.25 * HEALTH) / 190.4) * (39 / 40),
+  3: ((0.4 * HEALTH) / 173.2) * (39 / 40),
 };
 // Logs: the ground abilities stop at 65 %, the fireballs at 40 %.
 const PHASE_2 = 0.65;
@@ -194,12 +195,15 @@ const GROUND: Record<1 | 3, [GroundMove, { first: Range; every: Range }][]> = {
   ],
 };
 
-/** What each hit did to raiders, tanking or not (logs, after armor and resistances). */
+/**
+ * What each hit did to raiders, tanking or not (logs, after armor and resistances). Cleave, Knock Away and the
+ * guards' swings are from after the hotfixes, which cut them by a quarter or more and left the rest alone.
+ */
 const HIT: Record<Blow, { tank: Range; other: Range }> = {
   flameBreath: { tank: [5209, 5952, 6686], other: [4008, 5971, 6569] },
-  cleave: { tank: [2411, 2862, 3377], other: [3552, 5169, 6029] },
+  cleave: { tank: [1802, 2158, 2716], other: [2575, 4409, 5254] },
   wingBuffet: { tank: [1135, 1443, 1872], other: [1558, 3416, 3659] },
-  knockAway: { tank: [2323, 2747, 3106], other: [2323, 2747, 3106] },
+  knockAway: { tank: [1731, 2065, 2602], other: [1731, 2065, 2602] },
   // The logs have the sweep on a tank once: the same for all.
   tailSweep: { tank: [489, 629, 782], other: [489, 629, 782] },
   fireball: { tank: [2802, 3058, 3312], other: [3191, 3354, 3559] },
@@ -209,7 +213,7 @@ const HIT: Record<Blow, { tank: Range; other: Range }> = {
   blastNova: { tank: [1906, 2471, 3177], other: [2471, 2824, 3177] },
   whelp: { tank: [93, 166, 222], other: [101, 194, 412] },
   // A Lair Guard's swing and Ignite Weapon's burn, on whoever holds it.
-  guard: { tank: [709, 883, 1110], other: [689, 928, 1234] },
+  guard: { tank: [561, 687, 839], other: [575, 721, 944] },
   ignite: { tank: [1649, 1935, 2227], other: [1484, 1979, 2475] },
 };
 type Blow = Mechanic | 'whelp' | 'guard' | 'ignite';
@@ -248,26 +252,26 @@ const BREATH_FLIGHT = 3;
 /** Seconds the Deep Breath's fire stays on the floor after it passes: Heated Ground, which hurt no one in the logs. */
 export const FIRE_LINGERS = 2;
 
-// Whelps (logs): a wave about 15 s after 65 %, then about every 107 s; in phase three a wave about 60 s after
-// 40 %. Twelve in the first (11 or 12 in every kill); ten after (ours, from waves of 5 to 23).
-const WHELP_WAVES = { p2: [13, 15, 19] as Range, p3: [47, 60, 73] as Range, every: [96, 107, 128] as Range };
-const WHELP_HEALTH = 34_399;
+// Whelps (logs): a wave about 15 s after 65 %, then about every 107 s; in phase three a wave about 40 s after
+// 40 % (since the hotfixes: phase two is shorter, so the same clock falls earlier in phase three). Twelve in the first (11 or 12 in every kill); ten after (ours, from waves of 5 to 23).
+const WHELP_WAVES = { p2: [13, 15, 19] as Range, p3: [9.9, 40.4, 76.6] as Range, every: [96, 107, 128] as Range };
+const WHELP_HEALTH = 24_079;
 /** Ours: the raid kills a whelp that got loose and reached you in about five seconds; yours speeds that up. */
 const LOOSE_RAID = WHELP_HEALTH / 5;
-/** The whelp groups' area damage on each whelp their tank holds: it lives about 44 s, as in the first kills. */
-const WHELP_AOE = WHELP_HEALTH / 43.8;
+/** The whelp groups' area damage on each whelp their tank holds: it lives about 36 s, as in the first kills. */
+const WHELP_AOE = WHELP_HEALTH / 36.2;
 /** A whelp bites every 2.1 seconds (logs). */
 const WHELP_SWING = 2.1;
 
 /**
  * Onyxian Lair Guards (logs): two, one from each cave, about 33 s after 65 % (in all 20 first kills; the
- * fastest kills had none). The raid kills one in about 102 s. Ignite Weapon at once and every 23 s; the first Blast Nova
+ * fastest kills had none). The raid kills one in about 78 s. Ignite Weapon at once and every 23 s; the first Blast Nova
  * starts about 22 s after it comes, then every 41 s.
  */
 const GUARD = {
   at: [30.7, 33.5, 39] as Range,
-  health: 472_079,
-  raidDps: (472_079 / 102) * (39 / 40),
+  health: 330_455,
+  raidDps: (330_455 / 78.4) * (39 / 40),
   firstNova: [20.3, 22.2, 24] as Range,
   nova: [35.2, 41.3, 46.1] as Range,
   ignite: [22.3, 23.1, 28] as Range,

@@ -312,7 +312,7 @@ you work on a mechanic.
 The menu includes Onyxia as WoW Forever has her,
 the Wrath-era fight at level 60, practiced alone (`src/encounters/onyxia.ts`): a simulated tank holds her (you hold her
 yourself as a tank spec or build), a simulated healer heals you, whelp tanks hold the whelps and Lair Guards at the
-caves, and the rest of the raid wears her down at the pace of a raid's first kill (about twelve minutes), so you practice what happens
+caves, and the rest of the raid wears her down at the pace of a raid's first kill (about eight minutes), so you practice what happens
 around your rotation. You fight with the health raiders of your class had there (raid buffs and gear), or yours if higher. "Onyxia: phase 2" and "Onyxia: phase 3" start the practice there.
 
 **Your default job** comes from how raiders of your spec played the first kills (`src/encounters/onyxia-jobs.ts`).
@@ -324,7 +324,7 @@ A line at the top says what it is, and a gold ring on the floor marks where. In 
 - **Protection Paladins:** your side's whelps come to you to hold.
 - **Other tanks:** you hold your side's Lair Guard.
 
-The raid fights beside you: the guard you are on dies in about 102 s, as in the logs, and whelps that get loose and reach
+The raid fights beside you: the guard you are on dies in about 78 s, as in the logs, and whelps that get loose and reach
 you die in a few seconds. In phase three everyone is on her; mages, Demonology warlocks and Protection Paladins take the
 whelp wave too. The review shows where your damage went, in shares, beside raiders of your spec.
 - **Phase 1:** Cleave, Wing Buffet and Flame Breath in front of her, Tail Sweep behind (it throws you aside): stand at
@@ -338,9 +338,10 @@ whelp wave too. The review shows where your damage went, in shares, beside raide
   it), and while everyone flees, Lava Eruption bursts from the floor's cracks: stand off them before she roars.
 
 Pull with PULL or by hitting her. At the end a review says how often each mechanic hit you, with a tip for each, and no
-damage numbers. Her timers and what her hits do come from 13 kills on forever.warcraftlogs.com (December 9 and 10,
-2026), and 20 more matched them. The raid's pace comes only from those 20: guilds' first kills, picked at random after
-wipes, since speed-ranked and farm kills are played differently. The logs are read through Warcraft Logs' API with
+damage numbers. Her timers and most of her hits come from 13 kills on forever.warcraftlogs.com (December 9 and 10,
+2026), and 20 more matched them. The December hotfixes then took a third off her health and a quarter off her swings,
+so those, her adds and the raid's pace come from 20 later ones (December 19 to 22): guilds' first kills, picked at random
+after wipes, since speed-ranked and farm kills are played differently. The logs are read through Warcraft Logs' API with
 `tools/wcl.mjs` and summed up by `tools/wcl_onyxia_stats.mjs` (`research/onyxia_forever.md`): medians, with the logs'
 spread. What logs cannot tell (cones, reaches, where things
 stand) is ours, and the code says so. The lair, Onyxia and her whelps are built in code;
@@ -369,7 +370,7 @@ Watch for **Full speed** when the blue ring disappears. You can cover the gap wi
   can trigger it.
 - **Practice kiting** puts every Fixate on you. Try to finish without a catch.
 
-The raid alone takes about 4 minutes 18 seconds. The review compares your split with 20 first kills. The logs
+The raid alone takes about 4 minutes 9 seconds. The review compares your split with 20 first kills. The logs
 don't identify the assigned slower or kiter, so these two drills show the damage group's average.
 
 The spiders are the site's own animated models, `public/models/arrax.glb` and `public/models/khalith.glb`, built from

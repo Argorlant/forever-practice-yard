@@ -1341,14 +1341,14 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
   const r = idle.f.review;
   if (idle.phases.join() !== '1,2,3') failures.push(`Onyxia: phases ${idle.phases.join()}`);
   if (!r.won) failures.push('Onyxia: the raid did not bring her down');
-  // The first kills' median phases add up to 690 s; with you idle, a fortieth less damage.
-  if (r.time < 640 || r.time > 780) failures.push(`Onyxia: ${r.time.toFixed(0)} s idle, not about 707`);
+  // The first kills' median phases add up to 473 s; with you idle, a fortieth less damage.
+  if (r.time < 470 || r.time > 500) failures.push(`Onyxia: ${r.time.toFixed(0)} s idle, not about 486`);
   if (r.flameBreath || r.cleave || r.wingBuffet || r.tailSweep) failures.push('Onyxia: her front or tail reached the start, at her side');
   if (r.whelpsSpawned < 30 || r.fears < 5) failures.push(`Onyxia: ${r.whelpsSpawned} whelps, ${r.fears} fears`);
   if (r.lava) failures.push('Onyxia: the lava reached the start, off the cracks');
   // Her timers against the logs' 10th to 90th percentiles.
   const p1Breaths = idle.inPhase('flameBreath', 1);
-  if (p1Breaths.length < 5 || p1Breaths.length > 9) failures.push(`Onyxia: ${p1Breaths.length} Flame Breaths in phase one (logs: 6 to 8)`);
+  if (p1Breaths.length < 4 || p1Breaths.length > 9) failures.push(`Onyxia: ${p1Breaths.length} Flame Breaths in phase one (logs: 4 to 8)`);
   const breathGap = med(gaps(p1Breaths)), cleaveGap = med(gaps(idle.inPhase('cleave', 1))), roarGap = med(gaps(idle.inPhase('roar', 3)));
   if (!(breathGap >= 14.5 && breathGap <= 21.9)) failures.push(`Onyxia: Flame Breath every ${breathGap} s in phase one (logs: 17.4)`);
   if (!(cleaveGap >= 7.1 && cleaveGap <= 11.1)) failures.push(`Onyxia: Cleave every ${cleaveGap} s in phase one (logs: 8.1)`);
@@ -1372,15 +1372,15 @@ console.log(`Talent layouts checked for ${SPECS.reduce((n, s) => n + (s.builds?.
   if (!wave1 || wave1.n !== 12 || wave1.t - idle.phaseAt[2] < 13 || wave1.t - idle.phaseAt[2] > 19) failures.push(`Onyxia: first whelp wave ${JSON.stringify(wave1)} (logs: 12, 15 s after 65 %)`);
   const guardsAt = (idle.at.guards?.[0] ?? Infinity) - idle.phaseAt[2];
   if (idle.guards.length !== 2 || guardsAt < 30 || guardsAt > 40) failures.push(`Onyxia: ${idle.guards.length} Lair Guards ${guardsAt.toFixed(0)} s after 65 % (logs: 2, 33 s)`);
-  if (idle.guards.some((g) => g.diedAt === null || g.diedAt - guardsAt - idle.phaseAt[2] > 140)) failures.push('Onyxia: the raid did not kill the Lair Guards in about 102 s');
+  if (idle.guards.some((g) => g.diedAt === null || g.diedAt - guardsAt - idle.phaseAt[2] > 105)) failures.push('Onyxia: the raid did not kill the Lair Guards in about 78 s');
   if (!idle.inPhase('deepBreath', 2).length) failures.push('Onyxia: no Deep Breath in phase two');
   if (!r.fireball || !r.fireballSplash) failures.push(`Onyxia: ${r.fireball} fireballs at you, ${r.fireballSplash} splashes in the raid around you`);
   // The whelp tanks hold most whelps and their groups kill them; the raid kills the loose ones in seconds, biting meanwhile.
   if (r.whelpsAtYou >= r.whelpsSpawned / 2) failures.push(`Onyxia: ${r.whelpsAtYou} of ${r.whelpsSpawned} whelps came at you`);
   if (r.whelpsKilled < r.whelpsSpawned - r.whelpsAtYou) failures.push('Onyxia: the whelp groups did not kill the whelps they held');
-  // Each lives about 44 s (first kills; a second or two more to fly from its cave), none to the end of the fight.
+  // Each lives about 36 s (first kills; a second or two more to fly from its cave), none to the end of the fight.
   const heldLife = med(idle.heldLives), longest = Math.max(...idle.heldLives);
-  if (!(heldLife >= 40 && heldLife <= 50) || longest > 80) failures.push(`Onyxia: held whelps live ${heldLife.toFixed(1)} s, the longest ${longest.toFixed(0)} s (first kills: 44)`);
+  if (!(heldLife >= 33 && heldLife <= 42) || longest > 80) failures.push(`Onyxia: held whelps live ${heldLife.toFixed(1)} s, the longest ${longest.toFixed(0)} s (first kills: 36)`);
   if (r.whelpBites < 10 || r.whelpBites > 4 * r.whelpsAtYou) failures.push(`Onyxia: ${r.whelpsAtYou} loose whelps bit an idle player ${r.whelpBites} times`);
   // In front of her, where the tank stands, the breath and Cleave land; behind her, the tail.
   const front = fightAt(0, 14, { seconds: 40 });
@@ -2723,9 +2723,9 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   idle.c.on('incoming', () => swings++);
   idle.run(270);
   const r = idle.f.review;
-  check(r.won && Math.abs(r.time - 258.2) < 0.001 && r.first === null, 'idle duration ' + r.time);
+  check(r.won && Math.abs(r.time - 248.9) < 0.001 && r.first === null, 'idle duration ' + r.time);
   const coarse = den(warrior, 'both');
-  for (let i = 0; i < 2582; i++) { coarse.c.update(0.1); coarse.f.update(0.1); }
+  for (let i = 0; i < 2489; i++) { coarse.c.update(0.1); coarse.f.update(0.1); }
   check(coarse.f.review.won && coarse.f.review.first === null, 'fractional HP separated simultaneous deaths');
   check(r.blights === blights.length && r.ticks > 0 && cures >= r.blights - 1, 'Blight or poison cure');
   check(swings === 0 && r.pierces === 0 && idle.f.speed === 0.5, 'simulated tank or slower');
@@ -2766,7 +2766,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   check(manual.f.speed === 1 && manual.f.review.slowed === 0, 'slow duty got raid help after a window change');
   const within = (xs: number[], lo: number, hi: number) => xs.slice(1).every((t, i) => t - xs[i] >= lo - 0.01 && t - xs[i] <= hi + 0.06);
   check(blights.length >= 8 && blights[0] >= 20.4 && blights[0] < 21 && within(blights, 25.4, 26), 'Blight timing');
-  check(pierces.length >= 14 && pierces[0] >= 12.6 && pierces[0] < 13.3 && within(pierces, 13.4, 17), 'Pierce timing');
+  check(pierces.length >= 14 && pierces[0] >= 12.6 && pierces[0] < 13.3 && within(pierces, 13.3, 17), 'Pierce timing');
   const gaps = fixates.slice(1).map((t, i) => t - fixates[i]).sort((a, b) => a - b);
   check(Math.abs(fixates[0] - 1) < 0.01, 'first Fixate');
   check(gaps.length >= 10 && Math.abs(gaps[Math.floor(gaps.length / 2)] - 21) <= 0.3, 'Fixate timing ' + gaps);
@@ -3278,7 +3278,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(f.carriers.length === 3 && f.stacks === 1, 'three carriers');
     step(16.6);
     check(f.adds.length === 3 && f.adds[0].unit.maxHealth === 9999 && f.priority === f.boss, 'first Tear wave');
-    check(pulses.slice(0, 5).join() === '41,82,123,164,205', 'per-stack Power damage');
+    check(pulses.slice(0, 5).join() === '28,56,84,112,140', 'per-stack Power damage');
     step(14);
     check(f.carriers.length === 6 && f.stacks === 11, 'staggered Power waves');
     step(170);

@@ -487,7 +487,7 @@ export class OrbFight extends PrisonFight {
     if (this.t >= this.rune + 12) this.rune += 60;
     if (this.t >= this.tickAt) {
       if (this.tickAt % 2 === 0 && this.images.some(p => distance(p, this.player) <= 8 * yd)) this.hurt(1245, 'Arcane Cascade');
-      if (this.t >= this.rune && this.allies.some(a => distance(a, this.player) < 5 * yd)) this.hurt(527, 'Runic Tempest');
+      if (this.t >= this.rune && this.allies.some(a => distance(a, this.player) < 5 * yd)) this.hurt(403, 'Runic Tempest');
       this.tickAt++;
     }
     if (this.tank && this.mine && this.t >= this.swing && distance(this.player, this.boss) <= 7) {
@@ -665,7 +665,7 @@ export class RavenFight extends PrisonFight {
     this.load += flying / (distance(this.player, a) <= 5 ? 8 : 2);
     const hits = Math.floor(this.load);
     this.load -= hits;
-    if (hits) this.hurt(hits * 561, 'Shadow Spheres');
+    if (hits) this.hurt(hits * 421, 'Shadow Spheres');
     this.onImpact(a, 5, purple);
   }
   protected tick(dt: number) {
@@ -750,7 +750,7 @@ export class RavenFight extends PrisonFight {
     const p = this.player, from = this.avatar ?? this.boss;
     if (!this.gone && this.t >= this.swing) {
       this.swing = this.t + this.c.enemySwingTime(from);
-      if (distance(p, from) <= 7) this.c.enemySwingAtPlayer(from, this.avatar ? 1807 : 3455);
+      if (distance(p, from) <= 7) this.c.enemySwingAtPlayer(from, this.avatar ? 1446 : 3455);
     }
     if (this.t >= this.kick) {
       const last = this.kicks.shift()!;

@@ -1,4 +1,4 @@
-// First-kill clocks and hits, see research/deeps.md. Ours: paths, warning
+// First-kill clocks, with the hits as the December hotfixes left them, see research/deeps.md. Ours: paths, warning
 // lengths, positional handoffs, target selection and healing.
 import { reference, type Reference } from './deeps-logs';
 import type { Combat } from '../engine/combat';
@@ -229,8 +229,8 @@ export class DeepsFight {
         break;
       case 'Stalagmite Upheaval':
         // 898 landed hits across 347 casts. Ours: draw one of ten players.
-        if (this.c.random() < 898 / 3470) this.hurt(1563, name);
-        if (this.allies.some(a => distance(a, p) < splash)) { r.crowded++; this.hurt(1563, name); }
+        if (this.c.random() < 898 / 3470) this.hurt(1125, name);
+        if (this.allies.some(a => distance(a, p) < splash)) { r.crowded++; this.hurt(1125, name); }
         break;
       case 'Furious Smash':
         r.attempts++;
@@ -241,7 +241,7 @@ export class DeepsFight {
         this.moveBoss();
         break;
       case 'Geode Pulse':
-        this.hurt(1206, name);
+        this.hurt(905, name);
         this.dotAt = this.t + 1;
         this.dotTicks = 5;
         break;
@@ -263,11 +263,13 @@ export class DeepsFight {
           r.attempts++;
           if (!this.correct) r.mistakes++;
         }
-        if (this.yourTurn && !this.correct) this.hurt(breaker ? 4776 : 2370, 'Missed handoff');
+        if (this.yourTurn && !this.correct) this.hurt(breaker ? 3821 : 2370, 'Missed handoff');
         if ((breaker && this.front) || (!breaker && this.yourTurn && this.correct)) {
           if (breaker) {
-            // 145 fresh and 49 repeat hits inside the observed 20 s debuff.
-            this.hurt(this.stacks > 0 ? 6262 : 4776, name, true);
+            // 145 fresh and 49 repeat hits inside the observed 20 s debuff, all but one on tanks. Without a
+            // tank's armor it lands harder: the one caster it caught took 80 % of the raw hit.
+            const fresh = this.tank ? 3821 : 7443 * (1 - this.c.playerArmorReduction());
+            this.hurt(Math.round(this.stacks > 0 ? fresh * 5010 / 3821 : fresh), name, true);
             this.woundUntil = this.t + 20;
             this.direction = b.facing; this.impactSpeed = 30;
             this.stacks++;
@@ -312,7 +314,7 @@ export class DeepsFight {
     if (this.danger) this.review.ground += dt;
     if (this.pulling && this.t + 1e-7 >= this.blizzardAt) {
       this.blizzardAt += 2;
-      if (this.gap <= storm) this.hurt(605, 'Blizzard');
+      if (this.gap <= storm) this.hurt(467, 'Blizzard');
     }
     if (this.ice && this.danger && this.t >= this.snowdriftAt) {
       this.snowdriftAt = this.t + 2;
@@ -321,17 +323,17 @@ export class DeepsFight {
     if (this.t + 1e-7 >= this.nextTick) {
       this.nextTick++;
       // Allow the first second to move out of a freshly dropped zone.
-      if (!this.ice && this.danger && nameAtImpact === null) this.hurt(585, 'Unstable Amethyst');
+      if (!this.ice && this.danger && nameAtImpact === null) this.hurt(438, 'Unstable Amethyst');
     }
     if (this.dotTicks > 0 && this.t + 1e-7 >= this.dotAt) {
       this.dotAt++;
       this.dotTicks--;
-      this.hurt(139, 'Geode Pulse');
+      this.hurt(123, 'Geode Pulse');
     }
     if (this.t >= this.nextSwing && !this.casting && !this.pulling && !this.moving) {
       this.nextSwing = this.t + c.enemySwingTime(b);
       if (this.yourTurn && this.gap <= 6) {
-        c.enemySwingAtPlayer(b, this.ice ? 2851 : 3355);
+        c.enemySwingAtPlayer(b, this.ice ? 2471 : 2701);
         // Bitter Cold applications line up with swings. The observed Slam
         // already includes their effect, so do not multiply it again.
         if (this.ice) this.review.wounds = Math.max(this.review.wounds, ++this.stacks);
@@ -341,7 +343,7 @@ export class DeepsFight {
     if (p.health <= 0) return this.finish(false);
     // Ours: steady raid healing, reduced in persistent hazards.
     if (p.health < p.maxHealth - 150 && this.t >= this.healAt) {
-      c.healPlayer(this.danger ? 350 : this.tank ? 2000 : 900);
+      c.healPlayer(this.danger ? 280 : this.tank ? 1650 : 720);
       this.healAt = this.t + 1.5;
     }
   }

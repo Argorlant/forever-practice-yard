@@ -3,7 +3,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const root = process.argv[2] ?? 'downloads/wcl/khalith';
+// The sample of December 19 to 22. The one before the hotfixes is in downloads/wcl/khalith.
+const root = process.argv[2] ?? 'downloads/wcl/khalith-after-hotfix';
 const read = file => JSON.parse(readFileSync(join(root, file), 'utf8'));
 const fights = readdirSync(join(root, 'first-kills')).filter(n => n.endsWith('.json'))
   .map(n => read(join('first-kills', n))).filter(f => f.encounter === 3489 && f.kill && f.size === 10);
@@ -31,7 +32,6 @@ for (const f of fights) {
     add(by + ' HP', max);
     if (max) tally(by + ' HP ' + max);
   }
-  if (hp(done, khalith) !== 342936 || hp(done, arrax) !== 514404) continue;
   add('Kill', f.duration);
   const casts = name => done.filter(c => c.name === name);
   const total = f.damageTaken.reduce((n, a) => n + a.total, 0);

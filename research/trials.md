@@ -1,5 +1,6 @@
 # Barrow Deeps · target switches
 
+Hits here are the first kills'. The drills use [today's, after the hotfixes](deeps.md#hits-after-the-december-hotfixes).
 See [sample and method](deeps.md) and run `node tools/wcl_deeps_stats.mjs tangleclaw well`.
 
 ## Elder Tangleclaw · 20 kills
