@@ -62,6 +62,9 @@ export function showPicker(app: HTMLElement): void {
   app.append(root);
   const lastSpec = SPECS.find((s) => s.id === load<string>('fpy.class'));
 
+  /** A raid page's link (?boss=): the boss waits while you choose class and build. */
+  const wanted = () => bossById(new URLSearchParams(location.search).get('boss') ?? '');
+  const keep = (query: string) => { const id = new URLSearchParams(location.search).get('boss'); return wanted() ? `${query || '?'}${query ? '&' : ''}boss=${id}` : query; };
   /** To another screen, with its own step in the browser's history. */
   const go = (query: string) => {
     history.pushState(null, '', query || location.pathname);
@@ -76,7 +79,7 @@ export function showPicker(app: HTMLElement): void {
   // ---------------------------------------------------------------- 1. class
   const showClasses = () => {
     root.append(h('h1', 'picker-title', 'Forever Rotations'),
-      h('p', 'picker-sub', 'Practise WoW Forever alone: your rotation on a training dummy, or a raid boss and its mechanics. Choose your class.'),
+      h('p', 'picker-sub', wanted() ? `Choose your class to practise ${wanted()!.boss.name}.` : 'Practise WoW Forever alone: your rotation on a training dummy, or a raid boss and its mechanics. Choose your class.'),
       h('div', 'disclaimer-box', DISCLAIMER_HTML));
     if (lastSpec) {
       const { build, fight } = lastPlayed(lastSpec);
@@ -90,7 +93,7 @@ export function showPicker(app: HTMLElement): void {
       const count = SPECS.filter((s) => s.className === c.name).reduce((n, s) => n + (s.builds?.length ?? 0), 0);
       if (!count) continue;
       const btn = h('button', 'class-card', `${iconHtml(`class_${classKey(c.name)}`)}<b style="color:${c.color}">${c.name}</b><small>${count} builds</small>`);
-      btn.addEventListener('click', () => go(`?menu=${classKey(c.name)}`));
+      btn.addEventListener('click', () => go(keep(`?menu=${classKey(c.name)}`)));
       grid.append(btn);
     }
     root.append(grid);
@@ -118,8 +121,8 @@ export function showPicker(app: HTMLElement): void {
   // -------------------------------------------------------- 2. race and build
   const showBuilds = (className: string) => {
     const cls = classKey(className);
-    root.append(back('Classes', ''), h('h1', 'picker-title', `${iconHtml(`class_${cls}`)}<span style="color:${colorOf(className)}">${className}</span>`),
-      h('p', 'picker-sub', 'Choose your race, then a build. Each build brings its talents, gear, action bar and the sims\' priority list for the glow.'));
+    root.append(back('Classes', keep('')), h('h1', 'picker-title', `${iconHtml(`class_${cls}`)}<span style="color:${colorOf(className)}">${className}</span>`),
+      h('p', 'picker-sub', `Choose your race, then a build${wanted() ? ` for ${wanted()!.boss.name}` : ''}. Each build brings its talents, gear, action bar and the sims' priority list for the glow.`));
     root.append(raceRow(cls));
     for (const g of groupsOf(className)) {
       const sec = h('section', 'build-group');
@@ -131,8 +134,9 @@ export function showPicker(app: HTMLElement): void {
         const talents = h('button', 'hud-btn small', 'Talents');
         const plan = link('hud-btn small', 'Planner', `?planner=${cls}&spec=${spec.id}&build=${encodeURIComponent(build.id)}`);
         plan.title = 'Open these talents in the talent planner';
-        const next = h('button', 'hud-btn small play', 'Choose');
-        next.addEventListener('click', () => go(`?menu=${spec.id}&build=${encodeURIComponent(build.id)}`));
+        const boss = new URLSearchParams(location.search).get('boss');
+        const next = wanted() ? link('hud-btn small play', 'Play', `?class=${spec.id}&build=${encodeURIComponent(build.id)}&fight=${boss}`) : h('button', 'hud-btn small play', 'Choose');
+        if (!wanted()) next.addEventListener('click', () => go(`?menu=${spec.id}&build=${encodeURIComponent(build.id)}`));
         const actions = h('div', 'build-actions');
         actions.append(talents, plan, next);
         const trees = h('div', 'build-trees hidden');
