@@ -58,7 +58,7 @@ export class BattalionFight extends SummitFight {
     this.missile = this.shield = this.pulse = this.trail = this.branded = 0;
     this.joined = null;
     // The healers know who carries every brand.
-    this.heals.damage = this.role.job === 'mark' ? 1250 : 950;
+    this.heals.damage = this.role.job === 'mark' ? 1450 : 950;
     for (const u of this.commanders) { u.x = 0; u.z = 0; }
     this.arrive(0);
     this.fight();

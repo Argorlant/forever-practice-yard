@@ -112,4 +112,4 @@ function usual(id: SummitId, spec: string, build: string | undefined): SummitJob
   return r.values[0] >= avg ? 'boss' : 'damage';
 }
 /** Percent on the boss from which a spec counts as staying on it. */
-const bossShare: Partial<Record<SummitId, number>> = { bandalar: 90, gloomlurker: 90 };
+const bossShare: Partial<Record<SummitId, number>> = { bandalar: 90, gloomlurker: 88 };

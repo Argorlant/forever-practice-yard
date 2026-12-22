@@ -1,7 +1,7 @@
 # Forever Rotations
 
-Rotation practice in the browser for **World of Warcraft: Forever**. You stand next to a
-training dummy and play your class with real keybinds: energy, combo points, the global
+Rotation and raid boss practice in the browser for **World of Warcraft: Forever**. You stand next to a
+training dummy, or in front of a boss of Onyxia's Lair, Barrow Deeps or Hyjal Summit with a simulated raid, and play your class with real keybinds: energy, combo points, the global
 cooldown, positional requirements, procs and auras follow the game rules, and a rotation panel
 counts your hits and crits and reviews your habits. There is no DPS meter on purpose: until anyone has
 played Forever at level 60, a DPS number would only mislead. It works with keyboard and mouse or on a phone.
@@ -211,6 +211,11 @@ point, right click (or *Remove* on a touch screen) takes one back, under the gam
 prerequisites at full rank). Your talents replace the build's, which keeps its gear, action bar and priority list; the
 priority list reads your talents, and abilities a talent unlocks get a button. *Copy link* shares the class, build and
 talents (`?class=…&build=…&talents=…`).
+
+**Start menu.** Nothing heavy loads until you have chosen: first the class (`?menu=<class>` lists its races and builds), then what
+to practice (`?menu=<spec>&build=<id>`): your rotation on the dummies, or a raid boss. *Continue* on the first screen goes
+back to the last thing you played, and *‹ Menu* in the yard returns to the choice. A link such as `?boss=kathris` keeps the boss
+while you choose the class. `src/encounters/catalog.ts` lists the raids for the menu, the yard and the raid pages.
 
 **Talent planner.** `?planner=<class>` (the *Talent planner* button on the first screen, or *Planner* on a build) is a
 talent calculator for every class with the same rules, and it keeps the order you spend points in: the leveling order lists
@@ -453,6 +458,32 @@ blow up. **Alternate slashes** trains two teams, and there are drills for each m
 
 The raid takes about 8:15. See [what 15 kills show](research/umbrinoth.md).
 
+## Hyjal Summit
+
+Thirteen fights for twenty players. The start menu shows how long the raid takes at each one with nobody at your keyboard:
+the median of guilds' first kills after the December hotfixes. Those kills also give the timers, the hits, the adds' lives and
+who usually does what; [`research/hyjal.md`](research/hyjal.md) has the numbers and says what is ours. Each fight has the
+job of your role, the tank's side with trades, and drills that hand you one mechanic every time.
+
+| Boss | What you practice |
+| --- | --- |
+| Bandalar | Stay behind him, cleave the Treants, carry Heaven's Wrath 10 yards from everyone |
+| Old Gloomlurker | Find each Horror in the mist and kill it before its Agony wears the raid down |
+| Gharalis the Abyssal | Burn the husk, then the ghost inside; wash Reeking Miasma off in the water, not while it boils |
+| Kathris the Haunted | Leave your ripped soul on the gold spot, stop the souls that fly to her, interrupt Shriek |
+| Ancient of Decay | Carry Mycosis to clean ground, step away from fungi about to burst |
+| Time-Lost Battalion | Three commanders in turn, twice: spread, dodge boulders and orbs, carry fire and bombs away |
+| Sylvestris Dusksong | One health pool for her and Stormwraith: switch when Elune's Grace moves |
+| Anara Chillwind | Take each mark to the edge, dodge Starfall, keep out of the well |
+| Elder Minderel | Two huntresses at once, bears in Berserk, then the elder |
+| Tracker Stillwind | Fire and frost in turns: out of the arrow cone, off the traps, into the wind, on a ledge with no railing |
+| Council of Thorns | Four druids, one health pool: leave the one in Barkskin, get out of the Hurricane, interrupt Tranquility |
+| Nythus the Dreambound | Cut raiders out of the brambles, spread for lightning, burn him while he sleeps |
+| The Wild King | Spider, lizard and raven, then Wild Form: break the tombs and kill the spirits |
+
+The bosses, the raid and the rooms are sculpted in code (`src/scene/sculpt.ts`, `hyjal-bosses.ts`, `hyjal-peaks.ts`,
+`summit.ts`); no game files are involved. `tools/figures.html` shows any of them on the dev server.
+
 The engine is shared, so more specs plug in as data.
 
 ## Run it
@@ -465,7 +496,8 @@ npm run dev
 Then open http://127.0.0.1:5180.
 
 - `npm run build`: type-checks and builds the static site into `dist/`, then `npm run seo` (`tools/seo_pages.ts`) writes
-  one page per spec (`dist/<spec>/`: its rotation, builds and a link into the practice) and `dist/sitemap.xml` for search engines.
+  one page per spec (`dist/<spec>/`: its rotation, builds and a link into the practice), one per raid (`dist/raids/<raid>/`:
+  its bosses and the jobs of each fight) and `dist/sitemap.xml` for search engines.
 - `npm run export:wow`: prepares the owner's `~/wow.export/yard-models.json` selection in `public/wow/` for publication.
 - `npm test`: plays the suggested rotation headless for 5 minutes and prints DPS and a breakdown.
 - `npm run model -- <folder>`: rebuilds `public/models/human.glb` from the Quaternius downloads (or set `QUATERNIUS_DIR`; default `./downloads`).
@@ -479,7 +511,7 @@ Then open http://127.0.0.1:5180.
 | `src/engine` | The combat engine, shared by every class: event clock, smooth regeneration, GCD and spell queue, casts, cooldowns, auras, dual-wield auto attacks, attack and spell tables, armor, the attacking dummy, raid buffs and debuffs (`raid.ts`). |
 | `src/specs/<class>` | One class (`rogue`, `warrior`, `druid`, `paladin`, `hunter`, `priest`, `mage`, `warlock`, `shaman`): `data.ts` holds every number with its source; `talents.ts` the sims' builds; the spec files define abilities, procs and the priority list. |
 | `src/scene` | The 3D scene (three.js): world, dummy, character, WoW-style controls and spell effects; `custom-model.ts`, `custom-place.ts` and `wow-map.ts` draw models, places and zones of your own (wired in `src/own-model.ts`). |
-| `src/encounters` | Boss encounters: their rules, without drawing (`onyxia.ts`), and your job by spec (`onyxia-jobs.ts`); `src/encounter-view.ts` draws them (`scene/dragon.ts`, `scene/lair.ts`). |
+| `src/encounters` | Boss encounters: their rules, without drawing (`onyxia.ts`), and your job by spec (`onyxia-jobs.ts`, `hyjal-jobs.ts`); `src/encounter-view.ts` and `src/prison-view.ts` draw them (`scene/dragon.ts`, `scene/lair.ts`, `scene/hyjal-figures.ts`, `scene/summit.ts`). Hyjal Summit's fights share `hyjal.ts`. |
 | `src/ui` | HUD, action bar, floating combat text, rotation panel and settings; the first screen (`picker.ts`) and the talent planner (`planner.ts`). |
 | `research` | Sourced notes on each spec's WoW Forever mechanics. |
 
