@@ -1,6 +1,7 @@
-// Entry point. Without ?class= the first screen picks a class and a build;
-// with it, the practice yard loads (./yard.ts); ?planner= opens the talent
-// planner (./ui/planner.ts). Each part is its own chunk.
+// Entry point. Without ?class= the start menu picks a class, a race, a build
+// and what to practice (./ui/picker.ts, ?menu= on its later screens); with it,
+// the practice yard loads (./yard.ts); ?planner= opens the talent planner
+// (./ui/planner.ts). Each part is its own chunk.
 import './style.css';
 
 const app = document.getElementById('app')!;

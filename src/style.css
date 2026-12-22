@@ -391,6 +391,51 @@ img.wow-icon { width: 100%; height: 100%; display: block; object-fit: cover; tra
 .picker-title .wow-icon { width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--gold-dim); }
 .picker-sub { text-align: center; color: var(--muted); margin-bottom: 24px; }
 .picker-note { text-align: center; color: var(--muted); font-size: 12px; margin-top: 32px; }
+.picker-last.play { font-size: 15px; padding: 9px 18px; margin: 18px auto 4px; }
+.picker-last.play + .class-grid { margin-top: 18px; }
+/* 2. who you are */
+.race-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; min-height: 32px; }
+.race-chip { padding: 6px 12px; border-radius: 16px; border: 1px solid rgba(138, 109, 51, .55); background: rgba(20, 16, 12, .85);
+  color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.race-chip:hover, .race-chip:focus-visible { border-color: var(--gold); color: var(--ink); outline: none; }
+.race-chip.active { background: linear-gradient(#5b4522, #33260f); border-color: var(--gold); color: var(--ink); }
+/* 3. what to practice */
+.picker-who { display: flex; align-items: center; justify-content: center; gap: 12px; width: fit-content; margin-top: 12px; margin-bottom: 20px;
+  padding: 8px 12px; border: 1px solid rgba(138, 109, 51, .5); border-radius: 10px; background: rgba(20, 16, 12, .7); }
+.picker-who .wow-icon { width: 40px; height: 40px; border-radius: 6px; }
+.picker-who b { font: 600 17px Georgia, 'Palatino Linotype', serif; }
+.picker-who small { display: block; color: var(--muted); }
+.practice-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 14px 18px; text-decoration: none; color: var(--ink);
+  background: linear-gradient(100deg, rgba(74, 54, 24, .9), rgba(20, 16, 12, .9) 70%); border: 1px solid var(--gold-dim); border-radius: 12px; }
+.practice-card:hover, .practice-card:focus-visible { border-color: var(--gold); outline: none; }
+.practice-card b { display: block; font: 600 20px Georgia, 'Palatino Linotype', serif; color: var(--gold); }
+.practice-card small { color: var(--muted); font-size: 13px; }
+.practice-pic { width: 64px; height: 64px; border-radius: 10px; overflow: hidden; background: #1b140c; border: 1px solid var(--gold-dim); }
+.practice-pic svg, .practice-pic img { width: 100%; height: 100%; }
+.practice-go { padding: 8px 18px; border-radius: 8px; font: 600 15px Georgia, serif; color: #1a1208; background: linear-gradient(#e9c77a, #b98d3c); }
+.practice-head { font: 600 24px Georgia, 'Palatino Linotype', serif; color: var(--gold); text-align: center; margin: 34px auto 4px; }
+.practice-sub { max-width: 720px; margin-bottom: 8px; }
+.raid-group { margin-top: 22px; }
+.raid-group h2 { display: flex; align-items: baseline; gap: 10px; font: 600 19px Georgia, 'Palatino Linotype', serif; color: var(--gold); margin: 0 0 10px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--gold-dim); }
+.raid-group h2 small { font: 12px system-ui, sans-serif; color: var(--muted); }
+.boss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.boss-card { display: flex; flex-direction: column; background: rgba(20, 16, 12, .85); border: 1px solid rgba(138, 109, 51, .5); border-radius: 10px; overflow: hidden; }
+.boss-card:hover, .boss-card:focus-within { border-color: var(--gold); }
+.boss-card.last { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(216, 178, 90, .35); }
+.boss-main { flex: 1; display: grid; grid-template-columns: 76px 1fr auto; gap: 12px; padding: 0 12px 0 0; text-decoration: none; color: var(--ink); outline: none; }
+.boss-pic { min-height: 86px; background: radial-gradient(circle at 50% 35%, #3b2c1a, #120d08); }
+.boss-pic img { display: block; width: 76px; height: 100%; min-height: 86px; object-fit: cover; }
+.boss-words { padding: 9px 0; }
+.boss-words b { display: block; font: 600 16px Georgia, 'Palatino Linotype', serif; }
+.boss-words small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 2px; }
+.boss-time { padding-top: 11px; color: var(--gold); font-size: 12px; font-variant-numeric: tabular-nums; }
+.boss-starts { display: flex; gap: 6px; padding: 0 12px 10px 88px; }
+.boss-starts .hud-btn { text-decoration: none; }
+@media (max-width: 520px) {
+  .practice-card { grid-template-columns: auto 1fr; }
+  .practice-go { grid-column: 1 / -1; text-align: center; }
+}
 .picker-guides { margin-top: 32px; text-align: center; }
 .picker-guides h2 { font: 600 16px Georgia, 'Palatino Linotype', serif; color: var(--gold); margin: 0 0 8px; }
 .picker-guide-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 13px; }

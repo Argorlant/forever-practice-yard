@@ -9,6 +9,9 @@ import { loadModelSource, type ModelFile, type ModelSource } from './scene/custo
 import { isMapExport, loadMapSource } from './scene/wow-map';
 import { unpackMapBundle } from './scene/model-bundle';
 import { deleteModel, getModel, putModel, type StoredModel } from './ui/model-store';
+import { HOSTED_ROOT, hosted, localMap, type HostedModels } from './model-map';
+
+export { localRaces } from './model-map';
 
 const EXPORT_LINK = '<a href="https://github.com/Kruithne/wow.export" target="_blank" rel="noopener">wow.export</a>';
 
@@ -30,15 +33,6 @@ export interface SlotSpec {
   later?: boolean;
   /** Drawn only for the race its names point to: with none for the race, a published model of another race is not kept. */
   raceOnly?: boolean;
-}
-
-interface HostedModels {
-  models: Record<string, string>;
-  dependencies: Record<string, string[]>;
-  maps: Record<string, string[]>;
-  archives?: Record<string, string>;
-  gzip: string[];
-  revision: string;
 }
 
 /** How the published models are coming along: bytes so far, and a call as more arrive. */
@@ -77,14 +71,6 @@ async function download(url: string): Promise<Blob> {
   }
 }
 
-const HOSTED_ROOT = `${import.meta.env.BASE_URL}wow/`;
-const hosted: Promise<HostedModels | null> = import.meta.env.DEV ? Promise.resolve(null)
-  : download(`${HOSTED_ROOT}manifest.json`).then((b) => b.text()).then((text) => JSON.parse(text)).catch(() => null);
-/** Local development reads wow.export directly; production reads its prepared static selection. */
-const localMap: Promise<Record<string, string>> = import.meta.env.DEV
-  ? fetch('/@local-wow/yard-models.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-  : hosted.then((h) => h?.models ?? {});
-
 /** The file for the first key that has one; a key without a race ("warrior:Fury") means the class's default race. */
 async function localFile(keys: string[]): Promise<string | null> {
   const map = await localMap;
@@ -93,13 +79,6 @@ async function localFile(keys: string[]): Promise<string | null> {
     if (file) return file;
   }
   return null;
-}
-
-/** The races and sexes available for the class, and its default. */
-export async function localRaces(cls: string): Promise<{ list: string[]; start: string } | null> {
-  const map = await localMap;
-  const list = map[`@races:${cls}`]?.split(',');
-  return list ? { list, start: map[`@default:${cls}`] ?? list[0] } : null;
 }
 
 /** Whether the selected model is available. */

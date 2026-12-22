@@ -15,12 +15,14 @@ import { Totems } from './scene/totems';
 import { Vfx } from './scene/vfx';
 import { wireVfx } from './combat-vfx';
 import { OwnModel, downloads, localHas, localRaces, localSource, ownModelsSection } from './own-model';
+import { raceKey, raceLabel } from './model-map';
 import { OnyxiaFight, type Review } from './encounters/onyxia';
 import { KhalithFight, type KhalithReview } from './encounters/khalith';
 import { jobsFor, tankBuild } from './encounters/jobs';
 import { khalithJobs } from './encounters/khalith-jobs';
 import { DeepsFight, deepsJobs, type DeepsReview } from './encounters/deeps';
 import { UmbrinothFight } from './encounters/umbrinoth';
+import { bossById } from './encounters/catalog';
 import { PrisonFight, isPrison, prisonFight, prisonJobs, type PrisonReview } from './encounters/prison';
 import { PrisonView } from './prison-view';
 import { TrialFight, trialJobs, type TrialReview } from './encounters/trials';
@@ -229,7 +231,7 @@ const totemsReady = spec.className === 'Shaman'
 // Models from the player's own game files (Settings → Your own models), kept in
 // this browser: the character (per class), the druid's forms, the dummy and the yard.
 const CODE = (s: string) => `<code>${s}</code>`;
-const LOCAL_RACE = `fpy.localRace.${classKey(spec.className)}`;
+const LOCAL_RACE = raceKey(classKey(spec.className));
 /** The race saved for this class. A race with no character model ("highorder", no sex) counts only for the specs that stay in form. */
 const savedRace = (): string | null => {
   const race = load<string>(LOCAL_RACE);
@@ -531,8 +533,15 @@ let spiderReady: Promise<void[]> | undefined;
 let fight: OnyxiaFight | KhalithFight | DeepsFight | TrialFight | PrisonFight | null = null;
 let fightView: OnyxiaView | KhalithView | DeepsView | TrialView | PrisonView | null = null;
 
+/** The address follows what you fight, so a reload or a shared link opens the same. */
+function keepAddress(id: string): void {
+  params.set('fight', id);
+  history.replaceState(null, '', `${location.pathname}?${params}`);
+}
+
 function setFight(id: string, practice?: string): void {
   if ((prefs.encounter ?? 'dummies') !== id) { prefs.encounter = id; persist(); }
+  keepAddress(id);
   hud.setFight(id);
   if (fight) {
     for (const slot of spiderSlots) slot.onChange = () => {};
@@ -657,6 +666,7 @@ combat.on('reset', () => { totems.clear(); syncMinion(); });
 // ------------------------------------------------------------------ HUD
 let pullTimers: number[] = [];
 const hud = new Hud(app, combat, prefs.bar, {
+  menu: () => { location.href = `${location.pathname}?menu=${spec.id}&build=${encodeURIComponent(String(prefs.options.build ?? ''))}`; },
   settings: () => settings.show(),
   reset: () => fullReset(),
   pull: () => startPull(),
@@ -710,16 +720,11 @@ const hud = new Hud(app, combat, prefs.bar, {
     const sel = document.createElement('select');
     sel.className = 'fight-select';
     sel.title = "Your character's race and sex";
-    const label = (who: string) => {
-      const [race, sex] = who.split('-');
-      const name = { nightelf: 'Night Elf', highorder: 'Skyborne (High Order)', windshaper: 'Skyborne (Windshaper)' }[race] ?? race[0].toUpperCase() + race.slice(1);
-      return sex ? `${name} ${sex === 'm' ? 'male' : 'female'}` : name;
-    };
     const current = savedRace() ?? races.start;
     // The specs that stay in form need no character model: Skyborne druids are there even without one.
     const formOnly = spec.form ? ['highorder', 'windshaper'].filter((race) => !races.list.some((who) => who.startsWith(race))) : [];
     for (const who of [...races.list, ...formOnly]) {
-      const option = new Option(label(who), who, false, who === current);
+      const option = new Option(raceLabel(who), who, false, who === current);
       // Not exported yet.
       option.disabled = !spec.form && !(await localHas(localPlayerKeys(who)));
       sel.append(option);
@@ -1225,10 +1230,13 @@ function updatePet(dt: number): void {
 
 window.addEventListener('resize', () => world.resize());
 
-const drill = params.get('drill');
-if (drill === 'umbrinoth') setFight(drill, params.get('practice') ?? '');
-else if (drill === 'chillhowl' || drill === 'amethrax' || drill === 'tangleclaw' || drill === 'well' || isPrison(drill)) setFight(drill);
-else if (prefs.encounter && prefs.encounter !== 'dummies') setFight(prefs.encounter);
+// What the start menu picked (?fight=; ?drill= in older links), else what you had open last.
+const asked = params.get('fight') ?? params.get('drill');
+const practice = params.get('practice') ?? undefined;
+for (const k of ['drill', 'practice']) params.delete(k);
+if (asked === 'dummies') { prefs.encounter = 'dummies'; persist(); hud.setFight('dummies'); keepAddress('dummies'); }
+else if (asked && bossById(asked)) setFight(asked, practice);
+else if (prefs.encounter && bossById(prefs.encounter)) setFight(prefs.encounter);
 else hud.setFight('dummies');
 
 let fallbackLoad: Promise<void> | null = null;

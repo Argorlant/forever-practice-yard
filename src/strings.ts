@@ -1,5 +1,7 @@
 // UI text that does not depend on the class.
 export const UI = {
+  menu: '‹ Menu',
+  menuTip: 'Another boss, race, build or class',
   settings: 'Settings',
   reset: 'Reset',
   pull: 'PULL 10',

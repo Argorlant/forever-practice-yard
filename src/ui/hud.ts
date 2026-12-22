@@ -1,6 +1,7 @@
 // Heads-up display: target frame, buffs, resource and combo points, action
 // bar, error text, pull countdown and rotation panel. Built once, then updated
 // every frame without rebuilding the DOM.
+import { RAIDS } from '../encounters/catalog';
 import type { Combat } from '../engine/combat';
 import type { Aura, Binding, Unit } from '../engine/types';
 import { UI, fmt } from '../strings';
@@ -57,6 +58,8 @@ class AuraRow {
 
 export interface HudCallbacks {
   settings(): void;
+  /** Back to the start menu: another boss, race, build or class. */
+  menu(): void;
   reset(): void;
   pull(): void;
   targets(n: number): void;
@@ -76,23 +79,6 @@ export interface HudCallbacks {
   fight(id: string): void;
   job(id: string): void;
 }
-
-/** The fights to pick from, top right. */
-export const FIGHTS = [
-  { id: 'dummies', label: 'Training dummies' },
-  { id: 'onyxia', label: 'Onyxia' },
-  { id: 'onyxia-p2', label: 'Onyxia: phase 2' },
-  { id: 'onyxia-p3', label: 'Onyxia: phase 3' },
-  { id: 'khalith', label: 'Khalith the Dreadspinner' },
-  { id: 'chillhowl', label: 'Chillhowl' },
-  { id: 'amethrax', label: 'Amethrax' },
-  { id: 'tangleclaw', label: 'Elder Tangleclaw' },
-  { id: 'well', label: 'Well of Sorrow' },
-  { id: 'ravus', label: 'Ravus and Darlissa' },
-  { id: 'dellynar', label: "Del'lynar Songwood" },
-  { id: 'sonya', label: 'Sonya Darkhallow' },
-  { id: 'umbrinoth', label: 'Umbrinoth' },
-];
 
 export class Hud {
   readonly root: HTMLElement;
@@ -166,6 +152,7 @@ export class Hud {
       left.append(b);
       return b;
     };
+    btn(UI.menu, () => cb.menu()).title = UI.menuTip;
     btn(UI.settings, () => cb.settings());
     btn(UI.reset, () => cb.reset());
     btn(UI.pull, () => cb.pull());
@@ -183,7 +170,16 @@ export class Hud {
     this.fightSelect = document.createElement('select');
     this.fightSelect.className = 'fight-select';
     this.fightSelect.title = 'What you fight';
-    for (const f of FIGHTS) this.fightSelect.append(new Option(f.label, f.id));
+    this.fightSelect.append(new Option('Training dummies', 'dummies'));
+    for (const raid of RAIDS) {
+      const group = document.createElement('optgroup');
+      group.label = raid.name;
+      for (const boss of raid.bosses) {
+        group.append(new Option(boss.name, boss.id));
+        for (const s of boss.starts ?? []) group.append(new Option(`${boss.name}: ${s.name.toLowerCase()}`, s.id));
+      }
+      this.fightSelect.append(group);
+    }
     this.fightSelect.addEventListener('change', () => { cb.fight(this.fightSelect.value); this.fightSelect.blur(); });
     this.targetsLabel = h('span', '', UI.targets);
     this.jobSelect.className = 'fight-select job-select';

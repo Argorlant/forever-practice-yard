@@ -2,6 +2,14 @@
 // models): ground, fence, pines, torches, banners.
 import * as THREE from 'three';
 
+/** A room's own light and mist. The room brings its sky. */
+export interface Ambience {
+  fog: number; near: number; far: number;
+  hemi: number; ground: number; hemiPower: number;
+  sun: number; sunPower: number;
+  rim: number; rimPower: number;
+}
+
 export interface World {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
@@ -14,7 +22,7 @@ export interface World {
    */
   setEnvironment(visible: boolean, grass?: boolean): void;
   /** The light of the dusk yard, or a cavern's (Onyxia's Lair): darker, warm fog, no sky. */
-  setAmbience(kind: 'dusk' | 'cave'): void;
+  setAmbience(kind: 'dusk' | 'cave' | Ambience): void;
 }
 
 /** Seeded pseudo-random numbers, so the yard always looks the same. */
@@ -371,7 +379,25 @@ export function createWorld(container: HTMLElement): World {
   return {
     renderer, scene, camera, resize,
     setAmbience(kind) {
+      if (typeof kind === 'object') {
+        fog.color.setHex(kind.fog);
+        fog.near = kind.near;
+        fog.far = kind.far;
+        skyDome.visible = false;
+        hemi.color.setHex(kind.hemi);
+        hemi.groundColor.setHex(kind.ground);
+        hemi.intensity = kind.hemiPower;
+        sun.color.setHex(kind.sun);
+        sun.intensity = kind.sunPower;
+        rim.color.setHex(kind.rim);
+        rim.intensity = kind.rimPower;
+        renderer.setClearColor(kind.fog);
+        return;
+      }
       const cave = kind === 'cave';
+      hemi.groundColor.setHex(0x3a2e24);
+      sun.color.setHex(0xffd9b0);
+      rim.color.setHex(0xff9a5a);
       fog.color.setHex(cave ? 0x1c120e : 0x5d4a55);
       fog.near = cave ? 35 : 25;
       fog.far = cave ? 140 : 110;
