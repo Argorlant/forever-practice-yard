@@ -68,7 +68,8 @@ const choices: Record<SummitId, JobDefinition<SummitJob>[]> = {
     job('tank', 'Tank her', 'Hold her in the middle. Mind the stars at your feet.', 'tank'),
   ],
   minderel: [
-    job('damage', 'Huntresses, bears, Minderel', 'Follow gold: each huntress, then every bear, then the elder.'),
+    job('damage', 'Adds and Minderel', 'Follow gold: each huntress, every bear, his Druids of the Talon, then the elder.'),
+    job('boss', 'Stay on the elder', 'Each huntress, every bear, then only Minderel. Others kill his druids.'),
     job('late', 'Practice Minderel', 'Start when he can be hurt. Burn him while he is frozen.'),
     job('tank', 'Tank the adds', 'Take the huntresses, then keep away from a bear in Berserk.', 'tank'),
   ],
@@ -79,7 +80,7 @@ const choices: Record<SummitId, JobDefinition<SummitJob>[]> = {
   ],
   council: [
     job('damage', 'Follow the bark', 'Hit the gold druid. Switch when Barkskin covers it, and leave the Hurricane.'),
-    job('adds', 'Kill the Treants', 'Every wave of Treants is yours. Skip the one under Barkskin, and hit the druids between waves.'),
+    job('adds', 'Kill the Treants', 'The gold Treant of every wave is yours; splash the others. Then back to the druids.'),
     job('kick', 'Interrupt Tranquility', 'Mave Whisperwind is yours: stop every Tranquility.', 'either', interrupts),
     job('tank', 'Tank Ashleaf', 'Cat, then bear: save cooldowns for his five Mauls. The other tank takes him while you are stunned.', 'tank'),
   ],
@@ -90,6 +91,7 @@ const choices: Record<SummitId, JobDefinition<SummitJob>[]> = {
   ],
   wildking: [
     job('damage', 'King, tombs and spirits', 'Break the tombs, kill each spirit before it reaches its target, then back to the King.'),
+    job('boss', 'Stay on the King', 'Break the tombs, and kill only the spirit that wants you.'),
     job('mark', 'Practice the spirits', 'Every Wild Spirit wants you. Run it past the King and kill it.'),
     job('late', 'Practice Wild Form', 'Start at 40%: pools, fears and lightning until he falls.'),
     job('tank', 'Tank him', 'Stand apart from the raid. Trade after Dire Laceration.', 'tank'),
@@ -104,12 +106,15 @@ export function summitJobs(id: SummitId): JobList<SummitJob, Reference> {
   };
 }
 
-/** What raiders of your spec mostly did in the first kills: the adds, or the boss alone. Filled from the logs' shares. */
+/** What raiders of your spec mostly did in the first kills, from where their damage went (percent by enemy). */
+const habits: Partial<Record<SummitId, (share: number[]) => SummitJob>> = {
+  bandalar: (share) => share[0] >= 90 ? 'boss' : 'damage',
+  gloomlurker: (share) => share[0] >= 88 ? 'boss' : 'damage',
+  minderel: (share) => share[2] < 35 ? 'boss' : 'damage',
+  council: (share) => share[4] >= 35 ? 'adds' : 'damage',
+  wildking: (share) => share[2] < 15 ? 'boss' : 'damage',
+};
 function usual(id: SummitId, spec: string, build: string | undefined): SummitJob {
-  if (id !== 'bandalar' && id !== 'gloomlurker') return 'damage';
-  if (!samples[id]) return 'damage';
-  const r = reference(id, spec, build, false), avg = bossShare[id] ?? 0;
-  return r.values[0] >= avg ? 'boss' : 'damage';
+  const habit = habits[id];
+  return habit && samples[id] ? habit(reference(id, spec, build, false).values) : 'damage';
 }
-/** Percent on the boss from which a spec counts as staying on it. */
-const bossShare: Partial<Record<SummitId, number>> = { bandalar: 90, gloomlurker: 88 };

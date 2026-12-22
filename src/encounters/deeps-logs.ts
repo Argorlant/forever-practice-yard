@@ -14,6 +14,8 @@ const names: Record<string, string> = {
   'hunter-mm': 'Marksmanship Hunter', 'hunter-sv': 'Survival Hunter', 'mage-arcane': 'Arcane Mage',
   'mage-fire': 'Fire Mage', 'paladin-ret': 'Retribution Paladin', 'priest-shadow': 'Shadow Priest',
   'shaman-enhancement': 'Enhancement Shaman', 'warlock-affliction': 'Affliction Warlock',
+  arms: 'Arms Warrior', 'mage-frost': 'Frost Mage', 'shaman-elemental': 'Elemental Shaman',
+  'warlock-destruction': 'Destruction Warlock', 'warlock-demonology': 'Demonology Warlock',
 };
 
 export function reference(id: string, spec: string, build: string | undefined, tank: boolean): Reference {

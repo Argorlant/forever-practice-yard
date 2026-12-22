@@ -10,14 +10,14 @@ import { enemy, type Role } from './prison';
 
 // -------------------------------------------------------- Tracker Stillwind
 const STILLWIND = {
-  kills: 5, hp: 1613704, tenths: [23.6, 18.8, 20.1, 25.7, 28.9, 23.1, 28.8, 30.4, 23.7, 23.8],
+  kills: 20, hp: 1613704, tenths: [21.8, 17, 17.1, 25.3, 25.3, 22.5, 21.7, 27.5, 23.7, 22.4],
   // Fire, frost, fire, frost: his weapons change here. Traps and wind come with frost, volleys with fire.
-  modes: [45.7, 91.7, 137, 183.2, 229], enrage: 0.15,
-  volley: [11.4, 31.7, 101.9, 122.5, 194.1, 214.7], volleyGap: 20.6, volleyFor: 6.2, volleyFirst: 1.7, volleyHit: 905,
-  barb: [16.2, 62, 82.7, 107.6, 153.4, 173.9, 199.9, 246], barbGap: 20.6, barbHit: 2100, barbDot: 843,
-  traps: [55.2, 72.1, 90.4, 145, 162, 182.8, 239, 255.8], trapGap: 17, trapCount: 9, trapHit: 1997, arrowHit: 1042, trapStun: 6, trapR: 2.2,
-  pierce: [61.5, 84.5, 152.5, 176.9, 245], pierceGap: 23, pierceTank: 1093, open: 15, wind: [59.6, 88.7, 150.6, 180.1, 243], windGap: 29, light: 3, heavy: 2.5,
-  blade: 7.9, bladeHit: 2879, swing: 3373, every: 1.2,
+  modes: [45.8, 91.8, 137.4, 183.3, 229], enrage: 0.15,
+  volley: [11.2, 31.7, 102.6, 123.2, 193.3, 215.2], volleyGap: 20.6, volleyFor: 6.2, volleyFirst: 1.7, volleyHit: 901,
+  barb: [16.4, 62.3, 82.9, 108.2, 154.1, 174.6, 200.1, 246], barbGap: 20.6, barbHit: 2100, barbDot: 843,
+  traps: [55.4, 72.3, 90.5, 147.3, 163.9, 181.9, 239], trapGap: 17, trapCount: 9, trapHit: 1998, arrowHit: 1042, trapStun: 6, trapR: 2.2,
+  pierce: [61.5, 84.5, 153.1, 176.6, 245], pierceGap: 23, pierceTank: 1093, open: 15, wind: [59.7, 88.8, 151.2, 180.2, 243], windGap: 29, light: 3, heavy: 2.5,
+  blade: 7.9, bladeHit: 3112, swing: 3373, every: 1.2,
 };
 export class StillwindFight extends SummitFight {
   protected kills = STILLWIND.kills;
@@ -108,15 +108,15 @@ export class StillwindFight extends SummitFight {
 
 // -------------------------------------------------------- Council of Thorns
 const COUNCIL = {
-  kills: 5, hp: 2125489, tenths: [35.3, 28.2, 26.4, 32.2, 28.6, 28.3, 32, 29.4, 31.1, 32.5],
+  kills: 20, hp: 2125489, tenths: [34.3, 28.8, 27.5, 28.5, 29.5, 29.6, 28.4, 29.8, 30, 30.8],
   // Elder Sendariel: Barkskin on an ally or a Treant, Treants, Hurricane.
   bark: [10.9, 33.9, 54.6, 75.2, 95.8], barkGap: 20.7, barkFor: 30, barkCut: 0.25, treants: [15.8, 50.9, 86.1, 121.3], treantGap: 35.2, treantCount: 5, treantHp: 21825, treantLife: 48, treantSwing: 569,
-  hurricane: [33.3, 81.9, 130.4, 179], hurricaneGap: 48.8, hurricaneFor: 30, hurricaneHit: 1094, hurricaneEvery: 3, hurricaneR: 9, swarm: [46.1, 92.2, 138.3], swarmGap: 46.1, swarmHit: 1153,
+  hurricane: [33.3, 81.9, 130.4, 179], hurricaneGap: 48.8, hurricaneFor: 30, hurricaneHit: 1097, hurricaneEvery: 3, hurricaneR: 9, swarm: [46.3, 93.3, 139.6, 186.9, 234, 282], swarmGap: 46.2, swarmHit: 1153,
   // Lady Starsong and Mave Whisperwind.
-  wrathGap: 2.4, wrathHit: 1010, surge: [18.8, 43, 66.1, 89.1], surgeGap: 23.3, surgeHit: 3928, moonGap: 15.9, moonHit: 1842, sunfire: 931,
-  tranquility: [22.6, 44.5, 66.3, 88.1, 111.2, 131.8], tranquilityGap: 21.8, tranquilityCast: 2, heal: 0.03,
+  wrathGap: 2.4, wrathHit: 998, surge: [18.9, 43, 66.2, 91, 114.5, 138.4, 162.1, 185.3, 209, 233, 257, 281], surgeGap: 23.6, surgeHit: 3862, moonGap: 15.9, moonHit: 1865, sunfire: 969,
+  tranquility: [22.6, 44.2, 65.2, 87, 109.3, 130.7, 152.6, 174.3, 196.3, 218, 239, 259, 281], tranquilityGap: 21.8, tranquilityCast: 2, heal: 0.03,
   // Baelin Ashleaf, cat then bear, every 70.4 seconds.
-  round: 70.4, rake: 10.9, rakeHit: 296, rip: 16.9, ripHit: 411, fury: 21.8, bear: 36, maul: [40.3, 46.4, 52.4, 58.4, 64.5], maulTank: 3196, stun: 66, swing: 2299, bearSwing: 4334,
+  round: 70.4, rake: 10.9, rakeHit: 296, rip: 16.9, ripHit: 411, fury: 21.8, bear: 36, maul: [40.3, 46.4, 52.4, 58.4, 64.5], maulTank: 3357, stun: 66, swing: 2299, bearSwing: 4334,
 };
 export class CouncilFight extends SummitFight {
   readonly starsong = enemy(719, 'Lady Starsong', COUNCIL.hp, 0.8);
@@ -139,7 +139,7 @@ export class CouncilFight extends SummitFight {
     if (this.tank) return undefined;
     // Tranquility is yours even while her bark holds.
     if (this.role.job === 'kick' && this.casting(this.whisperwind)) return this.whisperwind;
-    if (this.role.job === 'adds') { const m = this.mobs.find((x) => (x.unit.incomingScale ?? 1) >= 1); if (m) return m.unit; }
+    if (this.role.job === 'adds') { const m = this.mobs.find((x) => x.yours && (x.unit.incomingScale ?? 1) >= 1); if (m) return m.unit; }
     return this.druids[this.pick];
   }
   get tanked(): Unit | null { return this.tank && this.holds ? null : this.boss; }
@@ -170,7 +170,7 @@ export class CouncilFight extends SummitFight {
       this.clock('hurricane check', [this.t + 3.5], Infinity, () => { this.stop('hurricane check'); this.tally('Out of Hurricane in 3s', distance(p, this.player) > n.hurricaneR, 'Walk out at once, by the shortest way.'); }, { show: false });
     }, { unit: () => this.sendariel });
     this.clock('Force of Nature', n.treants, n.treantGap, () => {
-      for (let i = 0; i < n.treantCount; i++) this.spawn('treant', 'thorntreant', 'Treant', n.treantHp, polar(3 + i * 0.8, i * 1.3, this.sendariel), { speed: 2.6, slowable: true, radius: 0.8, life: n.treantLife + i * 3 - 6, from: 7, yours: false,
+      for (let i = 0; i < n.treantCount; i++) this.spawn('treant', 'thorntreant', 'Treant', n.treantHp, polar(3 + i * 0.8, i * 1.3, this.sendariel), { speed: 2.6, slowable: true, radius: 0.8, life: n.treantLife + i * 3 - 6, from: 7, yours: this.role.job === 'adds' && i < 1,
         reach: 2.5, goal: () => this.tank && i < 2 ? this.player : at(4 + i, 4), swing: this.tank && i < 2 ? { hit: n.treantSwing, every: 2, at: this.t + 8 + i } : undefined });
     }, { show: this.role.job === 'adds' });
     this.clock('Arcane Wrath', [2.4], n.wrathGap, () => { if (this.c.random() < 0.05) this.hurt(n.wrathHit, 'Arcane Wrath'); }, { show: false });
@@ -207,7 +207,7 @@ export class CouncilFight extends SummitFight {
     if (this.tank || k !== this.pick) return;
     // To the next one within reach that is not covered; Sendariel stands far off, by her Treants.
     for (const q of this.role.job === 'kick' ? [3, 1, 0] : [0, 3, 1]) if (this.t >= this.barked[q]) { this.pick = q; break; }
-    if (this.role.job === 'adds' && this.mobs.length) return;
+    if (this.role.job === 'adds' && this.mobs.some((m) => m.yours)) return;
     const from = this.t;
     this.clock('switch', [from + 5], Infinity, () => { this.stop('switch'); const i = this.c.target ? this.druids.indexOf(this.c.target) : -1; this.tally('Switched off Barkskin in 5s', i < 0 || this.t >= this.barked[i], 'Change to the gold druid as soon as Barkskin covers yours.'); }, { show: false });
   }
@@ -231,10 +231,10 @@ export class CouncilFight extends SummitFight {
 // ------------------------------------------------------------------- Nythus
 const NYTHUS = {
   // He falls asleep for good at 10 %: nine tenths.
-  kills: 5, hp: 2663470, tenths: [28.4, 30.5, 21.7, 24, 29.3, 30.6, 30.9, 37.1, 34.7, 34.7],
-  agony: 159, agonyEvery: 2, breath: [17.3, 34.3, 52.5, 71.9, 102.5, 120.4, 139, 156, 174.4, 192.5, 211], breathGap: 18.3, breathHit: 4020, breathCast: 3,
-  embrace: [30.2, 84.6, 139.3, 190.2, 241, 290], embraceGap: 51, bramble: 12833, brambleLife: [5.6, 6.5, 7.5, 9, 10.6], freed: 10, squeeze: 1203, squeezeEvery: 1.5,
-  lightning: [12.6, 27.3, 43.1, 63.9, 79.7, 103.6, 121.9, 135.2, 152.2, 169.1], lightningGap: 16.3, lightningHit: 1806, dream: 58.1, dreamFor: 30, waking: 88.1, wakingFor: 10, swing: 4542,
+  kills: 20, hp: 2663470, tenths: [29.2, 31, 22.6, 22.4, 25.5, 31.4, 30.1, 31.8, 29.4, 29.4],
+  agony: 158, agonyEvery: 2, breath: [17.3, 34.3, 52.5, 71.9, 102.5, 120.4, 139, 156, 174.4, 192.5, 211], breathGap: 18.3, breathHit: 4466, breathCast: 3,
+  embrace: [30.3, 83, 134.6, 185.4, 235.6, 286], embraceGap: 51, bramble: 12833, brambleLife: [5.6, 6.9, 8.2, 9.8, 11.5], freed: 10, squeeze: 1203, squeezeEvery: 1.5,
+  lightning: [11.7, 27.6, 43.1, 62.8, 78.8, 100.2, 115.5, 131.8, 147.7, 163.3, 180.3, 197.3, 214.1, 231, 245], lightningGap: 16.8, lightningHit: 1719, dream: 57, dreamFor: 30, waking: 87, wakingFor: 10, swing: 4542,
 };
 export class NythusFight extends SummitFight {
   protected kills = NYTHUS.kills;
@@ -318,16 +318,16 @@ export class NythusFight extends SummitFight {
 
 // ------------------------------------------------------------- The Wild King
 const KING = {
-  kills: 5, hp: 2389121, tenths: [25.5, 21.7, 24, 27.7, 30, 32.2, 35, 37.2, 33.6, 35.1],
-  forms: [24.6, 61, 106, 141], formGap: 36, formFor: 30, dreamfall: 36.4, dream: 114, dreamEvery: 2,
+  kills: 20, hp: 2389121, tenths: [24.3, 22.4, 23.1, 25.9, 31.7, 36.4, 35.6, 36.8, 35, 37.1],
+  forms: [23.6, 60, 104.8, 141.3], formGap: 36, formFor: 30, dreamfall: 35, dream: 114, dreamEvery: 2,
   // From the start of each form.
-  malignancy: [11.5, 21.2], malignancyHit: 880, tombs: 15.4, tombHp: 10694, tombLife: [7.2, 7.8, 8.6, 9.6, 10.4], opened: 9.6, slam: 13.8, slamGap: 10, slamHit: 2219, slamStun: 4, chain: [7.9, 16.5, 26.1], chainHit: 2777, chainTank: 2544,
-  screech: 15.2, lacerate: [12.7, 28.7], lacerateTank: 2389, lacerateDot: 274,
-  wrath: [4, 7, 9.3, 12, 15, 17.5, 20, 57.3, 93.4, 95.8, 98.4, 101, 137.5], wrathTank: 4487,
+  malignancy: [11.5, 21.2], malignancyHit: 880, tombs: 15.6, tombHp: 10694, tombLife: [7.2, 7.8, 8.6, 9.6, 10.4], opened: 9.6, slam: 13.8, slamGap: 10, slamHit: 2300, slamStun: 4, chain: [7.9, 16.5, 26.1], chainHit: 4098, chainTank: 2598,
+  screech: 15.2, lacerate: [12.7, 28.7], lacerateTank: 2369, lacerateDot: 272,
+  wrath: [2, 4.3, 6.7, 9.1, 11.6, 15.2, 17.6, 20.1, 56.5, 92.9, 95.3, 97.8, 100.2, 137.6], wrathTank: 4690,
   spirits: 0.65, spiritFirst: 10, spiritGap: 8.1, spiritHp: 14241, spiritLife: 10, spiritSpeed: 2.05, spiritHit: 3436,
-  wild: 0.38, wildCast: 15,
+  wild: 0.389, wildCast: 15,
   // From the moment he stands in Wild Form.
-  wildChain: [14.3, 27.5, 42, 55.4], wildChainGap: 13.6, wildLacerate: [2, 21.4, 39.6, 55.4], wildLacerateGap: 18.8, wildMalignancy: [0.8, 21.4, 40.8, 63.8], wildMalignancyGap: 20.6, poolGap: 10, poolHit: 1701, poolFor: 30, swing: 3522,
+  wildChain: [14.2, 27.5, 39.8, 53.9, 66.4, 79.6, 92.5, 106.3, 118.5], wildChainGap: 13.2, wildLacerate: [2, 19.1, 38.4, 56.5, 74.8, 92.3, 111.2], wildLacerateGap: 18.3, wildMalignancy: [0.8, 21.5, 42.7, 64, 84.4, 105.3, 126.6], wildMalignancyGap: 20.9, poolGap: 10, poolHit: 1701, poolFor: 30, swing: 3522,
 };
 type Form = 'king' | 'kingspider' | 'kinglizard' | 'kingraven' | 'wildform';
 export class WildKingFight extends SummitFight {
@@ -337,6 +337,8 @@ export class WildKingFight extends SummitFight {
   form: Form = 'king';
   private formEnd = 0;
   private spirits = false;
+  /** Spirits so far: every other one is yours, as the logs' shares ask. */
+  private summons = 0;
   private wild = 0;
   private bag: Form[] = [];
   private tomb: Mob | null = null;
@@ -349,6 +351,7 @@ export class WildKingFight extends SummitFight {
     this.form = 'king';
     this.formEnd = this.wild = 0;
     this.spirits = this.dreaming = false;
+    this.summons = 0;
     this.bag = [];
     this.tomb = null;
     this.timed('A new form', n.forms, n.formGap, 3, () => this.change(), { hint: 'He is about to change shape' });
@@ -373,7 +376,7 @@ export class WildKingFight extends SummitFight {
   private spirit(): void {
     const n = KING, mine = !this.tank && !this.tomb && this.of('spirit').every((m) => m.unit.name === 'Wild Spirit') && this.chosen(0.3), who: Point = mine ? this.player : this.raiders[this.raider(true)];
     const from = polar(26, angle(this.boss, who) + Math.PI + (this.c.random() - 0.5) * 1.2);
-    this.spawn('spirit', 'spirit', mine ? 'Wild Spirit on you' : 'Wild Spirit', n.spiritHp, from, { speed: n.spiritSpeed, radius: 0.8, life: mine ? n.spiritLife * 1.4 : n.spiritLife, from: 1, yours: mine || this.role.job === 'damage', reach: 3, goal: () => who,
+    this.spawn('spirit', 'spirit', mine ? 'Wild Spirit on you' : 'Wild Spirit', n.spiritHp, from, { speed: n.spiritSpeed, radius: 0.8, life: mine ? n.spiritLife * 1.4 : n.spiritLife, from: 1, yours: mine || this.role.job === 'damage' && this.summons++ % 2 === 0, reach: 3, goal: () => who,
       arrive: (m) => { this.onImpact(m.unit, 12, blue); if (mine || distance(m.unit, this.player) < 18) this.hurt(n.spiritHit, 'Detonate'); this.tally('Spirits killed in time', false, 'Run so that it has to pass the King, and kill it on the way.'); this.dismiss(m, false); },
       gone: (_m, killed) => { if (killed) this.tally('Spirits killed in time', true, ''); } });
   }
@@ -403,7 +406,7 @@ export class WildKingFight extends SummitFight {
       this.onImpact(this.boss, 9, blue);
       if (this.tank) { if (this.holds) this.strike('Chain Lightning', n.chainTank, false); return; }
       // In Wild Form it starts on the tank: only those beside him are in its way.
-      if (this.c.random() < (all ? (distance(this.boss, this.player) < 5 ? 0.12 : 0.03) : 0.2)) this.hurt(this.nearest >= 4 ? n.chainHit : n.chainHit * 1.4, 'Chain Lightning');
+      if (this.c.random() < (all ? (distance(this.boss, this.player) < 5 ? 0.06 : 0.03) : 0.1)) this.hurt(this.nearest >= 4 ? n.chainHit : n.chainHit * 1.15, 'Chain Lightning');
     }, { show: false });
     if (form === 'kingraven' || all) this.clock('Dreadful Screech', list([all ? 0.8 : n.screech]), Infinity, () => {
       this.stop('Dreadful Screech');

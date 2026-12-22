@@ -1,7 +1,7 @@
 import { UmbrinothFight } from '../src/encounters/umbrinoth';
 import { BondFight, OrbFight, RavenFight, prisonJobs, type PrisonFight, type PrisonId } from '../src/encounters/prison';
 import { summitFight } from '../src/encounters/hyjal-fights';
-import { summitJobs, type SummitId } from '../src/encounters/hyjal-jobs';
+import { SUMMIT, summitJobs, type SummitId } from '../src/encounters/hyjal-jobs';
 import { BattalionFight, SylvestrisFight } from '../src/encounters/hyjal-peaks';
 import { CouncilFight } from '../src/encounters/hyjal-summit';
 import { TrialFight, trialJobs } from '../src/encounters/trials';
@@ -3658,7 +3658,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     return { c, f, role, step, first };
   }
   // The raid alone needs the median length of the first kills, whatever your job is.
-  const lengths: Record<SummitId, number> = { bandalar: 188, gloomlurker: 241, gharalis: 214, kathris: 212, ancient: 184, battalion: 244, sylvestris: 274, anara: 177, minderel: 323, stillwind: 247, council: 304, nythus: 267, wildking: 302 };
+  const lengths: Record<SummitId, number> = { bandalar: 188, gloomlurker: 241, gharalis: 223, kathris: 211, ancient: 140, battalion: 272, sylvestris: 227, anara: 169, minderel: 375, stillwind: 224, council: 297, nythus: 254, wildking: 308 };
   for (const id of Object.keys(lengths) as SummitId[]) for (const { id: job } of summitJobs(id).choices) {
     const { c, f, role, step, first } = summitRun(id, job);
     check(role.job === job, id + ' offers ' + job);
@@ -3670,6 +3670,14 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(!!f.review.script && f.review.script.rows.length > 0, id + ' ' + job + ' writes its review');
     f.reset();
     check(f.boss.health <= f.boss.maxHealth && f.mobs.length === first && f.spots.length === 0 && f.zones.length === 0 && !c.cocooned, id + ' resets');
+  }
+  { // Your default job is what your spec did in the first kills.
+    const usual = (id: SummitId, spec: string, build?: string) => summitJobs(id).defaultFor(spec, build, false).job;
+    check(usual('bandalar', 'rogue', 'hemo-gs') === 'boss' && usual('bandalar', 'mage-arcane') === 'damage', 'who leaves the Treants');
+    check(usual('council', 'mage-arcane') === 'adds' && usual('council', 'rogue') === 'damage', 'who kills the Council Treants');
+    check(usual('minderel', 'rogue') === 'boss' && usual('minderel', 'hunter-mm') === 'damage', "who kills Minderel's druids");
+    check(usual('wildking', 'paladin-ret') === 'boss' && usual('wildking', 'hunter-mm') === 'damage', 'who kills the spirits');
+    for (const id of SUMMIT) check(summitJobs(id).defaultFor('rogue', undefined, true).job === 'tank', id + ' tank');
   }
   { // Kathris comes with the health she fled with, and a Shriek is yours to stop.
     const { c, f, step } = summitRun('kathris', 'kick');
@@ -3723,7 +3731,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   }
   { // Marks: carried away from the raid they cost less; Mycosis waits for you at the edge.
     const { c, f, step } = summitRun('ancient', 'mark');
-    step(11.2);
+    step(12.5);
     check(!!f.mark?.goal, 'Mycosis on you');
     step(12, () => { const g = f.mark?.goal; if (g) { c.player.x = g.x; c.player.z = g.z; } });
     check(f.review.good > 0 && f.zones.length > 0, 'Mycosis dropped at the edge');

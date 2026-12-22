@@ -7,7 +7,10 @@ const root = 'downloads/wcl/hyjal';
 const args = process.argv.slice(2), samples = args.includes('--samples'), ids = args.filter((a) => !a.startsWith('--'));
 const read = (id) => readdirSync(`${root}/${id}/first-kills`).map((f) => JSON.parse(readFileSync(`${root}/${id}/first-kills/${f}`, 'utf8')));
 const q = (xs, p) => { const a = xs.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? +a[Math.round(p * (a.length - 1))].toFixed(a[0] > 200 ? 0 : 1) : NaN; };
-const med = (xs) => q(xs, 0.5);
+const med = (xs) => {
+  const a = xs.filter(Number.isFinite).sort((x, y) => x - y), n = a.length;
+  return n ? +((a[(n - 1) >> 1] + a[n >> 1]) / 2).toFixed(a[0] > 200 ? 0 : 1) : NaN;
+};
 const span = (xs) => `${med(xs)} [${q(xs, 0.1)}, ${q(xs, 0.9)}]`;
 const group = (list, key) => { const m = new Map(); for (const e of list) { const k = key(e); if (!m.has(k)) m.set(k, []); m.get(k).push(e); } return m; };
 const bursts = (list, gap = 0.8) => { const out = []; for (const e of list) { const p = out.at(-1); if (p && e.t - p.end < gap) { p.list.push(e); p.end = e.t; } else out.push({ t: e.t, end: e.t, list: [e] }); } return out; };

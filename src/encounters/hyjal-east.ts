@@ -10,11 +10,11 @@ import { enemy, type Role } from './prison';
 
 // ------------------------------------------------------------------ Bandalar
 const BANDALAR = {
-  kills: 10, hp: 1505108, tenths: [21, 16.3, 22.5, 19.8, 16.2, 19.5, 20, 19.2, 16.9, 16.5],
-  slash: [12.1, 32.9, 53.4, 73.7, 94.6, 113.8, 134.2, 154.9, 175.6, 193.8], slashGap: 20.5, slashHit: 4301, slashTank: 4003,
+  kills: 20, hp: 1505108, tenths: [21.2, 15.1, 21.4, 20.1, 16.6, 19.5, 20, 19.5, 17.4, 16.7],
+  slash: [14.2, 33.2, 53.2, 72.5, 93.2, 113.8, 133.6, 154, 174.5, 193.3], slashGap: 20.5, slashHit: 4570, slashTank: 4355,
   // Five rooted, then three marked, with the roots still on some of them.
-  roots: [48.9, 109.8, 170.4], wrath: [51.6, 112.4, 173], minute: 60.7, wrathHit: 2114, fuse: 6,
-  waves: [20.6, 81.5, 142.4], waveCount: 8, waveStep: 1.25, treantHp: 24000, treantLife: 33, treantHit: 1201, thorns: 75, swing: 3267,
+  roots: [48.9, 109.7, 170.4], wrath: [51.6, 112.3, 173.1], minute: 60.7, wrathHit: 2222, fuse: 6,
+  waves: [20.5, 81.2, 142], waveCount: 8, waveStep: 1.25, treantHp: 24000, treantLife: 33, treantHit: 1201, thorns: 75, swing: 3267,
 };
 export class BandalarFight extends SummitFight {
   protected kills = BANDALAR.kills;
@@ -53,9 +53,10 @@ export class BandalarFight extends SummitFight {
   private wake(): void {
     const n = BANDALAR, from = 2 * Math.PI * this.c.random();
     for (let i = 0; i < n.waveCount; i++) {
-      // The other tank brings them to his side, where cleaves hit both.
+      // The other tank brings them to his side, where cleaves hit both. One is yours:
+      // most specs gave the Treants a quarter to a third of their damage.
       const side = polar(2.8, this.boss.facing + Math.PI + (i % 4 - 1.5) * 0.6, this.boss);
-      this.spawn('treant', 'treant', 'Treant', n.treantHp, polar(27, from + i * 2.4), { speed: 5.2, slowable: true, radius: 0.9, life: n.treantLife + i, from: 5 + i * n.waveStep, yours: this.role.job !== 'boss',
+      this.spawn('treant', 'treant', 'Treant', n.treantHp, polar(27, from + i * 2.4), { speed: 5.2, slowable: true, radius: 0.9, life: n.treantLife + i, from: 5 + i * n.waveStep, yours: this.role.job !== 'boss' && i < 1,
         goal: () => side, swing: this.tank ? { hit: n.treantHit, every: 6, at: this.t + 8 + i * 0.75 } : undefined });
     }
   }
@@ -73,10 +74,10 @@ export class BandalarFight extends SummitFight {
 
 // ------------------------------------------------------------ Old Gloomlurker
 const GLOOM = {
-  kills: 10, hp: 1428900, tenths: [29.7, 25.2, 21.8, 23.3, 21.4, 24.5, 27.9, 27.6, 21.7, 18],
-  horrors: [33.3, 77.1, 120.8, 164.5, 208, 252], horrorGap: 43.7, horrorHp: 39416, horrorLife: 18.3, agony: 315, agonyEvery: 3,
-  wail: [18.2, 39.7, 58, 72.7, 88.5, 108.1, 128, 147, 165.2, 183, 200.4, 218.6, 235.6, 254], wailGap: 19.4, wailHit: 1007, wailTank: 567,
-  blow: [35.2, 70.4, 105.6, 140.9, 176.8, 212, 247], blowGap: 35.2, blowTank: 2345, fogHp: 120000, fogPace: 380, swing: 3453,
+  kills: 20, hp: 1428900, tenths: [28.2, 24.1, 24.4, 25, 22.5, 24.8, 25.1, 26.5, 21.8, 18.5],
+  horrors: [33.4, 77.1, 120.8, 164.5, 208, 252], horrorGap: 43.7, horrorHp: 39416, horrorLife: 18.3, agony: 309, agonyEvery: 3,
+  wail: [18.2, 36.4, 55.8, 77.7, 101.3, 115.4, 146.8, 165.6, 183, 203.3, 222, 241], wailGap: 19.4, wailHit: 1030, wailTank: 550,
+  blow: [35.2, 70.5, 105.7, 141.4, 176.8, 212, 247], blowGap: 35.2, blowTank: 2254, fogHp: 120000, fogPace: 380, swing: 3453,
 };
 export class GloomlurkerFight extends SummitFight {
   protected kills = GLOOM.kills;
@@ -118,16 +119,16 @@ export class GloomlurkerFight extends SummitFight {
 
 // ------------------------------------------------------- Gharalis the Abyssal
 const GHARALIS = {
-  kills: 7, hp: 600138,
-  // The second one died in 84 seconds taking a fifth more.
-  husks: [83, 101], ghost: 619190, out: 29,
-  // The raid's 62 % of Kathris over the 29 and 20 seconds she was out.
-  ghostRate: 0.0128, weak: 1.2,
+  kills: 20, hp: 600138,
+  // The second one died in 81 seconds taking a fifth more.
+  husks: [88, 97], ghost: 619190, out: 29.5,
+  // The raid's 60 % of Kathris over the 29.5 and 23.6 seconds she was out.
+  ghostRate: 0.0113, weak: 1.2,
   // Clocks from the start of each husk.
-  scream: [[14, 46.7, 69.1], [9.5, 38.7, 60.8]], screamGap: 25, screamHit: 672, screamTick: 110, screamEvery: 2, screamFor: 30,
-  miasma: [[14.3, 32.6, 50.8, 71.5], [3.3, 24.8, 41, 59.8, 72.5]], miasmaGap: 18, miasmaHit: 316,
-  spit: [[11.4, 17.3, 29.5, 35.6, 40.1, 46.8, 51.8, 55.9, 61.3, 68.4], [8.2, 16.4, 23.2, 29.8, 35.8, 40.2, 45.8, 57.2, 63.8, 74]], spitGap: 6, spitHit: 1954, acid: 820, acidFor: 25,
-  bite: [[20.4, 41.1, 61.8], [5.2, 27, 47.6, 70.7]], biteGap: 21.5, biteTank: 2448, bleedTank: 245, swing: 3425, ghostSwing: 4097,
+  scream: [[14, 46.9, 68.7], [7.4, 38, 61.9]], screamGap: 25, screamHit: 657, screamTick: 108, screamEvery: 2, screamFor: 30,
+  miasma: [[14.4, 32.5, 50.7, 68.9], [4.4, 25.1, 44.5, 61.1, 75.9]], miasmaGap: 18, miasmaHit: 312,
+  spit: [[11.4, 17.8, 27.9, 33.3, 40.1, 44, 49.7, 55.1, 61.1, 66.5, 74.3, 80], [8.4, 20.4, 27.4, 35, 43.3, 50.5, 58.5, 68.4, 75.3]], spitGap: 6, spitHit: 1954, acid: 884, acidFor: 25,
+  bite: [[20.5, 41.2, 61.8, 82], [5.6, 27.2, 47.9, 70.2]], biteGap: 21.5, biteTank: 2486, bleedTank: 245, swing: 3425, ghostSwing: 4097,
   // The water boils about once a husk (ours: the raid was rarely in it to say when).
   boil: 48, boilFor: 8, boilHit: 2150,
 };
@@ -236,12 +237,12 @@ export class GharalisFight extends SummitFight {
 // ------------------------------------------------------- Kathris the Haunted
 const KATHRIS = {
   // She comes with the 40 % she fled with.
-  kills: 5, hp: 3588543, from: 0.4, tenths: [9, 9, 9, 9, 9, 9, 42, 57.9, 55, 56.8],
+  kills: 20, hp: 3588543, from: 0.4, tenths: [9, 9, 9, 9, 9, 9, 41.2, 56.2, 56.7, 57.1],
   // Soul Tether ends as Soul Rip lands: five seconds later the souls are born and fly to her.
-  tether: [46.9, 104.5, 161.5, 219], tetherGap: 57.5, ripFor: 5, souls: [5, 8, 10], soulHp: 9258, soulSpeed: 0.95, puddle: 649, malady: 508, maladyFor: 5,
-  shriek: [8.7, 29.9, 79.1, 95.7, 146, 204], shriekDrill: [8.7, 29.9, 62, 79.1, 95.7, 120, 146, 176, 204], shriekGap: 25, shriekHit: 2791, silence: 6,
-  haunt: [22.1, 83.8, 138.2, 195.2], hauntGap: 58, hauntHit: 596, mind: [15.8, 84.3, 146.8, 200.9], mindGap: 56, mindHit: 1326,
-  bolt: [6.3, 34.5, 62, 88.7, 114, 138.6, 164, 189.5, 213], boltGap: 25, boltTank: 5588, boltTwice: 8281, swing: 4847,
+  tether: [46.6, 103.3, 160.8, 218], tetherGap: 57.1, ripFor: 5, souls: [5, 8, 10], soulHp: 9258, soulSpeed: 0.95, puddle: 649, malady: 508, maladyFor: 5,
+  shriek: [7.2, 28.1, 77.4, 128.9, 158.7, 194.1], shriekDrill: [8.7, 29.9, 62, 79.1, 95.7, 120, 146, 176, 204], shriekGap: 39, shriekHit: 3070, silence: 6,
+  haunt: [22.1, 81.2, 137.3, 195.2], hauntGap: 57, hauntHit: 610, mind: [15.8, 87, 146.9, 205.6], mindGap: 61, mindHit: 1332,
+  bolt: [6.4, 33.1, 92, 136.1, 176.4, 202.8], boltGap: 41, boltTank: 5602, boltTwice: 8281, swing: 4847,
 };
 export class KathrisFight extends SummitFight {
   protected kills = KATHRIS.kills;
@@ -302,12 +303,12 @@ export class KathrisFight extends SummitFight {
 
 // --------------------------------------------------------- Ancient of Decay
 const ANCIENT = {
-  kills: 5, hp: 1027826, tenths: [17.8, 15.8, 17.9, 15.7, 19, 22.1, 17.6, 23.7, 17.8, 16.5],
-  mycosis: [10.9, 21.8, 34.8, 48.5, 57.1, 67.9, 88.2, 98, 110.4, 122.5, 137.9, 150.4, 160.1, 168.2, 183.2], mycosisGap: 12.1, mycosisHit: 198, patch: 600,
+  kills: 20, hp: 1027826, tenths: [15.2, 11.6, 15.3, 13.9, 12.6, 13.7, 16.9, 14.4, 13, 12.9],
+  mycosis: [12.1, 25.1, 37.9, 50.8, 60.1, 73.9, 90.7, 103.2, 111.7, 122.6, 141], mycosisGap: 12.1, mycosisHit: 198, patch: 600,
   // Fungi come in waves: for eight seconds, three to six more each second.
-  waves: [27, 79, 131, 183], waveGap: 52, fuse: 5, sporeHit: 2034, sporeR: 4.6, sporeEvery: 3,
-  breath: [15.8, 34.9, 52.3, 70.3, 89.4, 106.8, 125, 144, 163.8, 190.6], breathGap: 18.2, breathHit: 3795, breathTank: 3163,
-  strike: [8.6, 21.8, 37.2, 49.4, 63, 76, 87.4, 98.3, 112.8, 122, 132.2, 143.5, 154.4, 167.4, 180], strikeGap: 13.4, strikeTank: 3697, swing: 4579, every: 3.1,
+  waves: [26.9, 78.2, 129.5], waveGap: 51.3, fuse: 5, sporeHit: 1947, sporeR: 4.6, sporeEvery: 3,
+  breath: [15.8, 34.8, 53.4, 71.5, 89.5, 107.8, 125, 148], breathGap: 18.2, breathHit: 3163, breathTank: 3139,
+  strike: [8.4, 27.3, 40.5, 52.9, 67.3, 87.5, 101.2, 112.9, 134.2, 145.8], strikeGap: 14.1, strikeTank: 3913, swing: 4579, every: 3.1,
 };
 export class AncientFight extends SummitFight {
   protected kills = ANCIENT.kills;

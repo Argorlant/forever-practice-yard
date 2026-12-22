@@ -10,18 +10,19 @@ import { enemy, type Role } from './prison';
 
 // ----------------------------------------------------- Time-Lost Battalion
 const BATTALION = {
-  kills: 5, hp: [485826, 528693, 488670],
+  kills: 20, hp: [485826, 528693, 488670],
   // One leaves near 35 %, the next is already in. First round, then the return.
-  low: 0.35, first: [50, 48, 51], last: [35, 21, 17], early: [0, 10.5, 6.5, 6], pause: [0, 0, 0, 0, 5.5, 10],
+  // Astraea's 63 and 34 seconds are less here: half the damage goes into her shield.
+  low: 0.35, first: [50.5, 56, 57], last: [30.5, 23.5, 29.3], early: [0, 11.8, 9.2, 5.1], pause: [0, 0, 0, 0, 7.4, 7.1],
   // Each one's clocks, from the moment it steps in: first round, then the return.
-  brand: [[7.8, 23.5, 39.5], [1, 18.3, 34]], brandHit: 696, brandFor: 8, fire: 928, kindling: [[13.1], [6.4]], kindlingHit: 344, kindlingFor: 3.2,
-  meta: [[35.2], [28.5]], missiles: 3.6, missileHit: 1340,
-  boulder: [[12.8, 15.3, 34.7, 37.2, 56.5, 59], [11, 13.5, 31.6, 34.1]], boulderHit: 1997, wave: [[28.3, 54.4], [28.7]], waveHit: 762,
-  curse: [[3.7, 15.7, 33.9, 55.3], [2, 12.1, 32.8]], curseHit: 267,
-  rend: [[13, 28, 68], [13, 28]], rendHit: 845, bloom: [[14.3, 46.9], [3.7, 23.1]], bloomFor: 5, bloomHit: 2977, puddle: 750, aegis: [[28.7], [30.3]], aegisHit: 2004, aegisFor: 12,
+  brand: [[7.2, 23.5, 39.5], [1, 17, 33]], brandHit: 691, brandFor: 8, fire: 928, kindling: [[13.3], [10.6]], kindlingHit: 344, kindlingFor: 3.2,
+  meta: [[35.3], [28.5]], missiles: 3.6, missileHit: 1340,
+  boulder: [[13.8, 16.3, 33.7, 36.3, 57.7, 60.2], [9.7, 12.2, 27.9, 30.4]], boulderHit: 2124, wave: [[27.7, 55.6], [24.6]], waveHit: 757,
+  curse: [[5.4, 21.2, 35.3, 49.7, 66.6], [1, 13.9]], curseHit: 264,
+  rend: [[13, 35, 66], [13, 28]], rendHit: 702, bloom: [[9.8, 28.5, 53.5], [4.9, 23.1]], bloomFor: 5, bloomHit: 2977, puddle: 735, aegis: [[28.1, 70.8], [24.3]], aegisHit: 2012, aegisFor: 12,
   // The troops of each turn: archers 8,991 health, the others 18,516.
-  troops: [['archer', 'archer', 'huntress'], ['archer', 'sapling'], ['archer', 'talon'], [], ['archer', 'huntress'], ['sapling']], troopHp: 18516, archerHp: 8991, saplingHp: 4475, arrow: 355,
-  swing: [3647, 6653, 2509],
+  troops: [['archer', 'archer', 'huntress'], ['archer', 'sapling'], ['archer', 'talon'], [], ['archer', 'huntress'], ['sapling']], troopHp: 18516, archerHp: 8991, saplingHp: 4475, arrow: 363,
+  swing: [3576, 6531, 2507],
 };
 const TROOPS: Record<string, string> = { archer: 'Time-Lost Archer', huntress: 'Time-Lost Huntress', sapling: 'Treant Sapling', talon: 'Time-Lost Dryad' };
 export class BattalionFight extends SummitFight {
@@ -168,14 +169,14 @@ export class BattalionFight extends SummitFight {
 
 // ------------------------------------------------------ Sylvestris Dusksong
 const SYLVESTRIS = {
-  kills: 5, hp: 1980455, tenths: [26.6, 21.7, 31, 25.6, 25.1, 24.8, 27.2, 28, 32.6, 31.8],
+  kills: 20, hp: 1980455, tenths: [23.5, 19.9, 28.1, 23, 22.5, 20.7, 21.4, 22.7, 22.3, 23.2],
   // Stormwraith is blessed to 80 %, Sylvestris from there to 60 %, then neither.
   first: 0.8, second: 0.6,
   // Her clocks: until the switch, then from her return.
-  ricochet: [11.8, 23.9, 35.4, 50.8], ricochet2: [3.5, 17, 29, 40, 52.6], ricochetGap: 12.5, ricochetHit: 919,
-  charged: [16.2, 33.1, 53.9], charged2: [15.5, 34.8, 50.6], chargedGap: 17, chargedTank: 3408, rain: [25.4, 57], rain2: [11, 28.5, 38.5, 65.5, 81, 101, 112], rainGap: 20, rainHit: 1376, rainFor: 4, rainR: 5,
-  shoot: 527, shootGap: 3, ruin: [66.8, 99.2, 132.3, 164, 199, 234, 267], ruinGap: 33,
-  leap: 12.1, leapGap: 16.6, leapHit: 1954, slow: 10, aura: 168, auraEvery: 2.5, rupture: 239, ruptureGap: 10.9, swing: 3733,
+  ricochet: [12.9, 23.9, 36, 46.9], ricochet2: [11.7, 22.6, 36, 47.9, 57.9, 70.2, 80.7, 91.9, 102.8, 115.6, 128.4], ricochetGap: 11, ricochetHit: 897,
+  charged: [18.3, 35.2, 52], charged2: [15, 33.1, 52, 68.3, 85.2, 104.2, 118.8, 133.9], chargedGap: 17, chargedTank: 3197, rain: [25.6, 55], rain2: [23, 46.2, 69, 77.7, 94.8, 124.4], rainGap: 20, rainHit: 1404, rainFor: 4, rainR: 5,
+  shoot: 527, shootGap: 3, ruin: [60.2, 94, 127, 160.1, 191.8, 229], ruinGap: 33,
+  leap: 12.9, leapGap: 16.3, leapHit: 1954, slow: 10, aura: 170, auraEvery: 2.5, rupture: 239, ruptureGap: 10.9, swing: 3654,
 };
 export class SylvestrisFight extends SummitFight {
   readonly bird = enemy(714, 'Stormwraith', SYLVESTRIS.hp, 1.8);
@@ -260,10 +261,10 @@ export class SylvestrisFight extends SummitFight {
 
 // --------------------------------------------------------- Anara Chillwind
 const ANARA = {
-  kills: 5, hp: 1159124, tenths: [15.7, 12, 12.3, 15.1, 18.2, 20.5, 16.2, 19.9, 23, 24.2],
+  kills: 20, hp: 1159124, tenths: [16.8, 12.8, 14.2, 15.9, 19.5, 18.3, 16.8, 16.5, 19.7, 18.8],
   // Moon, then shadow, then the well: the whole list comes back after this long.
-  round: 142.8, lunar: [13.6, 36.3, 60.6], umbral: [83.7, 115.2], starfall: [21.5, 39.7, 57.9], cascade: 70.2, fire: [9.6, 42.4], fire2: [93.3, 124.9], well: 142.4,
-  lunarHit: 703, umbralHit: 1202, umbralEvery: 3, star: 523, void: 536, starfallHit: 2227, cascadeHit: 1481, fireTank: 2219, fireTank2: 2897, wellFor: 15, wellHit: 121, touch: 2813, vent: 1172, swing: 3876,
+  round: 142.4, lunar: [13.7, 36.3, 60.5], umbral: [83.6, 115.1], starfall: [20.7, 39.7, 57.9], cascade: 70.1, fire: [9.9, 42.3], fire2: [93.3, 124.9], well: 142.3,
+  lunarHit: 703, umbralHit: 1202, umbralEvery: 3, star: 518, void: 528, starfallHit: 2227, cascadeHit: 1491, fireTank: 2166, fireTank2: 2845, wellFor: 15, wellHit: 121, touch: 2813, vent: 1172, swing: 3876,
 };
 export class AnaraFight extends SummitFight {
   protected kills = ANARA.kills;
@@ -364,17 +365,17 @@ export class AnaraFight extends SummitFight {
 
 // ----------------------------------------------------------- Elder Minderel
 const MINDEREL = {
-  kills: 5, hp: 914496, huntress: 251486, tenths: [18.7, 15.2, 15.6, 18.6, 15.5, 14.7, 19.5, 17.2, 13.7, 12.1],
+  kills: 20, hp: 914496, huntress: 251486, tenths: [20.8, 20.5, 17.1, 19.3, 19.2, 20.1, 21.1, 19, 17.7, 15.5],
   // Both huntresses at once: seconds to their middle, where Lunar Rage starts, and from there to the end.
-  half: [24.6, 60], rest: [62, 50], rageCast: 5, rageHit: 2452, lucent: [9, 28, 47, 66, 85], lucentGap: 19, lucentHit: 930, glaive: [5], glaiveGap: 8, glaiveHit: 568,
+  half: [28.6, 59.7], rest: [60, 56], rageCast: 5, rageHit: 2452, lucent: [9, 28, 47, 66, 85], lucentGap: 19, lucentHit: 930, glaive: [5], glaiveGap: 8, glaiveHit: 568,
   // Minderel can be hurt from here on.
-  wakes: 162.6,
-  sentinels: [24, 44, 64, 84, 105, 125, 146, 166, 187, 208, 228, 247, 268, 288], sentinelGap: 20, sentinelHp: 8541, sentinelLife: 18.4,
-  talons: [37, 68, 98, 128, 157, 188, 219, 250, 280], talonGap: 31, talonHp: 18516, talonLife: 23.4,
-  bears: [66, 125, 186.5, 246.5], bearGap: 60, bearHp: 27774, bearLife: 12.9, berserk: 4, berserkFor: 10, bearSwing: 2600,
+  wakes: 184.4,
+  sentinels: [24, 44, 64, 84, 105, 125, 145, 166, 186, 206, 226, 247, 267, 287, 308, 328, 348], sentinelGap: 20, sentinelHp: 8541, sentinelLife: 18.4,
+  talons: [37, 66.5, 96.2, 127, 156.5, 187, 217.8, 247, 278, 308, 339], talonGap: 31, talonHp: 18516, talonLife: 23.4,
+  bears: [66.5, 127.3, 187.1, 247.1, 307.6, 366.9], bearGap: 60, bearHp: 27774, bearLife: 12.9, berserk: 4, berserkFor: 10, bearSwing: 2600,
   // From the moment he wakes.
-  crystal: [0, 41.4, 86.4, 131.4], crystalGap: 45, crystalFor: 10, moonfire: [10.1, 35.2, 60.8, 86.3, 111.8, 150.3], moonfireGap: 25.5, moonfireHit: 1259, moonfireDot: 758, moonfireEvery: 3, moonfireFor: 12,
-  cyclone: [12.9, 55.4, 99.2, 143.4], cycloneGap: 44, caught: 6, bloom: [38.5, 102.8], bloomGap: 64, bloomHit: 627, bloomFor: 4, swing: [2848, 2334, 3729],
+  crystal: [0, 41.3, 86.3, 131.3, 176.3], crystalGap: 45, crystalFor: 10, moonfire: [13.3, 38.8, 64.3, 99.8, 125.3, 151.3, 186.4], moonfireGap: 25.5, moonfireHit: 1246, moonfireDot: 758, moonfireEvery: 3, moonfireFor: 12,
+  cyclone: [12.1, 54.7, 98.5, 144, 188.8], cycloneGap: 44, caught: 6, bloom: [68, 131], bloomGap: 63, bloomHit: 627, bloomFor: 4, swing: [2848, 2334, 3729],
 };
 export class MinderelFight extends SummitFight {
   readonly huntresses = [enemy(715, 'Huntress Sylandris', MINDEREL.huntress, 0.8), enemy(716, 'Huntress Aelandra', MINDEREL.huntress, 0.8)];
@@ -418,7 +419,7 @@ export class MinderelFight extends SummitFight {
   }
   /** Sentinels and talons go for the healers; the other tank gathers them. */
   private druid(figure: string, name: string, hp: number, life: number, i: number): void {
-    this.spawn(figure, figure, name, hp, this.anywhere(22, 28), { speed: 2.6, reach: 4, radius: 0.7, slowable: true, life: life + i * 2, from: 5, yours: this.part >= 2 && this.role.job === 'damage' && figure === 'talon', goal: () => at(4, 6) });
+    this.spawn(figure, figure, name, hp, this.anywhere(22, 28), { speed: 2.6, reach: 4, radius: 0.7, slowable: true, life: life + i * 2, from: 5, yours: figure === 'talon' && (this.part >= 2 && this.role.job === 'damage' || this.part === 2 && this.role.job === 'boss'), goal: () => at(4, 6) });
   }
   private wake(): void {
     const n = MINDEREL, list = (l: number[]) => l.map((t) => this.t + t);
@@ -453,7 +454,7 @@ export class MinderelFight extends SummitFight {
     const bear = this.of('bear')[0];
     if (bear) return bear.unit;
     if (this.part < 2) return this.huntresses[this.part];
-    return this.frozen && this.t < this.frozen ? undefined : super.priority;
+    return this.frozen && this.t < this.frozen ? undefined : this.mobs.filter((m) => m.yours).map((m) => m.unit)[0];
   }
   protected act(dt: number): void {
     const n = MINDEREL, p = this.player;
