@@ -391,7 +391,8 @@ export class OrbFight extends PrisonFight {
   }
   protected setup() {
     Object.assign(this.boss, pos(0, 7));
-    this.images = [pos(-14, 14), pos(14, 14), pos(-15, -7), pos(15, -7)];
+    // Ours, until the first sweep: clear of the gaps you will want then.
+    this.images = [pos(-20, 20), pos(20, 20), pos(-20, -14), pos(20, -14)];
     this.blast = [];
     this.row = 0;
     // Orb practice: straight to the first cast.

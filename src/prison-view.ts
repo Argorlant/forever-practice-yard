@@ -92,7 +92,7 @@ export class PrisonView {
         if (g.scale.y) g.quaternion.setFromUnitVectors(up, dir.normalize());
       }
       if (q.sign === 'rain') {
-        for (let i = 1; i < g.children.length; i++) g.children[i].position.y = 8 - ((time * 11 + i * 3.7) % 8);
+        for (let i = 0; i < g.children.length; i++) g.children[i].position.y = 8 - ((time * 11 + i * 3.7) % 8);
       }
       if (q.sign === 'ball' || q.sign === 'arrow') g.rotation.y = time * 2;
     }

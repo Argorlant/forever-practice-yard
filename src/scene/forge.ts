@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { slashAngle } from '../encounters/umbrinoth';
 import type { Cue, Shape } from '../encounters/prison';
-import { field, piece, stone } from './deeps';
+import { piece, stone } from './deeps';
 import { ring } from './spider';
 
 const tau = 2 * Math.PI;
@@ -83,7 +83,7 @@ export function forgeCue(g: T.Group, q: Cue, mat: T.MeshBasicMaterial) {
     for (const s of [-1, 1]) piece(g, new T.BoxGeometry(0.11, 0.02, q.r), mat,
       s * q.r * Math.sin(slashAngle) / 2, 0.05, -q.r * Math.cos(slashAngle) / 2).rotation.y = -s * slashAngle;
   } else if (q.sign === 'rain') {
-    g.add(field(q.r, q.color, 0.3));
+    // No circle on the floor: it hits everyone wherever they stand.
     const rock = new T.OctahedronGeometry();
     for (let i = 0; i < 13; i++) {
       const a = i * 2.4, r = Math.sqrt(i / 13) * q.r;

@@ -152,6 +152,8 @@ export class OnyxiaView {
   }
 
   private rebuild(boss: boolean, whelps: boolean): void {
+    // A model that lands after you left for another fight must not bring her with it.
+    if (this.gone) return;
     if (boss) {
       this.boss.dispose();
       this.boss = this.newBoss();
