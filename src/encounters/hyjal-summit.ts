@@ -223,7 +223,10 @@ export class CouncilFight extends SummitFight {
     this.level();
     this.face(this.boss);
     const k = this.c.target ? this.druids.indexOf(this.c.target) : -1;
-    if (!this.tank && k >= 0 && this.t < this.barked[k]) this.say('Barkskin! Switch to ' + this.druids[this.pick].name, true);
+    if (!this.tank && k >= 0 && this.t < this.barked[k]) {
+      const to = this.priority;
+      this.say('Barkskin! Switch to ' + (to && this.druids.indexOf(to) < 0 ? 'the gold Treant' : this.druids[this.pick].name), true);
+    }
   }
   protected status(): string { return this.tank ? 'Hold Ashleaf' : this.role.job === 'adds' && this.mobs.length ? this.mobs.length + ' Treants' : 'Hit ' + this.druids[this.pick].name; }
 }

@@ -10,7 +10,7 @@ import { enemy, type Role } from './prison';
 
 // ----------------------------------------------------- Time-Lost Battalion
 const BATTALION = {
-  kills: 20, hp: [485826, 528693, 488670],
+  kills: 20, hp: [485826, 528693, 428670],
   // One leaves near 35 %, the next is already in. First round, then the return.
   // Astraea's 63 and 34 seconds are less here: half the damage goes into her shield.
   low: 0.35, first: [50.5, 56, 57], last: [30.5, 23.5, 29.3], early: [0, 11.8, 9.2, 5.1], pause: [0, 0, 0, 0, 7.4, 7.1],
