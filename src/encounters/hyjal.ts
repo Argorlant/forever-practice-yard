@@ -35,7 +35,7 @@ export interface Spot extends Point {
 /** Ground that stays: acid, fire, a hurricane. */
 export interface Zone extends Point {
   name: string; r: number; color: number; until: number; starts?: number;
-  hit: number; every: number; next?: number; grow?: number; slow?: number;
+  hit: number; every: number; grow?: number;
 }
 /** On you, and it goes off. */
 export interface Mark { name: string; r: number; at: number; color: number; done: (clear: boolean) => void; hint: string; tick?: () => void; every?: number; next?: number; goal?: Point; release?: () => boolean }
@@ -81,12 +81,16 @@ export abstract class SummitFight extends PrisonFight {
   private push: { x: number; z: number; until: number } | null = null;
   private rooted: { x: number; z: number; until: number } | null = null;
   private away: { i: number; home: Point; until: number }[] = [];
+  private burns: { name: string; next: number; seen: number }[] = [];
 
   protected constructor(c: Combat, readonly summit: SummitId, role: Role, boss: Unit, protected figure: string) {
     super(c, summit, role, boss, 'sun');
     this.startAt = this.tank ? at(0, -6) : at(0, -14);
     this.raiders = this.ring();
   }
+
+  /** Whom the other tank holds, for the view: nobody while you have the boss. */
+  get tanked(): Unit | null { const u = this.assignedBoss; return (this.tank && this.holds) || u.health <= 0 || !this.figures.some((f) => f.unit === u) ? null : u; }
 
   // --------------------------------------------------- for the bosses to use
   /** Melee at his back and a loose arc behind them. */
@@ -283,6 +287,7 @@ export abstract class SummitFight extends PrisonFight {
     this.mark = null;
     this.push = this.rooted = null;
     this.away = [];
+    this.burns = [];
     this.dots.length = 0;
     this.holds = true;
     this.held = this.hint = '';
@@ -375,8 +380,11 @@ export abstract class SummitFight extends PrisonFight {
       if (this.t >= z.until) { this.zones.splice(i, 1); continue; }
       if (z.grow) z.r += z.grow * dt;
       if (this.t < (z.starts ?? 0) || distance(z, p) > z.r) continue;
-      this.review.ground += dt;
-      if (this.t >= (z.next ?? 0)) { z.next = this.t + z.every; this.hurt(z.hit, z.name); }
+      // Two pools of the same thing burn like one.
+      let b = this.burns.find((x) => x.name === z.name);
+      if (!b) { b = { name: z.name, next: 0, seen: -1 }; this.burns.push(b); }
+      if (b.seen !== this.t) { b.seen = this.t; this.review.ground += dt; }
+      if (this.t >= b.next) { b.next = this.t + z.every; this.hurt(z.hit, z.name); }
     }
     const k = this.mark;
     if (k) {

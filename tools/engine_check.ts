@@ -1,5 +1,9 @@
 import { UmbrinothFight } from '../src/encounters/umbrinoth';
 import { BondFight, OrbFight, RavenFight, prisonJobs, type PrisonFight, type PrisonId } from '../src/encounters/prison';
+import { summitFight } from '../src/encounters/hyjal-fights';
+import { summitJobs, type SummitId } from '../src/encounters/hyjal-jobs';
+import { BattalionFight, SylvestrisFight } from '../src/encounters/hyjal-peaks';
+import { CouncilFight } from '../src/encounters/hyjal-summit';
 import { TrialFight, trialJobs } from '../src/encounters/trials';
 // Headless check of the combat engine: plays the suggested rotation against
 // one dummy for 5 minutes, several times, and prints DPS and a breakdown.
@@ -3634,6 +3638,102 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(f.review.won && f.review.legion?.waves === 4, job + ' full run at ' + f.t + ' ' + f.review.cause);
   }
   console.log('Umbrinoth: shared slashes, two teams, both marks, portals, Cave In, rain, reset and full runs tested.');
+}
+
+// ------------------------------------------------------------ Hyjal Summit
+{
+  const check = (ok: boolean, msg: string) => { if (!ok) failures.push('Hyjal Summit: ' + msg); };
+  function summitRun(id: SummitId, job?: string, o: { spec?: typeof rogue; lock?: boolean; roll?: () => number } = {}) {
+    const tank = job === 'tank', c = new Combat(o.spec ?? (tank ? paladinProt : rogue));
+    c.playerHealthLocked = o.lock ?? true;
+    let seed = 20261222;
+    c.random = o.roll ?? (() => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; });
+    const role = jobsFor(summitJobs(id), c, job).role, f = summitFight(id, c, role);
+    c.on('damage', (h) => f.noteDamage(h));
+    f.reset();
+    Object.assign(c.player, f.startAt);
+    const first = f.mobs.length;
+    f.pull();
+    const step = (seconds: number, act?: () => void) => { for (let i = 0; i < Math.round(seconds * 20) && !f.over; i++) { act?.(); c.update(0.05); f.update(0.05); } };
+    return { c, f, role, step, first };
+  }
+  // The raid alone needs the median length of the first kills, whatever your job is.
+  const lengths: Record<SummitId, number> = { bandalar: 188, gloomlurker: 241, gharalis: 214, kathris: 212, ancient: 184, battalion: 244, sylvestris: 274, anara: 177, minderel: 323, stillwind: 247, council: 304, nythus: 267, wildking: 302 };
+  for (const id of Object.keys(lengths) as SummitId[]) for (const { id: job } of summitJobs(id).choices) {
+    const { c, f, role, step, first } = summitRun(id, job);
+    check(role.job === job, id + ' offers ' + job);
+    // Out of the wind and off the traps: this is about the raid's pace.
+    step(600, () => { c.player.health = c.player.maxHealth; if (id === 'stillwind') { c.player.x = 0; c.player.z = -3; } });
+    const sound = Number.isFinite(c.player.x) && Number.isFinite(f.boss.health);
+    check(sound && f.over && f.review.won, `${id} ${job} ends (${f.t.toFixed(0)}s, ${f.review.cause})`);
+    if (job === 'damage' || job === 'tank') check(Math.abs(f.t - lengths[id]) < 0.06 * lengths[id], `${id} ${job} takes ${f.t.toFixed(0)}s, first kills took ${lengths[id]}`);
+    check(!!f.review.script && f.review.script.rows.length > 0, id + ' ' + job + ' writes its review');
+    f.reset();
+    check(f.boss.health <= f.boss.maxHealth && f.mobs.length === first && f.spots.length === 0 && f.zones.length === 0 && !c.cocooned, id + ' resets');
+  }
+  { // Kathris comes with the health she fled with, and a Shriek is yours to stop.
+    const { c, f, step } = summitRun('kathris', 'kick');
+    check(Math.abs(f.boss.health / f.boss.maxHealth - 0.4) < 0.01, 'Kathris starts at 40%');
+    let stopped = false;
+    step(20, () => { const k = f.casting(f.boss); if (k?.kicked && !stopped) { c.player.x = 0; c.player.z = f.boss.z - 2.5; c.player.facing = 0; c.target = f.boss; stopped = c.use('kick'); } });
+    check(stopped && f.review.good === 1 && !f.stunned, 'Shriek interrupted');
+    const idle = summitRun('kathris', 'kick');
+    idle.step(9.5);
+    check(idle.f.stunned && idle.f.review.misses === 1, 'a Shriek let through silences you');
+  }
+  { // Elune's Grace: she is open to 80%, he to 60%, then both.
+    const { c, f, step } = summitRun('sylvestris', 'damage');
+    if (!(f instanceof SylvestrisFight)) throw Error();
+    const hurt = (u: typeof f.boss) => { const before = f.boss.health; c.damageUnit(u, 1000); return before - f.boss.health; };
+    check(f.part === 0 && f.priority === f.boss, 'Sylvestris first');
+    step(70);
+    check(f.part === 1 && f.priority === f.bird && f.boss.health === f.bird.health, 'then Stormwraith, one health pool');
+    step(60);
+    check(f.part === 2 && (f.boss.incomingScale ?? 1) === 1 && (f.bird.incomingScale ?? 1) === 1, 'both open under 60%');
+    check(hurt(f.bird) > 0 && f.boss.health === f.bird.health, 'the pool stays shared');
+  }
+  { // The council's four bars move together, and Tranquility heals them all.
+    const { c, f, step } = summitRun('council', 'kick');
+    if (!(f instanceof CouncilFight)) throw Error();
+    check(f.priority === f.whisperwind, 'the one who interrupts starts on Mave Whisperwind');
+    step(12);
+    c.damageUnit(f.whisperwind, 50000);
+    step(0.1);
+    check(f.druids.every((u) => u.health === f.boss.health) && f.boss.health < f.boss.maxHealth - 50000, 'council health pool');
+    step(9.4);
+    check(!!f.casting(f.whisperwind) && f.priority === f.whisperwind, 'Tranquility calls the one who interrupts back');
+    const before = f.boss.health;
+    step(1.4);
+    check(f.boss.health > before && f.review.misses === 1, 'Tranquility let through');
+  }
+  { // The commanders come one after another, then again; the fight ends with the third.
+    const { c, f, step } = summitRun('battalion', 'damage'), seen: number[] = [];
+    if (!(f instanceof BattalionFight)) throw Error();
+    step(400, () => { c.player.health = c.player.maxHealth; if (seen[seen.length - 1] !== f.turn) seen.push(f.turn); });
+    check(seen.join() === '0,1,2,3,4,5' || seen.join() === '0,1,2,3,4,5,6', 'battalion order ' + seen.join());
+  }
+  { // Held by a bramble: no abilities until the raid cuts it, and Nythus falls asleep at 10%.
+    const { c, f, step } = summitRun('nythus', 'trap');
+    step(15.2);
+    check(f.stunned && c.cocooned && !c.use('sinisterStrike'), 'held by a bramble');
+    step(9);
+    check(!f.stunned && !c.cocooned, 'cut free');
+    step(400, () => { c.player.health = c.player.maxHealth; });
+    check(f.review.won && f.boss.health > 0.09 * f.boss.maxHealth, 'Nythus is saved, not killed');
+  }
+  { // Marks: carried away from the raid they cost less; Mycosis waits for you at the edge.
+    const { c, f, step } = summitRun('ancient', 'mark');
+    step(11.2);
+    check(!!f.mark?.goal, 'Mycosis on you');
+    step(12, () => { const g = f.mark?.goal; if (g) { c.player.x = g.x; c.player.z = g.z; } });
+    check(f.review.good > 0 && f.zones.length > 0, 'Mycosis dropped at the edge');
+  }
+  { // Two pools of one kind burn once.
+    const { c, f, step } = summitRun('battalion', 'mark', { lock: false });
+    step(9);
+    check(f.zones.length > 3 && c.player.health > 1000, 'fel fire does not stack ' + f.zones.length + ' ' + c.player.health);
+  }
+  console.log('Hyjal Summit: thirteen fights in every job, their length, resets and main mechanics tested.');
 }
 
 if (failures.length) {

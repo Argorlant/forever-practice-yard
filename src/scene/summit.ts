@@ -93,7 +93,7 @@ export const THEMES: Record<string, Theme> = {
   gloomlurker: {
     floor: (r, a, n) => wave(r * 1.3, a) > 0.3 ? mix(0x223a3a, 0x2e5553, n) : mix(0x2f3a28, 0x4a5636, n),
     beyond: 0x1c2a28, edge: 'ground', radius: 44, sky: [0x24413f, 0x4f7a74],
-    light: { fog: 0x3d6460, near: 9, far: 44, hemi: 0x9fd6cc, ground: 0x23302a, hemiPower: 1.25, sun: 0xbfe6d6, sunPower: 1.4, rim: 0x7fe0d0, rimPower: 1.4 },
+    light: { fog: 0x3d6460, near: 17, far: 58, hemi: 0x9fd6cc, ground: 0x23302a, hemiPower: 1.25, sun: 0xbfe6d6, sunPower: 1.4, rim: 0x7fe0d0, rimPower: 1.4 },
     props: (j, rnd) => {
       ringOf(13, 39, rnd, (x, z) => trunk(j, rnd, x, z, 1.7 + rnd() * 1.5, 22, 0x33402f, 0x4a6b3a), 0.9);
       ringOf(22, 31, rnd, (x, z, _a, i) => i % 2 ? shroom(j, [x, 0, z], 1 + rnd() * 1.4, i % 4 === 1 ? 0x57d9c8 : 0x7a5c40, i % 4 === 1) : rock(j, rnd, x, 0.1, z, 0.9, 0x44503c), 1);

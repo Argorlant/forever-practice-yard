@@ -118,7 +118,9 @@ export class GloomlurkerFight extends SummitFight {
 
 // ------------------------------------------------------- Gharalis the Abyssal
 const GHARALIS = {
-  kills: 7, hp: 600138, husks: [83, 84], ghost: 619190, out: 29,
+  kills: 7, hp: 600138,
+  // The second one died in 84 seconds taking a fifth more.
+  husks: [83, 101], ghost: 619190, out: 29,
   // The raid's 62 % of Kathris over the 29 and 20 seconds she was out.
   ghostRate: 0.0128, weak: 1.2,
   // Clocks from the start of each husk.

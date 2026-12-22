@@ -10,8 +10,10 @@ export const summitNames = {
   minderel: 'Elder Minderel', stillwind: 'Tracker Stillwind', council: 'Council of Thorns', nythus: 'Nythus the Dreambound', wildking: 'The Wild King',
 };
 export type SummitId = keyof typeof summitNames;
+/** In the raid's order. A list, so the addon's Lua can read it. */
+export const SUMMIT: SummitId[] = ['bandalar', 'gloomlurker', 'gharalis', 'kathris', 'ancient', 'battalion', 'sylvestris', 'anara', 'minderel', 'stillwind', 'council', 'nythus', 'wildking'];
 export function isSummit(id: string | null): id is SummitId {
-  return id !== null && Object.prototype.hasOwnProperty.call(summitNames, id);
+  return id !== null && SUMMIT.indexOf(id as SummitId) >= 0;
 }
 /** `drill` jobs start with their mechanic and see it more often; `kick` owns the interrupts. */
 export type SummitJob = 'damage' | 'tank' | 'boss' | 'kick' | 'mark' | 'adds' | 'trap' | 'late';

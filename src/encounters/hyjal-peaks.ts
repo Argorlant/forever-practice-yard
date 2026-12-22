@@ -196,6 +196,7 @@ export class SylvestrisFight extends SummitFight {
   get target1(): Unit { return this.part ? this.bird : this.boss; }
   get assignedBoss(): Unit { return this.tank ? this.bird : this.target1; }
   get priority(): Unit | undefined { return this.tank ? undefined : this.target1; }
+  get tanked(): Unit | null { return this.tank ? null : this.bird; }
   protected column(u: Unit): number { return u === this.bird ? 1 : 0; }
   protected open(): void {
     const n = SYLVESTRIS;
@@ -390,6 +391,7 @@ export class MinderelFight extends SummitFight {
     this.bosses.push(this.huntresses[0], this.huntresses[1]);
   }
   get assignedBoss(): Unit { return this.part < 2 ? this.huntresses[this.part] : this.boss; }
+  get tanked(): Unit | null { return this.part === 2 ? null : super.tanked; }
   protected column(u: Unit): number { return u === this.boss ? 0 : this.huntresses.indexOf(u) >= 0 ? 1 : 2; }
   get obstacles() { return this.part < 2 ? [] : [{ x: this.boss.x, z: this.boss.z, r: 0.9 }]; }
   protected open(): void {

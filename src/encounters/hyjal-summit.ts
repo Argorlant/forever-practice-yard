@@ -137,9 +137,12 @@ export class CouncilFight extends SummitFight {
   get assignedBoss(): Unit { return this.tank ? this.boss : this.druids[this.pick]; }
   get priority(): Unit | undefined {
     if (this.tank) return undefined;
+    // Tranquility is yours even while her bark holds.
+    if (this.role.job === 'kick' && this.casting(this.whisperwind)) return this.whisperwind;
     if (this.role.job === 'adds') { const m = this.mobs.find((x) => (x.unit.incomingScale ?? 1) >= 1); if (m) return m.unit; }
     return this.druids[this.pick];
   }
+  get tanked(): Unit | null { return this.tank && this.holds ? null : this.boss; }
   protected column(u: Unit): number { const i = this.druids.indexOf(u); return i < 0 ? 4 : i; }
   /** One pool of health: the engine links two, the fight keeps the four level. */
   private level(): void {

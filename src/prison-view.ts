@@ -23,6 +23,8 @@ export class PrisonView {
   private worn = new Map<Unit, string>();
   private summit: Summit | null = null;
   private raiders: Figurine[] = [];
+  /** Whoever holds the boss when it is not you. */
+  private tank: Figurine | null = null;
   /** The room's own light, if it has one. */
   readonly light: Ambience | null = null;
   private markers = new Map<string, T.Group>();
@@ -77,6 +79,15 @@ export class PrisonView {
       r.update(dt, time);
       r.root.visible = true;
     });
+    const held = f.tanked;
+    if (!this.tank) { this.tank = raider(0); this.root.add(this.tank.root); }
+    this.tank.root.visible = !!held;
+    if (!held) return;
+    const u = this.tank.unit!, reach = held.radius + 1.7, to = { x: held.x + reach * Math.sin(held.facing), z: held.z + reach * Math.cos(held.facing) }, gap = Math.hypot(to.x - u.x, to.z - u.z), step = 7 * dt;
+    if (gap > 20 || !dt || gap <= step) { u.x = to.x; u.z = to.z; } else { u.x += (to.x - u.x) * step / gap; u.z += (to.z - u.z) * step / gap; }
+    u.facing = Math.atan2(held.x - u.x, held.z - u.z);
+    if (f.phase && !f.over && Math.random() < dt * 0.6) this.tank.attack();
+    this.tank.update(dt, time);
   }
   private sync(dt: number, time: number) {
     const f = this.f, enemies = this.d.enemies;
