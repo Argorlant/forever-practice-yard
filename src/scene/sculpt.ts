@@ -208,7 +208,7 @@ export class Creature implements EnemyView {
   private turn: number | null = null;
   /** Both arms up while it casts; the fight's view sets it. */
   casting = false;
-  constructor(private unit: Unit, sculpt: Sculpt, readonly scale = 1) {
+  constructor(readonly unit: Unit, sculpt: Sculpt, readonly scale = 1) {
     const k = this.kit;
     sculpt(k);
     const lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: !!k.ghost, opacity: k.ghost ? 0.95 : 1 });

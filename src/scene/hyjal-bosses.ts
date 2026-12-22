@@ -517,3 +517,16 @@ export const nightElf = (o: { cloth: number; armor: number; hair: number; weapon
   }
   k.rim = 0xbfd0ff;
 };
+/** One of the raid. Small and quiet, so it does not compete with what you must see. */
+export const raider = (cloth: number, metal: number, hair: number, weapon: 'staff' | 'blade' | 'bow'): Sculpt => (k) => {
+  const h = 1.9, s = h / 7, skin = 0xb98d6c;
+  const m = humanoid(k, h, skin, { bulk: 1.02, top: cloth, pants: weapon === 'staff' ? cloth : 0x3a342e, boots: 0x3a2c22, legs: weapon !== 'staff' });
+  m.head.ball(hair, 0, 0.34 * s, -0.12 * s, 0.5 * s, 0.44 * s, 0.5 * s);
+  for (const x of [-1, 1]) m.chest.ball(metal, x * 1.08 * s, 1.72 * s, 0, 0.56 * s, 0.38 * s, 0.52 * s);
+  if (weapon === 'staff') skirt(m.hips, cloth, cloth, 0.3 * s, 0.66 * s, 1.1 * s, 3.4 * s, 6, 0.06);
+  const g = m.fores[0].joint(...m.hand, undefined, 0, [weapon === 'blade' ? 1.25 : 0.42, 0, 0]);
+  if (weapon === 'staff') { g.limb(BARK, [0, -2.2 * s, 0], [0, 2.4 * s, 0], 0.1 * s, 0.08 * s, { sides: 5 }); g.gem(metal, 0, 2.7 * s, 0, 0.22 * s, 0.36 * s, 0.22 * s, { glow: true }); }
+  else if (weapon === 'blade') { g.limb(BARK, [0, -0.3 * s, 0], [0, 0.3 * s, 0], 0.1 * s, 0.1 * s, { sides: 5 }); g.gem(STEEL, 0, 1.6 * s, 0, 0.17 * s, 1.5 * s, 0.07 * s); g.box(metal, 0, 0.32 * s, 0, 0.7 * s, 0.12 * s, 0.16 * s); }
+  else bow(m.fores[1], BARK, 0xe9e2d0, m.hand, 1.9 * s);
+  k.rim = metal; k.rimPower = 0.25;
+};

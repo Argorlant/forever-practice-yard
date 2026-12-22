@@ -40,6 +40,23 @@ export const RAIDS: Raid[] = [
       { id: 'umbrinoth', name: 'Umbrinoth', time: '8:15', blurb: 'The optional ninth boss: shared slashes, both marks and four portals.' },
     ],
   },
+  {
+    id: 'hyjal-summit', name: 'Hyjal Summit', players: 20, bosses: [
+      { id: 'bandalar', name: 'Bandalar', time: '3:16', blurb: "Stay behind him, cleave the Treants, and carry Heaven's Wrath 10 yards from everyone." },
+      { id: 'gloomlurker', name: 'Old Gloomlurker', time: '4:42', blurb: 'Run to every Horror in the mist and kill it before its Agony wears the raid down.' },
+      { id: 'gharalis', name: 'Gharalis the Abyssal', time: '3:00', blurb: 'Burn the husk, then the ghost inside. Wash Miasma off in the water, but not while it boils.' },
+      { id: 'kathris', name: 'Kathris the Haunted', time: '3:40', blurb: 'Leave your ripped soul on the marked spot, kill every soul and interrupt Shriek.' },
+      { id: 'ancient', name: 'Ancient of Decay', time: '3:30', blurb: 'Carry Mycosis to clean ground and step away from bursting fungi.' },
+      { id: 'battalion', name: 'Time-Lost Battalion', time: '4:30', blurb: 'Three commanders, twice. Dodge missiles, boulders and orbs, and carry fire and bombs away.' },
+      { id: 'sylvestris', name: 'Sylvestris Dusksong', time: '3:45', blurb: "One health pool. Switch when Elune's Grace moves, leave the arrows and spread for Storm Leap." },
+      { id: 'anara', name: 'Anara Chillwind', time: '2:30', blurb: 'Take each mark to the edge, dodge the stars and outrun Singularity.' },
+      { id: 'minderel', name: 'Elder Minderel', time: '5:00', blurb: 'Two huntresses, bears in Berserk, then the elder: burn him while he is frozen.' },
+      { id: 'stillwind', name: 'Tracker Stillwind', time: '3:50', blurb: 'Out of the arrow cone, off the traps and into the wind, on a ledge with no railing.' },
+      { id: 'council', name: 'Council of Thorns', time: '5:00', blurb: 'Four druids, one health pool. Leave the one in Barkskin and get out of the Hurricane.' },
+      { id: 'nythus', name: 'Nythus the Dreambound', time: '4:36', blurb: 'Cut raiders out of the brambles, spread for lightning and burn him while he sleeps.' },
+      { id: 'wildking', name: 'The Wild King', time: '7:00', blurb: 'Spider, lizard, raven: break the tombs, kill the spirits, then outlast his Wild Form.' },
+    ],
+  },
 ];
 
 export const bossById = (id: string): { boss: Boss; raid: Raid; start?: string } | null => {

@@ -51,7 +51,7 @@ export class PrisonFigure implements EnemyView {
   private selection: ReturnType<typeof ring>;
   private flares: T.Group[] = [];
   private recoil = 0;
-  constructor(private unit: Unit, private shape: Shape) {
+  constructor(readonly unit: Unit, private shape: Shape) {
     const small = shape === 'raider', metal = stone(0xdf9e51, 0x452609), dark = stone(0x25213b, 0x0c0923);
     const gem = new T.OctahedronGeometry(), core = light(tint[shape]);
     const lacquer = stone(tint[shape], tint[shape]);
@@ -143,6 +143,18 @@ export function marker(q: Cue) {
       g.add(ring(q.r, q.color, 0.17));
       piece(g, new T.ConeGeometry(0.38, 0.84, 4), mat, 0, q.r >= 5 ? 9.8 : 3.6, 0).rotation.x = Math.PI;
       break;
+    case 'cone': {
+      const wedge = (r0: number, r1: number, opacity: number) => {
+        const m = new T.Mesh(new T.RingGeometry(r0, r1, 40, 1, Math.PI / 2 - q.arc!, 2 * q.arc!),
+          new T.MeshBasicMaterial({ color: q.color, transparent: true, opacity, depthWrite: false, side: T.DoubleSide }));
+        // Drawn around +y, laid down it points along +z.
+        m.rotation.x = Math.PI / 2;
+        g.add(m);
+      };
+      wedge(0.05, q.r, 0.32);
+      wedge(q.r - 0.16, q.r, 0.9);
+      break;
+    }
     case 'ring': g.add(ring(q.r, q.color, 0.12)); break;
     case 'field': g.add(field(q.r, q.color, 0.34)); break;
     case 'beam': piece(g, new T.CylinderGeometry(q.r, q.r, 1, 7), mat, 0, 0, 0); break;

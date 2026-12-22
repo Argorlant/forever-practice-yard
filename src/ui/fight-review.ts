@@ -4,7 +4,7 @@
 // No damage numbers, as everywhere in the yard.
 import type { Reference } from '../encounters/deeps-logs';
 import type { Review, Share } from '../encounters/onyxia';
-import { prisonJobs, prisonNames, type PrisonReview } from '../encounters/prison';
+import { prisonJobs, prisonNames, type PrisonId, type PrisonReview } from '../encounters/prison';
 import { trialJobs, trials, type TrialReview } from '../encounters/trials';
 import { deepsJobs, encounters, type DeepsReview } from '../encounters/deeps';
 import type { KhalithReview } from '../encounters/khalith';
@@ -39,6 +39,10 @@ function comparison(ref: Reference | null, labels: string[], shares: number[], t
 
 export function showFightReview(parent: HTMLElement, r: Review | KhalithReview | DeepsReview | TrialReview | PrisonReview, again: () => void, openOptional?: () => void): void {
   if ('prison' in r) {
+    if (r.script) {
+      const s = r.script;
+      return render(parent, s.title, r, s.rows, s.task, comparison(r.logs, s.labels, r.share, r.damage), s.notes, again);
+    }
     if (r.legion) {
       const l = r.legion;
       const rows: Row[] = [
@@ -50,7 +54,7 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
         ['Portal waves · adds defeated', l.waves + ' · ' + l.kills, null],
       ];
       if (r.cause) rows.push(['Last hit', r.cause, null]);
-      const task = prisonJobs(r.prison).choices.find(j => j.id === r.job)!;
+      const task = prisonJobs(r.prison as PrisonId).choices.find(j => j.id === r.job)!;
       return render(parent, 'Umbrinoth' + (r.won ? ' defeated' : ' · Wipe'), r, rows, task.name + ' · ' + task.description,
         comparison(r.logs, ['Boss', 'Imps', 'Guard', 'Hounds'], r.share, r.damage),
         ['15 ranked kills on Warcraft Logs. Raid support and dispels are simulated.'], again);
@@ -67,8 +71,8 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
     ];
     if (r.burst) rows.push(['Avatar defeated in', r.burst.toFixed(1) + 's', null]);
     if (r.cause) rows.push(['Last hit', r.cause, r.cause === 'Avatar overload' ? 'Save cooldowns for the Avatar.' : null]);
-    const task = prisonJobs(r.prison).choices.find(j => j.id === r.job)!;
-    return render(parent, prisonNames[r.prison] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
+    const task = prisonJobs(r.prison as PrisonId).choices.find(j => j.id === r.job)!;
+    return render(parent, prisonNames[r.prison as PrisonId] + (r.won ? ' defeated' : ' · Wipe'), r, rows,
       task.name + ' · ' + task.description,
       comparison(r.logs, duo ? ['Ravus', 'Darlissa', 'Charmed'] : orb ? ['Songwood'] : ['Sonya', 'Avatar'], r.share, r.damage),
       [orb ? '20 first kills. The logs do not identify orb teams by spec.' :

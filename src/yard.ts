@@ -23,6 +23,8 @@ import { khalithJobs } from './encounters/khalith-jobs';
 import { DeepsFight, deepsJobs, type DeepsReview } from './encounters/deeps';
 import { UmbrinothFight } from './encounters/umbrinoth';
 import { bossById } from './encounters/catalog';
+import { summitFight } from './encounters/hyjal-fights';
+import { isSummit, summitJobs } from './encounters/hyjal-jobs';
 import { PrisonFight, isPrison, prisonFight, prisonJobs, type PrisonReview } from './encounters/prison';
 import { PrisonView } from './prison-view';
 import { TrialFight, trialJobs, type TrialReview } from './encounters/trials';
@@ -418,7 +420,7 @@ function applyScenery(): void {
     fightView.lair.setCave(!place);
     fightView.lair.setFloor(place ? (x, z) => groundY(x, z, 3) : null);
   }
-  world.setAmbience(lair && !place ? 'cave' : 'dusk');
+  world.setAmbience(fightView instanceof PrisonView && fightView.light ? fightView.light : lair && !place ? 'cave' : 'dusk');
   // In a place of your own you can walk off to find a spot for the dummy; Onyxia's room has its walls.
   controls.arenaRadius = fight ? fight.room.radius - 1 : place ? 400 : FENCE;
   standOnFloors();
@@ -556,7 +558,7 @@ function setFight(id: string, practice?: string): void {
   controls.obstacles = [];
   const deeps = id === 'amethrax' || id === 'chillhowl';
   const trial = id === 'tangleclaw' || id === 'well';
-  if (onyxiaFrom || id === 'khalith' || deeps || trial || isPrison(id)) {
+  if (onyxiaFrom || id === 'khalith' || deeps || trial || isPrison(id) || isSummit(id)) {
     for (const d of dummies) d.dummy.root.removeFromParent();
     dummies.length = 0;
     combat.encounter = true;
@@ -574,6 +576,11 @@ function setFight(id: string, practice?: string): void {
       fight = new OnyxiaFight(combat, !tankBuild(combat), onyxiaFrom, jobs.role);
       fightView = new OnyxiaView(fight, deps);
       dragonSources();
+    } else if (isSummit(id)) {
+      const jobs = jobsFor(summitJobs(id), combat, practice ?? prefs.jobs?.[id]);
+      hud.setJobs(jobs);
+      fight = summitFight(id, combat, jobs.role);
+      fightView = new PrisonView(fight, deps);
     } else if (isPrison(id)) {
       const jobs = jobsFor(prisonJobs(id), combat, practice ?? prefs.jobs?.[id]);
       hud.setJobs(jobs);

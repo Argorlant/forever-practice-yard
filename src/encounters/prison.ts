@@ -7,6 +7,7 @@ import { reference, type Reference } from './deeps-logs';
 import { raidHealth } from './raid';
 import type { Point } from './onyxia';
 import { distance, yd } from './deeps';
+import type { SummitId, SummitJob } from './hyjal-jobs';
 
 export const prisonNames = { ravus: 'Ravus and Darlissa', dellynar: "Del'lynar Songwood", sonya: 'Sonya Darkhallow', umbrinoth: 'Umbrinoth' };
 export type PrisonId = keyof typeof prisonNames;
@@ -14,8 +15,8 @@ export function isPrison(id: string | null): id is PrisonId {
   return id !== null && Object.prototype.hasOwnProperty.call(prisonNames, id);
 }
 type Job = 'damage' | 'tank' | 'focus' | 'second' | 'cover' | 'doom' | 'chaos' | 'wave' | 'boss' | 'darlissa' | 'tankDarlissa';
-export type Role = Assignment<Job, Reference>;
-export function prisonJobs(id: PrisonId): JobList<Job, Reference> {
+export type Role = Assignment<Job | SummitJob, Reference>;
+export function prisonJobs(id: PrisonId): JobList<Job | SummitJob, Reference> {
   if (id === 'umbrinoth') return {
     choices: [
       { id: 'damage', name: 'Boss and adds', for: 'damage', description: 'Share every slash in gold. Cleave the adds from each portal.' },
@@ -65,15 +66,18 @@ export function prisonJobs(id: PrisonId): JobList<Job, Reference> {
     assign: (job, usual) => ({ job, logs: usual.logs }),
   };
 }
+/** A fight that writes its own review: rows of label, value and a tip for a mistake. */
+export interface ReviewScript { title: string; labels: string[]; task: string; rows: [string, string, string | null][]; notes: string[] }
 export interface PrisonReview extends Role {
-  prison: PrisonId; share: number[]; won: boolean; time: number; damage: number; cause: string;
+  prison: PrisonId | SummitId; script?: ReviewScript; share: number[]; won: boolean; time: number; damage: number; cause: string;
   legion?: { marks: number; cleared: number; waves: number; kills: number; enraged: boolean };
   good: number; attempts: number; misses: number; ground: number; burst: number;
 }
 export type Shape = 'sun' | 'moon' | 'raider' | 'clock' | 'wing' | 'avatar' | 'forge' | 'spark' | 'guard' | 'hound';
-export interface Figure { unit: Unit; shape: Shape }
-export type Sign = 'ring' | 'field' | 'beam' | 'ball' | 'friend' | 'image' | 'beacon' | 'arrow' | 'infernal' | 'slash' | 'portal' | 'rain';
-export interface Cue extends Point { sign: Sign; r: number; color: number; end?: Point }
+/** What draws it: a shape of this wing, or a sculpted figure of Hyjal Summit by name. */
+export interface Figure { unit: Unit; shape: Shape; figure?: string }
+export type Sign = 'ring' | 'field' | 'beam' | 'ball' | 'friend' | 'image' | 'beacon' | 'arrow' | 'infernal' | 'slash' | 'portal' | 'rain' | 'cone' | 'wall';
+export interface Cue extends Point { sign: Sign; r: number; color: number; end?: Point; arc?: number }
 interface Zone extends Point { r: number; until: number; starts?: number }
 const gold = 0xffce43, danger = 0xff4b40, blue = 0x56e8ff, purple = 0xbe55ff, green = 0x68ffab;
 const pos = (x: number, z: number): Point => ({ x, z });
@@ -114,7 +118,7 @@ export abstract class PrisonFight {
   protected heals = { damage: 950, tank: 1900, pool: 200 };
   onEnd = (_r: PrisonReview) => {};
   onImpact = (_p: Point, _r: number, _color: number) => {};
-  protected constructor(protected c: Combat, readonly id: PrisonId, readonly role: Role, readonly boss: Unit, private shape: Shape) {
+  protected constructor(protected c: Combat, readonly id: PrisonId | SummitId, readonly role: Role, readonly boss: Unit, private shape: Shape) {
     this.tank = role.job === 'tank' || role.job === 'tankDarlissa';
     this.bosses = [boss];
     if (this.tank) this.startAt = pos(0, -5);
@@ -142,6 +146,8 @@ export abstract class PrisonFight {
     this.c.hurtPlayer(Math.round(n), source, physical ? 'physical' : 'magic');
     if (this.player.health <= 0) this.review.cause = source;
   }
+  /** The fight is won. */
+  protected get beaten() { return this.boss.health <= 0; }
   protected abstract setup(): void;
   protected abstract tick(dt: number): void;
   protected abstract draw(): void;
@@ -185,9 +191,13 @@ export abstract class PrisonFight {
   protected column(u: Unit): number {
     return u === this.boss ? 0 : 1;
   }
-  private get standingInPool() {
+  protected get standingInPool() {
     return this.pools.some(p => this.t >= (p.starts ?? 0) && distance(p, this.player) <= p.r);
   }
+  /** Where healers cannot keep up. */
+  protected get soaked() { return this.standingInPool; }
+  /** Out of the healers' reach: inside a cocoon. */
+  protected get unreachable() { return this.c.cocooned; }
   private refresh() {
     this.cues.length = 0;
     this.detail = '';
@@ -208,12 +218,12 @@ export abstract class PrisonFight {
     if (!this.phase || this.over || dt <= 0) return;
     this.t += dt;
     if (this.player.health <= 0) return this.finish(false);
-    if (this.boss.health <= 0 && this.id !== 'dellynar') return this.finish(true);
+    if (this.beaten) return this.finish(true);
     for (let i = this.pools.length - 1; i >= 0; i--) if (this.pools[i].until <= this.t) this.pools.splice(i, 1);
     this.tick(dt);
     if (this.over) return;
     if (this.player.health <= 0) return this.finish(false);
-    if (this.boss.health <= 0 && this.id !== 'dellynar') return this.finish(true);
+    if (this.beaten) return this.finish(true);
     if (this.standingInPool) {
       this.review.ground += dt;
       if (this.t >= this.poolTick) {
@@ -223,8 +233,8 @@ export abstract class PrisonFight {
     }
     const p = this.player;
     if (p.health <= 0) return this.finish(false);
-    if (!this.c.cocooned && this.t >= this.nextHeal && p.health < p.maxHealth - 100) {
-      this.c.healPlayer(this.standingInPool ? this.heals.pool : this.tank ? this.heals.tank : this.heals.damage);
+    if (!this.unreachable && this.t >= this.nextHeal && p.health < p.maxHealth - 100) {
+      this.c.healPlayer(this.soaked ? this.heals.pool : this.tank ? this.heals.tank : this.heals.damage);
       this.nextHeal = this.t + 1.5;
     }
     this.refresh();
@@ -386,6 +396,8 @@ export class OrbFight extends PrisonFight {
   protected pool = { name: 'Overflowing Mana', hit: 663, every: 0.5 };
   protected heals = { damage: 700, tank: 1700, pool: 200 };
   vulnerableUntil = 0;
+  /** Time Stop ends it, not his last health. */
+  protected get beaten() { return false; }
   constructor(c: Combat, role: Role) {
     super(c, 'dellynar', role, enemy(603, prisonNames.dellynar, 666820), 'clock');
   }

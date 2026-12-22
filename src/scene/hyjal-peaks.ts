@@ -233,8 +233,8 @@ export const stillwind: Sculpt = (k) => {
 };
 
 // ------------------------------------------------------------------ 11
-/** Elder Sendariel in bear form, wrapped in thorns. */
-export const sendariel: Sculpt = (k) => {
+/** Baelin Ashleaf in bear form, wrapped in thorns. */
+export const ashleaf: Sculpt = (k) => {
   bear({ fur: 0x5a4632, dark: 0x3a2c20, marks: 0x9dff5a, size: 1.32 })(k);
   thorns(k, 1.32);
 };
@@ -274,8 +274,8 @@ export const starsong: Sculpt = (k) => {
   orbit.around(5, 2.1 * s, (x, z, _a, i) => orbit.gem(star, x, 0.35 * Math.sin(i * 2.4), z, 0.14, 0.2, 0.14, { glow: true }));
   k.height = 6.9; k.rim = 0xc6ccff; k.rimPower = 0.6;
 };
-/** Baelin Ashleaf: a druid of thorns with bark for armor and a seed in his hand. */
-export const ashleaf: Sculpt = (k) => {
+/** Elder Sendariel: a druid of thorns with bark for armor and a seed in hand. */
+export const sendariel: Sculpt = (k) => {
   const skin = 0x9c86bb, coat = 0x5d3a22, ember = 0xffa03c;
   const m = humanoid(k, 5.8, skin, { bulk: 0.95, top: coat, pants: 0x3a2a1c, boots: BARK });
   const s = 5.8 / 7, { head, chest, hips } = m;
