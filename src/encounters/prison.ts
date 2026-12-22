@@ -13,20 +13,26 @@ export type PrisonId = keyof typeof prisonNames;
 export function isPrison(id: string | null): id is PrisonId {
   return id !== null && Object.prototype.hasOwnProperty.call(prisonNames, id);
 }
-type Job = 'damage' | 'tank' | 'focus' | 'second' | 'cover' | 'doom' | 'chaos' | 'wave' | 'darlissa' | 'tankDarlissa';
+type Job = 'damage' | 'tank' | 'focus' | 'second' | 'cover' | 'doom' | 'chaos' | 'wave' | 'boss' | 'darlissa' | 'tankDarlissa';
 export type Role = Assignment<Job, Reference>;
 export function prisonJobs(id: PrisonId): JobList<Job, Reference> {
   if (id === 'umbrinoth') return {
     choices: [
-      { id: 'damage', name: 'Slash team 1', for: 'damage', description: 'Share odd slashes in gold. Leave the front for even slashes.' },
-      { id: 'second', name: 'Slash team 2', for: 'damage', description: 'Stay clear on odd slashes. Share even slashes in gold.' },
+      { id: 'damage', name: 'Boss and adds', for: 'damage', description: 'Share every slash in gold. Cleave the adds from each portal.' },
+      { id: 'boss', name: 'Stay on Umbrinoth', for: 'damage', description: 'Share every slash in gold. Leave the adds to the others.' },
+      { id: 'second', name: 'Alternate slashes', for: 'damage', description: 'Two teams, as one raid in fifteen did. Share odd slashes, leave the front for even ones.' },
       { id: 'tank', name: 'Tank', for: 'tank', description: 'Share each slash. Follow the new marker when the floor burns.' },
       { id: 'doom', name: 'Doom practice', for: 'either', description: 'Leave blue allies and stay clear for a dispel.' },
       { id: 'chaos', name: 'Chaos practice', for: 'either', description: 'Keep moving. Drop your Infernal far from the group.' },
       { id: 'wave', name: 'Portal practice', for: 'either', description: 'Start at 80%. Switch to the imps and avoid their blasts.' },
-      { id: 'focus', name: 'Last 20%', for: 'either', description: 'Focus the boss through the final wave. Beat Berserk.' },
+      { id: 'focus', name: 'Last 20%', for: 'either', description: 'All three portals at once and Cave In. Finish the boss.' },
     ],
-    defaultFor: (spec, build, tank) => ({ job: tank ? 'tank' : 'damage', logs: reference(id, spec, build, tank) }),
+    defaultFor: (spec, build, tank) => {
+      const logs = reference(id, spec, build, tank);
+      // Ours: under a tenth on the adds, the spec stays on him (Subtlety).
+      const adds = logs.values.slice(1).reduce((n, v) => n + v, 0);
+      return { job: tank ? 'tank' : adds < 10 ? 'boss' : 'damage', logs };
+    },
     assign: (job, usual) => ({ job, logs: usual.logs }),
   };
   const duo = id === 'ravus', orb = id === 'dellynar';
@@ -34,10 +40,10 @@ export function prisonJobs(id: PrisonId): JobList<Job, Reference> {
     choices: [
       { id: 'damage', name: duo ? 'Ravus side' : orb ? 'Orb team 1' : 'Damage', for: 'damage', description: duo
         ? 'Drop marks away from allies. Free the gold raider at 50%.' : orb
-        ? 'Stand in gold for odd orbs. Dodge even orbs.' : 'Bait ambushes, hide behind pillars and switch to the Avatar.' },
+        ? 'Stand in gold for odd orbs. Dodge even orbs.' : 'Bait barrages while she hides, take cover from the beams and switch to the Avatar.' },
       { id: 'tank', name: duo ? 'Tank Ravus' : orb ? 'First tank' : 'Tank', for: 'tank', description: duo
         ? 'Tank Ravus. Prepare for Ravish and help the gold raider.' : orb
-        ? 'Hold the gold endpoint for odd orbs. Trade on even orbs.' : 'Brace for kicks. Hide from the beams and pick up the Avatar.' },
+        ? 'Hold the gold endpoint for odd orbs. Trade on even orbs.' : 'Brace for each kick. Hide from the beams and pick up the Avatar.' },
       ...(duo ? [
         { id: 'darlissa' as const, name: 'Darlissa side', for: 'damage' as const, description: 'Attack Darlissa. Free her gold raider and drop marks away from allies.' },
         { id: 'tankDarlissa' as const, name: 'Tank Darlissa', for: 'tank' as const, description: 'Hold Darlissa. Defend for Ravish and free her gold raider.' },
@@ -61,7 +67,7 @@ export function prisonJobs(id: PrisonId): JobList<Job, Reference> {
 }
 export interface PrisonReview extends Role {
   prison: PrisonId; share: number[]; won: boolean; time: number; damage: number; cause: string;
-  legion?: { marks: number; cleared: number; rain: number; waves: number; kills: number; enraged: boolean };
+  legion?: { marks: number; cleared: number; waves: number; kills: number; enraged: boolean };
   good: number; attempts: number; misses: number; ground: number; burst: number;
 }
 export type Shape = 'sun' | 'moon' | 'raider' | 'clock' | 'wing' | 'avatar' | 'forge' | 'spark' | 'guard' | 'hound';
@@ -102,6 +108,10 @@ export abstract class PrisonFight {
   review!: PrisonReview;
   private nextHeal = 0;
   private poolTick = 0;
+  /** What standing in this fight's ground effect does. */
+  protected pool = { name: 'Wicked Discharge', hit: 651, every: 1 };
+  /** Ours: a heal every 1.5 s. A healer cannot keep up with a player camping a pool. */
+  protected heals = { damage: 950, tank: 1900, pool: 200 };
   onEnd = (_r: PrisonReview) => {};
   onImpact = (_p: Point, _r: number, _color: number) => {};
   protected constructor(protected c: Combat, readonly id: PrisonId, readonly role: Role, readonly boss: Unit, private shape: Shape) {
@@ -207,18 +217,15 @@ export abstract class PrisonFight {
     if (this.standingInPool) {
       this.review.ground += dt;
       if (this.t >= this.poolTick) {
-        this.poolTick = this.t + (this.id === 'dellynar' ? 0.5 : 1);
-        if (this.id === 'ravus') this.hurt(651, 'Wicked Discharge');
-        else this.hurt(this.id === 'sonya' ? 469 : 625, 'Standing in a pool');
+        this.poolTick = this.t + this.pool.every;
+        this.hurt(this.pool.hit, this.pool.name);
       }
     }
     const p = this.player;
     if (p.health <= 0) return this.finish(false);
     if (!this.c.cocooned && this.t >= this.nextHeal && p.health < p.maxHealth - 100) {
-      // Ours: a healer cannot keep up with a player camping a pool.
-      if (this.id === 'ravus') this.c.healPlayer(this.standingInPool ? 200 : this.tank ? 1900 : 950);
-      else this.c.healPlayer(Math.round(p.maxHealth * (this.tank ? 0.27 : 0.22)));
-      this.nextHeal = this.t + (this.id === 'ravus' ? 1.5 : 1.55);
+      this.c.healPlayer(this.standingInPool ? this.heals.pool : this.tank ? this.heals.tank : this.heals.damage);
+      this.nextHeal = this.t + 1.5;
     }
     this.refresh();
   }
@@ -354,9 +361,19 @@ export class BondFight extends PrisonFight {
 }
 
 
+// Inexorable Advance, from where the logs place its casts: the boss and the four
+// images stand in a row, 21.8 yd apart, and cross the room in four blasts. They
+// start at the wall and stop one lane past the middle. Any of the four ways.
+const lane = 21.8 * yd;
+const sweep = [0, 5.2, 7.7, 10.3];
+const ways = [pos(-1, 0), pos(1, 0), pos(0, -1), pos(0, 1)];
+
 export class OrbFight extends PrisonFight {
   images: Point[] = [];
+  /** The next row to blow up, from the warning on. */
   blast: Point[] = [];
+  private way = ways[0];
+  private row = 0;
   private nextOrb = 0;
   private advance = 0;
   private rune = 0;
@@ -366,17 +383,21 @@ export class OrbFight extends PrisonFight {
   private endpoint?: Point;
   private crossed = false;
   private swing = 0;
+  protected pool = { name: 'Overflowing Mana', hit: 663, every: 0.5 };
+  protected heals = { damage: 700, tank: 1700, pool: 200 };
   vulnerableUntil = 0;
   constructor(c: Combat, role: Role) {
-    super(c, 'dellynar', role, enemy(603, prisonNames.dellynar, 805000), 'clock');
+    super(c, 'dellynar', role, enemy(603, prisonNames.dellynar, 666820), 'clock');
   }
   protected setup() {
     Object.assign(this.boss, pos(0, 7));
     this.images = [pos(-14, 14), pos(14, 14), pos(-15, -7), pos(15, -7)];
     this.blast = [];
-    this.nextOrb = this.role.job === 'focus' ? 3.5 : 20;
-    this.advance = 48;
-    this.rune = 18;
+    this.row = 0;
+    // Orb practice: straight to the first cast.
+    this.nextOrb = this.role.job === 'focus' ? 3.5 : 22.9;
+    this.advance = 47.4;
+    this.rune = 26.6;
     this.tickAt = 1;
     this.swing = 2;
     this.freezeUntil = this.vulnerableUntil = this.index = 0;
@@ -387,33 +408,62 @@ export class OrbFight extends PrisonFight {
   get mine() { return this.index % 2 === (this.role.job === 'second' ? 1 : 0); }
   get spot() { return pos(this.boss.x, this.boss.z - (this.tank ? 5.8 : 4.4)); }
   private get aim() { return pos(this.boss.x, this.boss.z - (this.tank ? 5.8 : 10.5)); }
-  private get allies() { return [-1, 1].map(s => pos(this.boss.x + s * 6, -2)); }
+  private get allies() { return [-1, 1].map(s => pos(this.boss.x + s * 6, this.boss.z - 9)); }
   private get projectile() {
-    return lerp(this.boss, this.endpoint ?? this.aim, Math.max(0, Math.min(1, (this.t - this.nextOrb) / 1.4)));
+    return lerp(this.boss, this.endpoint ?? this.aim, Math.max(0, Math.min(1, (this.t - this.nextOrb) / 1.6)));
+  }
+  /** The five of a row, the boss first. */
+  private line(row: number): Point[] {
+    const a = (row - 2) * lane, w = this.way;
+    return [0, -1, 1, -2, 2].map(i => pos(w.x * a + w.z * i * lane, w.z * a + w.x * i * lane));
   }
   private resolveOrb() {
     const correct = this.mine === this.crossed;
     this.review.attempts++;
     if (correct) this.review.good++;
     if (this.crossed) {
-      this.hurt(this.vulnerableUntil > this.t ? 4680 : 780, 'Arcane Orb');
+      // A second orb within 30 s: 5,478 to 6,224 in the four logged, six times the first.
+      this.hurt(this.vulnerableUntil > this.t ? 5556 : 926, 'Arcane Orb');
       this.vulnerableUntil = this.t + 30;
     }
-    // Other raiders drain two charges on your turn, three on their turn.
-    const charges = this.mine && !this.crossed ? 2 : 1;
-    this.hurt(1920 * charges, 'Arcane Eruption');
+    // Four soakers leave one charge for everyone. Without you there are three: two charges.
+    this.hurt(this.mine && !this.crossed ? 2679 : 1340, 'Arcane Eruption');
     this.onImpact(this.endpoint!, 12, correct ? blue : danger);
     this.endpoint = undefined;
     this.crossed = false;
     this.index++;
-    this.nextOrb += this.index % 2 ? 20 : 40;
+    this.nextOrb += this.index % 2 ? 21.9 : 38.8;
+  }
+  private blow() {
+    const hit = this.blast.some(p => distance(this.player, p) <= 10 * yd);
+    if (hit) {
+      this.review.misses++;
+      this.hurt(3080, 'Inexorable Advance');
+    }
+    for (const p of this.blast) {
+      this.onImpact(p, 10 * yd, purple);
+      // The mana it leaves first ticked 1.2 s after a blast. Lasts 6 s (guide).
+      if (distance(p, pos(0, 0)) < this.room.radius) this.pools.push({ ...copy(p), r: 4.5, starts: this.t + 1.2, until: this.t + 6 });
+    }
+    Object.assign(this.boss, this.blast[0]);
+    this.images = this.blast.slice(1);
+    this.row++;
+    if (this.row < sweep.length) {
+      this.advance += sweep[this.row] - sweep[this.row - 1];
+      this.blast = this.line(this.row);
+    } else {
+      this.advance += 60.8 - sweep[sweep.length - 1];
+      this.row = 0;
+      this.blast = [];
+    }
   }
   protected tick(dt: number) {
     if (this.phase === 2) {
       if (this.t >= this.freezeUntil) this.finish(true);
       return;
     }
-    this.c.damageUnit(this.boss, 3080 * dt);
+    // Time Stop came at 215.6 s once every kill is scaled to today's health.
+    this.c.damageUnit(this.boss, 0.9 * this.boss.maxHealth / 215.6 * dt);
     if (this.boss.health <= 0.1 * this.boss.maxHealth) {
       this.boss.incomingScale = 0;
       this.phase = 2;
@@ -426,35 +476,22 @@ export class OrbFight extends PrisonFight {
       if (!this.endpoint) this.endpoint = this.tank && this.mine ? copy(this.player) : this.aim;
       if (distance(this.player, this.projectile) <= 1.65 && (!this.tank || !this.mine || distance(this.player, this.spot) <= 1.7))
         this.crossed = true;
-      if (this.t >= this.nextOrb + 1.4) this.resolveOrb();
+      if (this.t >= this.nextOrb + 1.6) this.resolveOrb();
     }
     if (this.t >= this.advance - 4 && !this.blast.length) {
-      const x = this.boss.x <= 0 ? 12 : -12;
-      this.blast = [pos(x, 7), copy(this.player), ...this.images.slice(0, 3)];
+      this.way = ways[Math.min(ways.length - 1, Math.floor(this.c.random() * ways.length))];
+      this.blast = this.line(0);
     }
-    if (this.t >= this.advance) {
-      this.advance += 60;
-      if (this.blast.some(p => distance(this.player, p) <= 10 * yd)) {
-        this.review.misses++;
-        this.hurt(2820, 'Inexorable Advance');
-      }
-      for (const p of this.blast) {
-        this.pools.push({ ...copy(p), r: 4.5, until: this.t + 6 });
-        this.onImpact(p, 10 * yd, purple);
-      }
-      Object.assign(this.boss, this.blast[0]);
-      this.images = [pos(this.boss.x - 11, 9), pos(this.boss.x + 11, 9), pos(-23, -8), pos(23, -8)];
-      this.blast = [];
-    }
+    if (this.t >= this.advance) this.blow();
     if (this.t >= this.rune + 12) this.rune += 60;
     if (this.t >= this.tickAt) {
-      if (this.tickAt % 2 === 0 && this.images.some(p => distance(p, this.player) <= 8 * yd)) this.hurt(1250, 'Arcane Cascade');
-      if (this.t >= this.rune && this.allies.some(a => distance(a, this.player) < 5 * yd)) this.hurt(395, 'Runic Tempest');
+      if (this.tickAt % 2 === 0 && this.images.some(p => distance(p, this.player) <= 8 * yd)) this.hurt(1245, 'Arcane Cascade');
+      if (this.t >= this.rune && this.allies.some(a => distance(a, this.player) < 5 * yd)) this.hurt(527, 'Runic Tempest');
       this.tickAt++;
     }
-    if (this.tank && this.mine && this.t >= this.swing) {
+    if (this.tank && this.mine && this.t >= this.swing && distance(this.player, this.boss) <= 7) {
       this.swing = this.t + this.c.enemySwingTime(this.boss);
-      this.c.enemySwingAtPlayer(this.boss, 1850);
+      this.c.enemySwingAtPlayer(this.boss, 2484);
     }
   }
   protected draw() {
@@ -492,48 +529,73 @@ export class OrbFight extends PrisonFight {
     }
     if (this.blast.length) {
       for (const a of this.blast) this.cue('field', a, 10 * yd, danger);
-      this.title = 'Inexorable Advance · ' + time(this.advance - this.t);
-      this.detail = 'Leave the red circles!';
+      this.title = 'Inexorable Advance ' + (this.row + 1) + ' / 4 · ' + time(this.advance - this.t);
       this.danger = this.blast.some(a => distance(this.player, a) <= 10 * yd);
+      this.detail = this.danger ? 'Leave the red circles!' : 'Safe between the lanes';
     }
   }
 }
 
 
+// Sonya's clock hangs from Enveloping Shadows: seconds after each one, within a second of each other
+// in the 17 kills. Marks are when the beams open, 3 s after an effigy picks someone.
+const round = 64.4;
+const inRound = { barrages: [7.3, 13.3, 19.4], marks: [36.7, 62.2], kicks: [38.1, 59.3], fans: [44.1] };
+/** Once the Avatar comes: the first of each, then its own beat. */
+const afterAvatar = { marks: [9.6, 25.8], kicks: [10.3, 21], fans: [16.8, 30.3] };
+const hidden = 22, stare = 10;
+
 export class RavenFight extends PrisonFight {
   readonly effigies = [pos(-3, 12), pos(3, 12)];
   readonly cover = [pos(-9.6, -9.6), pos(9.6, -9.6)];
   avatar?: Unit;
-  private mark = 0;
-  private fan = 0;
+  private marks: number[] = [];
+  private fans: number[] = [];
+  private kicks: number[] = [];
+  private barrages: number[] = [];
+  private shadow = 0;
+  private gone = false;
+  private hideUntil = 0;
   private strike = 0;
-  private barrage = 0;
-  private count = 0;
+  private windows = 0;
   private tickAt = 0;
   private swing = 0;
   private bleed = 0;
   private wound = 0;
   private avatarAt = 0;
   private volley = 0;
+  private load = 0;
   private bait?: Point;
   private blink?: Point;
   private home = pos(0, 0);
   private seen = false;
+  protected pool = { name: 'Shadow Pool', hit: 469, every: 1 };
+  protected heals = { damage: 950, tank: 2600, pool: 200 };
   constructor(c: Combat, role: Role) {
-    super(c, 'sonya', role, enemy(604, prisonNames.sonya, 777000), 'wing');
+    super(c, 'sonya', role, enemy(604, prisonNames.sonya, 799954), 'wing');
     this.pillars.push(...[-8, 8].map(x => ({ x, z: -6, r: 2.15 })));
   }
+  /** In the shadows she cannot be hit: she lost 2 % of her health in those 19 s, against 6 to 13 outside. */
+  get inShadows() { return this.gone; }
+  get obstacles() { return this.gone ? [...this.pillars] : super.obstacles; }
+  private get mark() { return this.marks.length ? this.marks[0] : Infinity; }
+  private get fan() { return this.fans.length ? this.fans[0] : Infinity; }
+  private get kick() { return this.kicks.length ? this.kicks[0] : Infinity; }
+  private get barrage() { return this.barrages.length ? this.barrages[0] : Infinity; }
+  /** One effigy looks for you in the first round, both from then on. */
+  private get eyes() { return this.role.job === 'cover' || this.windows > 1 ? this.effigies : this.effigies.slice(0, 1); }
   protected setup() {
     this.avatar = this.bait = this.blink = undefined;
     Object.assign(this.boss, this.home);
-    this.mark = this.role.job === 'cover' ? 4 : 75;
-    this.fan = 20;
-    this.strike = 15;
-    this.barrage = 50;
+    this.marks = this.role.job === 'cover' ? [4] : [];
+    this.fans = [21.5];
+    this.kicks = [16.2, 31.9];
+    this.barrages = [];
+    this.shadow = 45.2;
+    this.gone = this.seen = false;
     this.tickAt = 1;
     this.swing = 2;
-    this.count = this.bleed = this.wound = this.avatarAt = this.volley = 0;
-    this.seen = false;
+    this.hideUntil = this.windows = this.strike = this.bleed = this.wound = this.avatarAt = this.volley = this.load = 0;
   }
   protected begin() {
     if (this.role.job === 'focus') {
@@ -541,12 +603,38 @@ export class RavenFight extends PrisonFight {
       this.summon();
     }
   }
+  private hide() {
+    const c = this.c, at = this.shadow;
+    this.gone = true;
+    this.hideUntil = at + hidden;
+    this.figures.splice(this.figures.findIndex(a => a.unit === this.boss), 1);
+    c.targets = c.targets.filter(u => u !== this.boss);
+    if (c.target === this.boss) { c.stopAutoAttack(); c.target = null; }
+    this.barrages.push(...inRound.barrages.map(t => at + t));
+    this.marks.push(...inRound.marks.map(t => at + t));
+    this.kicks.push(...inRound.kicks.map(t => at + t));
+    this.fans.push(...inRound.fans.map(t => at + t));
+    this.shadow = at + round;
+  }
+  private appear() {
+    this.gone = false;
+    this.add(this.boss, 'wing');
+    if (!this.c.target) this.c.target = this.boss;
+  }
   private summon() {
+    if (this.gone) this.appear();
     this.phase = 2;
     this.avatarAt = this.t;
     this.volley = this.t + 5;
+    this.shadow = Infinity;
+    this.barrages = [];
+    this.bait = undefined;
+    this.windows = 2;
+    this.marks = [this.t + afterAvatar.marks[0]];
+    this.kicks = [this.t + afterAvatar.kicks[0]];
+    this.fans = [this.t + afterAvatar.fans[0]];
     this.boss.incomingScale = 0.01;
-    this.avatar = enemy(605, 'Avatar of Vengeance', 229000);
+    this.avatar = enemy(605, 'Avatar of Vengeance', 228624);
     Object.assign(this.avatar, pos(5, -8));
     this.add(this.avatar, 'avatar');
     this.onImpact(this.avatar, 6, purple);
@@ -557,18 +645,33 @@ export class RavenFight extends PrisonFight {
     const dx = gap > 0.01 ? (p.x - from.x) / gap : 0, dz = gap > 0.01 ? (p.z - from.z) / gap : -1;
     for (let i = 0; i < length; i += 0.25) {
       const next = pos(p.x + dx * 0.25, p.z + dz * 0.25);
-      if (Math.hypot(next.x, next.z) > 36.5 || this.pillars.some(a => distance(a, next) < a.r + 0.5)) break;
+      if (distance(next, this.home) > 36.5 || this.pillars.some(a => distance(a, next) < a.r + 0.5)) break;
       Object.assign(p, next);
     }
   }
+  /** The raid's pace: the Avatar at 201.4 s, dead 58 s later, Sonya 44.8 s after that. */
+  private raid(dt: number) {
+    const hp = this.boss.maxHealth;
+    if (this.avatar) this.c.damageUnit(this.avatar, this.avatar.maxHealth / 58 * dt);
+    else if (this.phase === 3) this.c.damageUnit(this.boss, 0.2 * hp / 44.8 * dt);
+    else if (this.gone) this.c.damageUnit(this.boss, 0.02 * hp / hidden * dt);
+    else this.c.damageUnit(this.boss, 0.74 * hp / (201.4 - 3 * hidden) * dt);
+  }
+  /** Spheres each 2.5 s, one more every 6 s. Ours: eight raiders on the Avatar split them, two if you stand apart. */
+  private spheres(a: Unit) {
+    this.volley += 2.5;
+    const flying = 1 + Math.floor((this.t - this.avatarAt - 5) / 6);
+    this.load += flying / (distance(this.player, a) <= 5 ? 8 : 2);
+    const hits = Math.floor(this.load);
+    this.load -= hits;
+    if (hits) this.hurt(hits * 561, 'Shadow Spheres');
+    this.onImpact(a, 5, purple);
+  }
   protected tick(dt: number) {
-    const p = this.player;
-    if (!this.avatar) {
-      this.c.damageUnit(this.boss, 3230 * dt);
-      if (this.phase === 1 && this.boss.health <= this.boss.maxHealth * 0.2) this.summon();
-    } else {
+    this.raid(dt);
+    if (this.phase === 1 && this.boss.health <= this.boss.maxHealth * 0.2) this.summon();
+    if (this.avatar) {
       const a = this.avatar;
-      this.c.damageUnit(a, (this.tank ? 3660 : 3520) * dt);
       if (a.health <= 0) {
         this.review.burst = this.t - this.avatarAt;
         this.remove(a);
@@ -576,97 +679,120 @@ export class RavenFight extends PrisonFight {
         this.boss.incomingScale = 1;
         this.phase = 3;
         this.onImpact(this.boss, 10, green);
-      } else if (this.t >= this.volley) {
-        this.volley += 5;
-        const n = 2 + Math.floor((this.t - this.avatarAt - 5) / 3);
-        const count = distance(p, a) <= 5 ? Math.ceil(n / 5) : Math.ceil(n / 2);
-        this.hurt(count * 750, 'Shadow Spheres');
-        this.onImpact(a, 5, purple);
-      }
-      if (this.avatar && this.t - this.avatarAt >= 60) this.hurt(100000, 'Avatar overload');
+      } else if (this.t >= this.volley) this.spheres(a);
+      // The longest logged Avatar lived 68.4 s. Ours: past 70 it wipes you.
+      if (this.avatar && this.t - this.avatarAt >= 70) this.hurt(100000, 'Avatar overload');
     }
-    if (this.t >= this.fan - 3 && !this.blink) {
-      this.blink = copy(p);
-      Object.assign(this.boss, this.blink);
-    }
-    if (this.blink && this.t >= this.fan) {
-      if (distance(p, this.blink) <= 7) {
-        this.hurt(2120, 'Fan of Knives', true);
-        this.bleed = this.t + 15;
-        this.review.misses++;
-      }
-      this.onImpact(this.blink, 7, danger);
-      Object.assign(this.boss, this.home);
-      this.blink = undefined;
-      this.fan += 70;
-    }
-    if (this.t >= this.barrage - 2.5 && !this.bait) this.bait = copy(p);
-    if (this.bait && this.t >= this.barrage) {
-      if (distance(p, this.bait) < 4.5) {
-        this.hurt(2950, 'Shadow Barrage');
-        this.push(this.bait, 5);
-        this.review.misses++;
-      }
-      this.onImpact(this.bait, 4.5, purple);
-      this.pools.push({ ...this.bait, r: 3.8, until: Infinity });
-      this.bait = undefined;
-      this.barrage += ++this.count % 3 ? 5 : 60;
-    }
-    if (this.t >= this.mark + 15) {
-      this.review.attempts++;
-      if (!this.seen) this.review.good++;
-      this.seen = false;
-      this.mark += 30;
-    }
-    if (this.tank && this.t >= this.swing) {
-      this.swing = this.t + this.c.enemySwingTime(this.avatar ?? this.boss);
-      this.c.enemySwingAtPlayer(this.avatar ?? this.boss, 1500);
-    }
-    if (this.tank && this.t >= this.strike) {
-      this.strike += 22;
-      this.wound = this.t + 8;
-      this.hurt(1700, 'Shadow Strike');
-      this.push(this.boss, 6);
-      this.c.applyAura(p, { id: 'shadowStrikeWound', name: 'Shadow Strike', icon: 'ability_rogue_ambush', duration: 8, speed: 0.75, playerArmor: 0.05 });
-    }
+    if (this.t >= this.shadow) this.hide();
+    if (this.gone && this.t >= this.hideUntil) this.appear();
+    this.knives();
+    this.shadows();
+    if (this.tank) this.tanking();
     if (this.t >= this.tickAt) {
-      if (this.tickAt % 3 === 0 && this.t < this.bleed) this.hurt(1050, 'Fan of Knives', true);
-      if (this.tickAt % 2 === 0 && this.t < this.wound) this.hurt(1100, 'Shadow Strike');
-      if (this.t >= 40) this.hurt(125, 'Deepening Shadows');
-      if (this.t >= this.mark) {
-        for (const a of this.effigies) if (!this.blocked(a)) {
-          this.hurt(730, 'Mark of the Raven');
-          this.seen = true;
-        }
+      if (this.tickAt % 3 === 0 && this.t < this.bleed) this.hurt(1246, 'Fan of Knives', true);
+      if (this.tickAt % 2 === 0 && this.t < this.wound) this.hurt(1083, 'Shadow Strike');
+      if (this.gone && this.t >= this.hideUntil - hidden + 1.7) this.hurt(141, 'Deepening Shadows');
+      if (this.t >= this.mark && this.eyes.some(a => !this.blocked(a))) {
+        this.hurt(1665, 'Mark of the Raven');
+        this.seen = true;
       }
       this.tickAt++;
     }
+    if (this.t >= this.mark + stare) {
+      this.review.attempts++;
+      if (!this.seen) this.review.good++;
+      this.seen = false;
+      const last = this.marks.shift()!;
+      this.windows++;
+      if (this.phase > 1) this.marks.push(last + afterAvatar.marks[1]);
+    }
+  }
+  /**
+   * Ours: she always picks you, except while the effigies hold you behind a pillar. The logs have knives and the
+   * odd barrage in those ten seconds too, but on one raider of ten. A pool on the only cover would end the fight.
+   */
+  private pinned(lands: number) { return lands > this.mark - 1 && lands - 3 < this.mark + stare; }
+  private knives() {
+    const p = this.player;
+    if (this.t >= this.fan - 3 && !this.blink) {
+      this.blink = this.pinned(this.fan) ? pos(0, 17) : copy(p);
+      Object.assign(this.boss, this.blink);
+    }
+    if (!this.blink || this.t < this.fan) return;
+    if (distance(p, this.blink) <= 7) {
+      this.hurt(1855, 'Fan of Knives', true);
+      this.bleed = this.t + 15;
+      this.review.misses++;
+    }
+    this.onImpact(this.blink, 7, danger);
+    Object.assign(this.boss, this.home);
+    this.blink = undefined;
+    const last = this.fans.shift()!;
+    if (this.phase > 1) this.fans.push(last + afterAvatar.fans[1]);
+  }
+  private shadows() {
+    const p = this.player;
+    // A 3 s cast, so 3 s of warning.
+    if (this.t >= this.barrage - 3 && !this.bait) this.bait = this.pinned(this.barrage) ? pos(this.windows % 2 ? 27 : -27, 20) : copy(p);
+    if (!this.bait || this.t < this.barrage) return;
+    if (distance(p, this.bait) < 4.5) {
+      this.hurt(3563, 'Shadow Barrage');
+      this.push(this.bait, 5);
+      this.review.misses++;
+    }
+    this.onImpact(this.bait, 4.5, purple);
+    this.pools.push({ ...this.bait, r: 3.8, until: Infinity });
+    this.bait = undefined;
+    this.barrages.shift();
+  }
+  private tanking() {
+    const p = this.player, from = this.avatar ?? this.boss;
+    if (!this.gone && this.t >= this.swing) {
+      this.swing = this.t + this.c.enemySwingTime(from);
+      if (distance(p, from) <= 7) this.c.enemySwingAtPlayer(from, this.avatar ? 1807 : 3455);
+    }
+    if (this.t >= this.kick) {
+      const last = this.kicks.shift()!;
+      if (this.phase > 1) this.kicks.push(last + afterAvatar.kicks[1]);
+      this.hurt(471, 'Forceful Kick', true);
+      this.push(from, 6);
+      this.strike = last + 1.2;
+    }
+    if (this.strike && this.t >= this.strike) {
+      this.strike = 0;
+      this.wound = this.t + 14;
+      this.hurt(1823, 'Shadow Strike');
+      this.c.applyAura(p, { id: 'shadowStrikeWound', name: 'Shadow Strike', icon: 'ability_rogue_ambush', duration: 8, speed: 0.75, playerArmor: 0.05 });
+    }
   }
   protected draw() {
+    const eyes = this.eyes;
     for (const a of this.effigies) this.cue('beacon', a, 1, purple);
-    this.title = this.phase === 3 ? 'Finish Sonya' : 'Fan of Knives · ' + time(this.fan - this.t);
-    this.detail = this.tank ? 'Kick ' + time(this.strike - this.t) : 'Barrage ' + time(this.barrage - this.t);
+    this.title = this.phase === 3 ? 'Finish Sonya' : this.gone ? 'In the shadows · ' + time(this.hideUntil - this.t) : 'Shadows ' + time(this.shadow - this.t);
+    this.detail = this.gone ? 'You cannot hit her' : this.tank ? 'Kick ' + time(this.kick - this.t) : this.fan < Infinity ? 'Fan of Knives ' + time(this.fan - this.t) : '';
     if (this.avatar) {
       this.cue('arrow', this.avatar, 5, gold);
-      this.title = 'Avatar · ' + time(60 + this.avatarAt - this.t);
+      this.title = 'Avatar · ' + time(this.t - this.avatarAt);
       this.detail = this.c.target !== this.avatar ? 'Switch to Avatar!' : 'Stack in gold · Spheres ' + time(this.volley - this.t);
       this.danger = this.c.target !== this.avatar || distance(this.player, this.avatar) > 5;
     }
     if (this.barrage - this.t < 10 && !this.bait) this.detail = 'Bait near edge · ' + time(this.barrage - this.t);
     if (this.mark - this.t <= 5) {
-      const safe = this.effigies.every(a => this.blocked(a));
-      this.detail = (safe ? 'Covered · Hold ' : 'Hide in gold! ') + time(this.mark > this.t ? this.mark - this.t : this.mark + 15 - this.t);
+      const safe = eyes.every(a => this.blocked(a));
+      this.detail = (safe ? 'Covered · Hold ' : 'Hide in gold! ') + time(this.mark > this.t ? this.mark - this.t : this.mark + stare - this.t);
       this.danger = !safe;
       for (const a of this.cover) if (!this.avatar || a.x > 0) this.cue('arrow', a, 1.3, gold);
-      for (const a of this.effigies) if (!this.blocked(a)) this.cue('beam', a, 0.09, this.t < this.mark ? gold : danger, this.player);
+      for (const a of eyes) if (!this.blocked(a)) this.cue('beam', a, 0.09, this.t < this.mark ? gold : danger, this.player);
     }
     if (this.blink || this.bait) {
       const center = (this.blink ?? this.bait)!;
       const r = this.blink ? 7 : 4.5;
       this.cue('field', center, r, danger);
       this.title = (this.blink ? 'Fan · ' : 'Barrage · ') + time((this.blink ? this.fan : this.barrage) - this.t);
-      this.danger = distance(this.player, center) <= r;
-      if (this.danger) this.title += ' · Move!';
+      if (distance(this.player, center) <= r) {
+        this.danger = true;
+        this.title += ' · Move!';
+      }
     }
   }
 }

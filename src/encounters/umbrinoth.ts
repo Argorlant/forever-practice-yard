@@ -1,4 +1,5 @@
-// Solo challenge. Reference mechanics and training assumptions in research/umbrinoth.md.
+// Clocks and hits of the 15 ranked kills, see research/umbrinoth.md. Ours: targets,
+// paths, warnings, healing and what the simulated raid does.
 import type { Combat } from '../engine/combat';
 import type { Unit } from '../engine/types';
 import type { Point } from './onyxia';
@@ -15,12 +16,23 @@ type Kind = 'spark' | 'guard' | 'hound';
 type Add = { kind: Kind; unit: Unit; attack: number; blink: number; lane: number; casts: number; destination?: Point };
 type Mark = 'Doom' | 'Chaos';
 type Infernal = Point & { until: number; pulse: number };
-type Rain = Point & { start: number; left: number; tick: number };
+// `clear` is ours: the raid starts on a wave after 10 s and takes this long over it, which
+// lands near the adds' logged lives (60, 56 and 73 s) and leaves some imps to blow up.
 const units = {
-  spark: { name: 'Fel Imp', count: 4, hp: 5250, x: -7 },
-  guard: { name: 'Enraged Felguard', count: 1, hp: 24000, x: -4.25 },
-  hound: { name: 'Felhunter', count: 4, hp: 5600, x: 7 },
+  spark: { name: 'Fel Imp', count: 12, hp: 21525, x: -8, clear: 105 },
+  guard: { name: 'Enraged Felguard', count: 1, hp: 75499, x: -4.25, clear: 56 },
+  hound: { name: 'Felhunter', count: 4, hp: 33283, x: 7, clear: 75 },
 };
+// Medians of the nth cast. His other casts push a slash back from its 18.2 s, so no single gap fits.
+const slashes = [12.1, 38.9, 56.9, 75.3, 103.1, 120.5, 138.7, 164.4, 183.7, 203.1, 229.9, 248.1, 268.1, 291.2, 310.6,
+  330.5, 354.4, 373.8, 393.3, 418.6, 435.6, 456.3, 479.7, 502.8];
+const markTimes = [15.6, 56.1, 100.8, 140.9, 181.7, 228.1, 268.2, 308.4, 354.5, 394.5, 434.8, 480.6];
+/** Every slash did 10,047 before armor and shields, split among those in front. Nine of ten stood there. */
+const slashTotal = 10047;
+/** How long each fifth of his health took: to the portals at 80, 60, 40 and 20 %, then to his death. */
+const fifths = [89, 108.5, 102.1, 96.6, 99.2];
+const nth = (list: number[], i: number, gap: number) =>
+  i < list.length ? list[i] : list[list.length - 1] + (i - list.length + 1) * gap;
 
 export class UmbrinothFight extends PrisonFight {
   readonly adds: Add[] = [];
@@ -28,10 +40,20 @@ export class UmbrinothFight extends PrisonFight {
   private portals: (Point & { until: number })[] = [];
   private nextId = 710;
   private slashNumber = 0;
-  private vulnerable = 0;
+  private slashShift = 0;
   private slashAt = 0;
   private rainAt = 0;
+  private raining = 0;
+  private rainTick = 0;
+  private markIndex = 0;
+  private markShift = 0;
   private markAt = 0;
+  private landing = 0;
+  private assist = 0;
+  private assistAt = 0;
+  protected pool = { name: 'Mark of Chaos', hit: 228, every: 1 };
+  // The tank took 755 a second in the logs, twice any other boss's.
+  protected heals = { damage: 950, tank: 2700, pool: 200 };
   private nextMark: Mark = 'Doom';
   private markEnd = 0;
   private clearTime = 0;
@@ -44,15 +66,20 @@ export class UmbrinothFight extends PrisonFight {
   private flash = 0;
   private feedback = '';
   mark?: Mark;
-  rain?: Rain;
   constructor(c: Combat, role: Role) {
-    super(c, 'umbrinoth', role, enemy(700, 'Umbrinoth', 2260000, 3.35), 'forge');
+    super(c, 'umbrinoth', role, enemy(700, 'Umbrinoth', 2257202, 3.35), 'forge');
     const close = this.tank || role.job === 'doom' || role.job === 'chaos';
     this.startAt = { x: 0, z: close ? -5 : -15 };
   }
   private get stats() { return this.review.legion!; }
   get stack() { return { x: this.boss.x, z: this.boss.z - 5 }; }
-  get assigned() { return this.tank || this.slashNumber % 2 === (this.role.job === 'second' ? 1 : 0); }
+  get assigned() { return this.role.job !== 'second' || this.slashNumber % 2 === 0; }
+  /** The adds are yours to hit, unless your job is to stay on him or it is the last fifth. */
+  get priority() { return this.role.job !== 'boss' && this.phase < 5 && this.adds.length ? this.adds[0].unit : undefined; }
+  protected column(u: Unit) {
+    const add = u === this.boss ? undefined : this.adds.find(a => a.unit === u);
+    return !add ? 0 : add.kind === 'spark' ? 1 : add.kind === 'guard' ? 2 : 3;
+  }
   get inFront() {
     const d = distance(this.boss, this.player);
     return d > 0 && d <= slashRadius && this.boss.z - this.player.z >= d * Math.cos(slashAngle);
@@ -63,16 +90,17 @@ export class UmbrinothFight extends PrisonFight {
   }
   private clearOfRaid(p: Point, r: number) { return this.allies.every(a => distance(a, p) > r); }
   protected setup() {
-    this.review.legion = { marks: 0, cleared: 0, rain: 0, waves: 0, kills: 0, enraged: false };
+    this.review.legion = { marks: 0, cleared: 0, waves: 0, kills: 0, enraged: false };
     Object.assign(this.boss, { x: 0, z: 0, facing: Math.PI });
     this.adds.length = this.infernals.length = this.portals.length = 0;
-    this.mark = this.rain = this.moveTo = undefined;
-    this.slashNumber = this.vulnerable = this.flash = this.markEnd = this.clearTime = this.stunnedUntil = 0;
+    this.mark = this.moveTo = undefined;
+    this.slashNumber = this.slashShift = this.markIndex = this.markShift = this.raining = this.rainTick = 0;
+    this.assist = this.assistAt = this.landing = this.flash = this.markEnd = this.clearTime = this.stunnedUntil = 0;
     this.caveAt = Infinity;
     this.swing = 2;
-    this.slashAt = 10;
-    this.rainAt = 30;
-    this.markAt = 10;
+    this.slashAt = slashes[0];
+    this.rainAt = 30.8;
+    this.markAt = markTimes[0];
     this.nextMark = 'Doom';
     this.deadline = 510;
   }
@@ -81,8 +109,10 @@ export class UmbrinothFight extends PrisonFight {
     if (job === 'doom' || job === 'chaos') {
       this.nextMark = job === 'doom' ? 'Doom' : 'Chaos';
       this.markAt = 0;
+      this.markShift = -markTimes[0];
       this.startMark();
-      this.slashAt = 16;
+      this.slashShift = 4;
+      this.slashAt = slashes[0] + this.slashShift;
     }
     if (job === 'focus' || job === 'wave') {
       const last = job === 'focus';
@@ -93,23 +123,38 @@ export class UmbrinothFight extends PrisonFight {
     }
   }
   private notify(text: string) { this.feedback = text; this.flash = this.t + 2; }
+  /**
+   * Doom and Chaos come together, on two raiders. In the logs Doom took the tank in most kills and Chaos hardly
+   * ever did. Ours: the tank gets every Doom; others are marked every second time, turn about; the two mark
+   * drills give you theirs each time.
+   */
   private startMark() {
-    this.mark = this.nextMark;
-    this.nextMark = this.mark === 'Doom' ? 'Chaos' : 'Doom';
+    const job = this.role.job, drill = job === 'doom' || job === 'chaos';
+    const yours = drill || this.tank || this.markIndex % 2 === 0;
     this.markEnd = this.markAt + 10;
-    this.flameAt = this.markAt + 1;
-    this.markAt += 40;
-    this.clearTime = 0;
-    this.stats.marks++;
+    if (yours) {
+      this.mark = this.tank ? 'Doom' : this.nextMark;
+      if (!drill) this.nextMark = this.nextMark === 'Doom' ? 'Chaos' : 'Doom';
+      this.flameAt = this.markAt + 1;
+      this.clearTime = 0;
+      this.stats.marks++;
+    }
+    // Someone else runs with Chaos: their Infernal lands ten seconds later.
+    this.landing = this.mark === 'Chaos' ? 0 : this.markEnd;
+    this.markAt = nth(markTimes, ++this.markIndex, 40.2) + this.markShift;
   }
   private marks(dt: number) {
     if (this.t >= this.markAt) this.startMark();
+    if (this.landing && this.t >= this.landing) this.land();
     if (!this.mark) return;
     if (this.mark === 'Doom') {
-      this.clearTime = this.clearOfRaid(this.player, 3 * yd) ? this.clearTime + dt : 0;
-      if (this.clearTime >= 1 && this.t <= this.markEnd) {
+      // Dispelled 3 s in at the median, and the dispel itself hits. Ours: the raid steps away from a marked
+      // tank; for anyone else the healer waits until you are clear of the others.
+      this.clearTime = this.tank || this.clearOfRaid(this.player, 3 * yd) ? this.clearTime + dt : 0;
+      if (this.clearTime >= 1 && this.t >= this.markEnd - 7.2 && this.t <= this.markEnd) {
         this.stats.cleared++;
         this.mark = undefined;
+        this.hurt(1817, 'Mark of Doom');
         this.onImpact(this.player, 3 * yd, green);
         this.notify('Doom dispelled');
       } else if (this.t >= this.markEnd) {
@@ -127,12 +172,18 @@ export class UmbrinothFight extends PrisonFight {
         this.notify(safe ? 'Infernal clear · Move out' : 'Infernal too close!');
         this.infernals.push({ ...spot(this.player), until: this.t + 55, pulse: this.t + 3 });
         this.mark = undefined;
-        if (!safe || this.pools.some(p => distance(this.stack, p) <= p.r + 1)) {
-          this.moveTo = { x: this.boss.x >= 0 ? -12 : 12, z: -5 };
-        }
+        if (!safe || this.pools.some(p => distance(this.stack, p) <= p.r + 1)) this.moveOn();
       }
     }
   }
+  /** A raider's Infernal: every other one lands beside the group, which moves. The logs moved him four or five times. */
+  private land() {
+    const near = this.markIndex % 2 === 0, side = this.boss.x >= 0 ? 1 : -1;
+    this.infernals.push({ x: near ? this.boss.x + side * 7 : -side * 24, z: near ? -8 : 20, until: this.landing + 55, pulse: this.landing + 6 });
+    this.landing = 0;
+    if (near) this.moveOn();
+  }
+  private moveOn() { this.moveTo = { x: this.boss.x >= 0 ? -12 : 12, z: -5 }; }
   private relocate(dt: number) {
     const p = this.moveTo;
     if (!p || (this.tank && distance(this.player, p) > 6)) return;
@@ -143,33 +194,29 @@ export class UmbrinothFight extends PrisonFight {
   private slash() {
     const covered = this.inFront;
     const correct = covered === this.assigned;
-    this.review.attempts++;
-    if (correct) this.review.good++;
-    if (covered) {
-      this.hurt(8435 / 5 * (this.t < this.vulnerable ? 1.5 : 1), 'Infernal Slash');
-      this.vulnerable = this.t + 20;
-    } else if (this.assigned) {
-      // A missed assignment strains the raid. A tank away from the group takes an unshared hit.
-      this.hurt(this.tank ? 8435 : 2800, 'Unshared Slash');
-    }
-    this.onImpact(this.stack, 5, correct ? green : red);
-    this.notify(correct ? 'Slash handled' : covered ? 'Wrong soak group!' : 'Missed your soak!');
-    this.slashNumber++;
-    this.slashAt += 19.8;
+    const team = this.role.job === 'second' ? 5 : 9;
+    // Carrying a mark away from the group is the right call: that slash does not count.
+    const away = !!this.mark && !this.tank && !covered;
+    if (!away) this.review.attempts++;
+    if (correct && !away) this.review.good++;
+    if (covered) this.hurt(slashTotal / team, 'Infernal Slash');
+    // Ours: a missed share strains the raid. A tank away from the group takes it alone.
+    else if (this.assigned && !away) this.hurt(this.tank ? slashTotal : 2800, 'Unshared Slash');
+    this.onImpact(this.stack, 5, correct || away ? green : red);
+    if (!away) this.notify(correct ? 'Slash handled' : covered ? 'Wrong soak group!' : 'Missed your soak!');
+    this.slashAt = nth(slashes, ++this.slashNumber, 20.7) + this.slashShift;
   }
   private weather() {
-    if (!this.rain && this.t >= this.rainAt - 3) {
-      this.rain = { ...spot(this.player), start: this.rainAt, tick: this.rainAt, left: 12 };
-      this.rainAt += 30;
+    // All ten took all twelve ticks in every kill: there is nowhere to go, only a defensive to press.
+    if (this.t >= this.rainAt) {
+      this.raining = 12;
+      this.rainTick = this.rainAt;
+      this.rainAt += 31.6;
     }
-    const r = this.rain;
-    if (r && this.t >= r.tick) {
-      if (distance(this.player, r) <= 6) {
-        this.stats.rain++;
-        this.hurt(422, 'Rain of Chaos');
-      }
-      r.tick += 0.5;
-      if (!--r.left) this.rain = undefined;
+    if (this.raining && this.t >= this.rainTick) {
+      this.hurt(334, 'Rain of Chaos');
+      this.rainTick += 0.5;
+      this.raining--;
     }
     for (let i = this.infernals.length - 1; i >= 0; i--) {
       const a = this.infernals[i];
@@ -177,7 +224,7 @@ export class UmbrinothFight extends PrisonFight {
       else if (this.t >= a.pulse) {
         a.pulse += 3;
         this.onImpact(a, 10 * yd, orange);
-        if (distance(this.player, a) <= 10 * yd) this.hurt(1718, 'Hellfire');
+        if (distance(this.player, a) <= 10 * yd) this.hurt(1595, 'Hellfire');
       }
     }
   }
@@ -185,14 +232,18 @@ export class UmbrinothFight extends PrisonFight {
     const spec = units[kind];
     const center = { x: this.boss.x + spec.x, z: kind === 'guard' ? -6 : 1.5 };
     this.portals.push({ ...center, until: this.t + 6 });
+    this.assist = Math.max(this.assist, spec.count * spec.hp / spec.clear);
+    this.assistAt = this.t + 10;
     for (let i = 0; i < spec.count; i++) {
       const u = enemy(this.nextId++, spec.name, spec.hp, kind === 'guard' ? 1.5 : 0.9);
       u.level = 61;
       u.armor = 1950;
-      u.x = center.x + (i - (spec.count - 1) / 2) * 2.15;
-      u.z = kind === 'guard' ? -7.6 : -2 - 2.2 * (i % 2);
+      const row = kind === 'spark' ? Math.floor(i / 4) : i % 2;
+      const across = kind === 'spark' ? i % 4 - 1.5 : i - (spec.count - 1) / 2;
+      u.x = center.x + across * 2.15;
+      u.z = kind === 'guard' ? -7.6 : -2 - 2.2 * row;
       this.add(u, kind);
-      this.adds.push({ kind, unit: u, lane: i, casts: 0, attack: this.t + 2 + i * 0.45, blink: this.t + 8 + 4 * i });
+      this.adds.push({ kind, unit: u, lane: i, casts: 0, attack: this.t + 7 + i * 0.2, blink: this.t + 38 + 4 * (spec.count - 1 - i) });
     }
   }
   private openWave() {
@@ -201,7 +252,7 @@ export class UmbrinothFight extends PrisonFight {
     if (level === 80 || level === 20) this.summon('spark');
     if (level === 60 || level === 20) this.summon('guard');
     if (level === 40 || level === 20) this.summon('hound');
-    if (level === 20) this.caveAt = this.t + 20;
+    if (level === 20) this.caveAt = this.t + 28.2;
     this.phase++;
     this.notify('Nether Tear · ' + level + '%');
   }
@@ -212,27 +263,30 @@ export class UmbrinothFight extends PrisonFight {
       const u = a.unit;
       if (u.health <= 0) continue;
       if (a.kind === 'spark') {
-        // Two imps blink at the trainee, two at simulated raiders on the flanks.
+        // Left alive too long they blink and blow up. Every other one picks you, the rest raiders on the flanks.
         if (!a.destination && this.t >= a.blink - 3)
-          a.destination = a.lane % 2 ? { x: this.boss.x + (a.lane - 2) * 14, z: 3 } : spot(this.player);
+          a.destination = a.lane % 2 ? { x: this.boss.x + (a.lane % 4 - 2) * 14, z: 3 } : spot(this.player);
         if (a.destination && this.t >= a.blink) {
           Object.assign(u, a.destination);
           this.onImpact(u, 10 * yd, red);
-          if (distance(this.player, u) <= 10 * yd) this.hurt(2650, 'Phase Explosion');
+          if (distance(this.player, u) <= 10 * yd) this.hurt(2178, 'Phase Explosion');
           a.destination = undefined;
-          a.blink += 25;
+          a.blink += 60;
         }
       }
       if (this.t < a.attack) continue;
       if (a.kind === 'guard') {
-        a.attack += 3;
-        u.health = Math.min(u.maxHealth, u.health + 215);
-        this.hurt(this.tank ? 650 : 310, 'Leeching Strike', true);
+        // He was kept off everyone: 27 blows in the 15 kills. Ours: one each 25 s for the tank who holds him.
+        a.attack += 25;
+        if (this.tank) this.hurt(2784, 'Strike', true);
+      } else if (a.kind === 'hound') {
+        a.attack += 2;
+        if (this.tank) this.hurt(32, 'Felhunter', true);
       } else {
-        a.attack += a.kind === 'hound' ? 4 : 2.5;
-        if (a.kind === 'hound') this.hurt(105, 'Felhunter', true);
-        else if ((a.casts++ + a.lane) % 2 === 0) this.hurt(234, 'Fel Blast');
-        else this.onImpact(this.allies[a.lane % 3], 1.4, orange);
+        // Two and a half seconds an imp, over the seven or eight they pick from.
+        a.attack += 2.5;
+        if ((a.casts++ + a.lane) % 8 === 0) this.hurt(171, 'Fel Blast');
+        else if (a.lane % 4 === 0) this.onImpact(this.allies[a.lane % 3], 1.4, orange);
       }
     }
     for (let i = this.adds.length - 1; i >= 0; i--) {
@@ -241,9 +295,9 @@ export class UmbrinothFight extends PrisonFight {
       this.adds.splice(i, 1);
       this.stats.kills++;
     }
-    const assist = this.adds.length && this.phase < 5 ? 520 : 0;
-    if (assist) this.c.damageUnit(this.adds[0].unit, dt * assist);
-    this.c.damageUnit(this.boss, dt * ((this.tank ? 4450 : 4250) - assist));
+    // Their cleave comes on top: his health sets the clock, a fifth at a time.
+    if (this.adds.length && this.t >= this.assistAt) this.c.damageUnit(this.adds[0].unit, dt * this.assist);
+    this.c.damageUnit(this.boss, dt * this.boss.maxHealth / 5 / fifths[Math.min(this.phase, 5) - 1]);
   }
   protected tick(dt: number) {
     if (this.stunnedUntil && this.t >= this.stunnedUntil) {
@@ -264,9 +318,10 @@ export class UmbrinothFight extends PrisonFight {
     this.weather();
     this.reinforcements(dt);
     if (this.t >= this.swing) {
-      const speed = (this.phase === 5 ? 1.15 : 1) * (this.stats.enraged ? 2.5 : 1);
+      // Might of the Legion: 2 s swings became 1.7 s.
+      const speed = (this.phase === 5 ? 1.18 : 1) * (this.stats.enraged ? 2.5 : 1);
       this.swing = this.t + this.c.enemySwingTime(this.boss) / speed;
-      if (this.tank) this.c.enemySwingAtPlayer(this.boss, this.stats.enraged ? 1920 : 1420);
+      if (this.tank && distance(this.player, this.boss) <= 8) this.c.enemySwingAtPlayer(this.boss, 4874);
       else if (this.stats.enraged) this.hurt(1100, 'Berserk');
     }
   }
@@ -281,16 +336,11 @@ export class UmbrinothFight extends PrisonFight {
     const label = this.stats.enraged ? 'BERSERK' : 'Berserk ' + remaining;
     this.title = this.phase === 5 ? 'Burn boss · ' + label : 'Slash ' + seconds(left) + ' · ' + label;
     this.detail = this.t < this.flash ? this.feedback : this.phase === 5 ? 'Ignore adds' :
-      this.adds.length ? 'Focus ' + this.adds[0].unit.name : 'Marks ' + seconds(this.markAt - this.t);
-    if (this.adds.length && this.phase < 5) this.cue('arrow', this.adds[0].unit, 1.4, gold);
-    if (this.rain) {
-      const r = this.rain;
-      this.cue('rain', r, 6, orange);
-      if (distance(this.player, r) <= 6) {
-        this.danger = true;
-        this.detail = this.t < r.start ? 'Leave orange · ' + seconds(r.start - this.t) : 'Leave the rain!';
-      }
-    }
+      this.priority ? 'Adds up · ' + this.priority.name : 'Marks ' + seconds(this.markAt - this.t);
+    if (this.priority) this.cue('arrow', this.priority, 1.4, gold);
+    if (this.raining) this.cue('rain', this.player, 6, orange);
+    if (this.raining || this.rainAt - this.t <= 3)
+      this.detail = this.raining ? 'Rain of Chaos · Hits everyone' : 'Rain of Chaos ' + seconds(this.rainAt - this.t) + ' · Defensive';
     if (this.adds.some(a => a.destination && distance(a.destination, this.player) <= 10 * yd)) {
       this.danger = true;
       this.detail = 'Leave red · Phase Explosion!';
@@ -299,7 +349,7 @@ export class UmbrinothFight extends PrisonFight {
       this.detail = 'Leave Hellfire!';
       this.danger = true;
     }
-    if (left <= 6 || !this.phase) {
+    if ((left <= 6 || !this.phase) && (this.tank || !this.mark)) {
       this.cue('slash', this.boss, slashRadius, this.assigned ? gold : red);
       if (this.assigned) this.cue('arrow', this.stack, 2.35, gold);
       this.title = (this.assigned ? 'Share in gold · ' : 'Avoid front · ') + seconds(left);
@@ -311,11 +361,11 @@ export class UmbrinothFight extends PrisonFight {
     }
     if (this.mark) {
       const r = (this.mark === 'Chaos' ? 10 : 3) * yd;
-      const clear = this.clearOfRaid(this.player, r);
+      const clear = this.tank || this.clearOfRaid(this.player, r);
       this.cue('ring', this.player, r, clear ? green : red);
       this.title = this.mark + ' · ' + seconds(this.markEnd - this.t);
       this.detail = this.mark === 'Chaos' ? 'Keep moving · Drop away from blue' :
-        clear ? 'Hold for dispel' : 'Leave allies by 3 yd!';
+        this.tank ? 'Hold him · The dispel hits you' : clear ? 'Hold for dispel' : 'Leave allies by 3 yd!';
       this.danger = !clear;
     }
     if (this.caveAt - this.t <= 4 || this.stunnedUntil) {

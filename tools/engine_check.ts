@@ -3393,12 +3393,11 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   for (const job of ['focus', 'second', 'tank'] as const) {
     const { c, f, step } = prisonRun('dellynar', job);
     if (!(f instanceof OrbFight)) throw Error();
-    step(job === 'focus' ? 26 : 42, () => Object.assign(c.player, f.mine ? f.spot : { x: 5, z: 3 }));
+    // Logged orbs: 22.9 and 44.8, then a sweep at 47.4.
+    step(job === 'focus' ? 27.2 : 46.6, () => Object.assign(c.player, f.mine ? f.spot : { x: 5, z: 3 }));
     check(f.review.attempts === 2 && f.review.good === 2, job + ' orb alternation');
-    step(job === 'focus' ? 23 : 7);
-    check(f.review.misses === 1 && f.pools.length > 0 && f.boss.x === 12, 'advance impact');
-    f.boss.health = 1;
-    step(1);
+    f.boss.health = 0.1 * f.boss.maxHealth;
+    step(0.1);
     check(c.cocooned && !f.over && !c.use('sinisterStrike'), 'Time Stop');
     step(12);
     check(!c.cocooned && f.review.won, 'portal victory');
@@ -3406,13 +3405,34 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(!c.cocooned && !f.pools.length && !f.phase, 'reset after portal');
   }
   {
-    const { c, f, step } = prisonRun('dellynar', 'focus');
+    // The sweep: four rows 21.8 yd apart at 0, 5.2, 7.7 and 10.3 s, which stop one row past the middle.
+    const { c, f, step } = prisonRun('dellynar', 'damage');
+    if (!(f instanceof OrbFight)) throw Error();
+    const rows: { t: number; z: number; x: number }[] = [];
+    f.onImpact = (p, _r, color) => { if (color === 0xbe55ff) rows.push({ t: f.t, x: p.x, z: p.z }); };
+    const between = { x: 10.9 * 0.9144, z: 10.9 * 0.9144 };
+    step(58, () => Object.assign(c.player, between));
+    const at = [...new Set(rows.map(p => Math.round(p.t * 10) / 10))];
+    check(rows.length === 20 && at.join() === '47.4,52.6,55.1,57.7', 'sweep clock ' + at.join());
+    check(Math.abs(f.boss.z - 21.8 * 0.9144) < 0.01 && f.boss.x === 0, 'he ends one row past the middle');
+    check(f.review.misses === 0, 'the gaps between lanes are safe');
+    step(2, () => Object.assign(c.player, { x: f.boss.x, z: f.boss.z }));
+    check(f.review.ground > 0, 'Overflowing Mana');
+    step(50, () => Object.assign(c.player, f.blast[0] ?? between));
+    check(f.review.misses === 1, 'a lane hits');
+  }
+  {
+    const { c, f, step } = prisonRun('dellynar', 'focus', false);
     if (!(f instanceof OrbFight)) throw Error();
     step(6);
     check(!f.review.good && !f.vulnerableUntil, 'missed orb');
-    Object.assign(c.player, f.spot);
-    step(20);
-    check(!f.review.good && f.vulnerableUntil > f.t, 'wrong soak');
+    f.reset();
+    f.pull();
+    step(30, () => Object.assign(c.player, f.spot));
+    check(f.over && f.review.cause.startsWith('Arcane'), 'two orbs in a row kill: ' + f.review.cause);
+    const idle = prisonRun('dellynar', 'damage');
+    idle.step(300);
+    check(Math.abs(idle.f.t - 227.7) < 1, "Del'lynar's pace " + idle.f.t);
   }
   {
     const { f, step, c } = prisonRun('sonya', 'cover', false);
@@ -3422,13 +3442,31 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
       Object.assign(c.player, point);
       check(f.effigies.every(a => f.blocked(a)), 'both pillars provide cover');
     }
-    step(19.2);
+    step(14.1);
     check(f.review.good === 1 && !f.over, 'survive mark');
   }
   {
     const { f, step } = prisonRun('sonya', 'cover', false);
     step(20);
     check(f.over && f.review.cause === 'Mark of the Raven', 'beam wipe');
+  }
+  {
+    // Her round: gone at 45.2 for 22 s, and nothing you do reaches her.
+    const { c, f, step } = prisonRun('sonya', 'damage');
+    if (!(f instanceof RavenFight)) throw Error();
+    step(45.1);
+    check(!f.inShadows && c.target === f.boss, 'in the open');
+    step(0.3);
+    check(f.inShadows && c.target === null && !c.targets.length && !c.use('sinisterStrike'), 'Enveloping Shadows');
+    const hp = f.boss.health;
+    step(20);
+    check(hp - f.boss.health < 0.02 * f.boss.maxHealth && f.pools.length === 3, 'three barrages, hardly a scratch');
+    step(2);
+    check(!f.inShadows && c.target === f.boss && c.targets.length === 1, 'back in the open');
+    const idle = prisonRun('sonya', 'damage');
+    const seen: number[] = [];
+    idle.step(340, g => { if ((g as RavenFight).avatar && !seen.length) seen.push(g.t); });
+    check(Math.abs(seen[0] - 201.4) < 0.5 && Math.abs(idle.f.t - 304.2) < 1, 'Avatar and pace ' + seen[0] + ' ' + idle.f.t);
   }
   {
     const { c, f, step, hit } = prisonRun('sonya', 'focus');
@@ -3445,11 +3483,11 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     check(f.review.won, 'finish Sonya');
   }
   {
-    const { c, f, step } = prisonRun('sonya', 'tank');
-    step(16);
-    check(c.player.z < -9 && c.moveSpeed() < 1, 'tank kick and slow');
-    step(46);
-    check(f.pools.length === 3 && f.review.misses >= 1, 'barrage sequence');
+    const { c, step } = prisonRun('sonya', 'tank');
+    step(16.3);
+    check(c.player.z < -9, 'tank kick');
+    step(1.3);
+    check(c.moveSpeed() < 1, 'Shadow Strike 1.2 s later');
   }
   for (const job of ['tank', 'damage'] as const) for (const id of ['ravus', 'dellynar', 'sonya'] as const) {
     const { c, f, step } = prisonRun(id, job, false);
@@ -3458,12 +3496,13 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
         Object.assign(c.player, { x: -15, z: f.t % 30.4 >= 19 && f.t % 30.4 < 22.1 ? -22 : -6 });
         c.damageUnit([...f.charmed.keys()][0] ?? f.boss, 40);
       } else if (f instanceof OrbFight) {
-        Object.assign(c.player, f.blast.length ? { x: 0, z: -16 } : f.mine ? f.spot : { x: f.boss.x + 4, z: 4 });
+        Object.assign(c.player, f.blast.length ? { x: 10.9 * 0.9144, z: 10.9 * 0.9144 } : f.mine ? f.spot : { x: f.boss.x + 4, z: f.boss.z - 3 });
         c.damageUnit(f.boss, 30);
       } else {
-        const hide = f.t >= 70 && (f.t - 70) % 30 < 20;
+        const hide = f.cues.some(q => q.sign === 'arrow' && q.r === 1.3);
         const dodge = f.cues.find(q => q.sign === 'field' && q.color === 0xff4b40);
-        const goal = hide ? f.cover[1] : f.avatar ? { x: 5, z: -11 } : { x: -3, z: -4 };
+        const k = f.pools.length;
+        const goal = hide ? f.cover[1] : f.inShadows ? { x: -30 + 6 * k, z: 20 } : f.avatar ? { x: 5, z: -11 } : { x: -3, z: -4 };
         Object.assign(c.player, dodge && Math.hypot(goal.x - dodge.x, goal.z - dodge.z) < dodge.r ?
           f.cover[0] : goal);
         c.damageUnit(f.avatar ?? f.boss, job === 'tank' ? 14 : 37);
@@ -3471,7 +3510,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     });
     check(f.review.won, id + ' ' + job + ' full run at ' + f.t + ' ' + f.review.cause);
   }
-  console.log('Prison: linked HP, rescue, drops, orb rotations, Time Stop, cover, shield, kick, wipes, resets and full runs tested.');
+  console.log('Prison: linked HP, rescue, drops, orb teams, the four-row sweep, Time Stop, shadows, cover, shield, kick, wipes, resets and full runs tested.');
 }
 
 {
@@ -3505,7 +3544,9 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   {
     const { c, f, step } = challenge('doom', false);
     c.player.x = 6;
-    step(1.2);
+    step(2.6);
+    check(f.mark === 'Doom', 'the dispel takes three seconds');
+    step(0.4);
     check(!f.mark && f.review.legion?.cleared === 1, 'isolated Doom dispel');
     f.reset();
     check(!f.review.legion?.marks && c.targets.length === 1, 'mark reset');
@@ -3522,39 +3563,46 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     step(14);
     check(f.review.ground > 0 && f.infernals[0].pulse > f.t, 'fire and infernal pulse');
     step(23);
-    check(f.pools.length === 0, 'fire expires');
+    check(f.pools.every(p => (p.starts ?? 0) > 40), 'fire expires');
     f.reset();
     check(!f.infernals.length && !f.pools.length, 'infernal reset');
   }
-  for (const job of ['damage', 'second', 'tank']) {
+  for (const job of ['damage', 'boss', 'second', 'tank']) {
     const { c, f, step } = challenge(job);
-    step(10.1, () => Object.assign(c.player, f.assigned ? f.stack : { x: 6, z: 1 }));
-    check(f.review.good === 1 && f.assigned === (job !== 'damage'), 'first slash and rotation ' + job);
-    c.player.x = 10;
-    step(15);
-    Object.assign(c.player, f.assigned ? f.stack : { x: 6, z: 1 });
-    step(5);
-    check(f.review.good === 2, 'second slash ' + job);
-    step(6);
-    check(f.review.legion?.rain === 12, 'twelve half-second rain hits ' + job);
+    // Everyone shares every slash, except in the drill with two teams.
+    step(12.2, () => Object.assign(c.player, f.stack));
+    check(f.review.good === 1 && f.assigned === (job !== 'second'), 'first slash ' + job);
+    let hits = 0;
+    const hurt = c.hurtPlayer.bind(c);
+    c.hurtPlayer = (n, source, kind) => { if (source === 'Rain of Chaos') hits++; return hurt(n, source, kind); };
+    step(25, () => { c.player.x = 25; });
+    check(hits === 12, 'nobody walks out of the rain ' + job + ' ' + hits);
+  }
+  {
+    const usual = (spec: string, build?: string) => prisonJobs('umbrinoth').defaultFor(spec, build, false).job;
+    check(usual('rogue', 'hemo-gs') === 'boss' && usual('mage-arcane') === 'damage', 'who leaves the adds');
+    const idle = challenge('damage');
+    const waves: number[] = [];
+    idle.step(520, () => { if ((idle.f.review.legion?.waves ?? 0) > waves.length) waves.push(Math.round(idle.f.t)); });
+    check(waves.join() === '89,198,300,396' && Math.abs(idle.f.t - 495.4) < 1, 'portal clock ' + waves.join() + ' end ' + idle.f.t);
   }
   {
     const { c, f, step } = challenge('wave');
-    check(f.adds.length === 4 && f.adds.every(a => a.kind === 'spark'), 'imp portal');
+    check(f.adds.length === 12 && f.adds.every(a => a.kind === 'spark'), 'imp portal');
     c.target = f.adds[0].unit;
     c.damageUnit(c.target, 50000);
     step(0.1);
-    check(c.target === f.boss && c.targets.length === 4, 'dead add targeting');
-    step(16.1);
+    check(c.target === f.boss && c.targets.length === 12, 'dead add targeting');
+    step(42.2);
     check(f.adds.some(a => a.unit.z === c.player.z), 'imp blink');
-    for (const [hp, kind, count] of [[60, 'guard', 1], [40, 'hound', 4], [20, 'all', 9]] as const) {
-      for (const a of f.adds) c.damageUnit(a.unit, 50000);
+    for (const [hp, kind, count] of [[60, 'guard', 1], [40, 'hound', 4], [20, 'all', 17]] as const) {
+      for (const a of f.adds) c.damageUnit(a.unit, a.unit.maxHealth);
       f.boss.health = f.boss.maxHealth * hp / 100;
       step(0.15);
       check(f.adds.length === count && (kind === 'all' || f.adds.every(a => a.kind === kind)), kind + ' portal');
     }
     check(f.review.legion?.waves === 4, 'one wave per threshold');
-    step(20.1);
+    step(28.3);
     check(c.cocooned && !c.use('sinisterStrike'), 'Cave In');
     step(2.2);
     check(!c.cocooned, 'stun expires');
@@ -3563,9 +3611,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
   }
   {
     const { c, f, step } = challenge('focus');
-    check(f.boss.health === 452000 && f.adds.length === 9, 'last 20% entry');
-    step(101);
-    check(f.review.legion?.enraged === true && f.boss.health > 0, 'Berserk threshold');
+    check(Math.abs(f.boss.health - 0.2 * 2257202) < 1 && f.adds.length === 17, 'last 20% entry');
     c.player.health = 0;
     step(1);
     check(f.over && !f.review.won, 'end on death');
@@ -3576,9 +3622,9 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     step(530, () => {
       let point = { x: f.boss.x - 5, z: 1 };
       if (f.mark === 'Chaos') point = { x: 7 + (f.t - 50) % 80 * 2.5, z: -13 };
+      else if (job === 'tank') point = f.cues.filter(q => q.sign === 'arrow' && q.r === 2.35).pop() ?? f.stack;
       else if (f.mark === 'Doom') point = { x: f.boss.x + 6, z: 1 };
       else if (f.cues.some(q => q.sign === 'slash') && f.assigned) point = f.stack;
-      else if (f.rain && Math.hypot(point.x - f.rain.x, point.z - f.rain.z) <= 6) point = { x: f.boss.x + 6, z: 1 };
       if (!f.mark && f.adds.some(a => a.destination && Math.hypot(a.destination.x - point.x, a.destination.z - point.z) < 9.2) &&
         !f.cues.some(q => q.sign === 'slash')) point = { x: 1, z: 14 };
       Object.assign(c.player, point);
@@ -3587,7 +3633,7 @@ console.log(`Spellbook: ${SPECS.length} specs, ${pressed} abilities pressed, ${[
     });
     check(f.review.won && f.review.legion?.waves === 4, job + ' full run at ' + f.t + ' ' + f.review.cause);
   }
-  console.log('Umbrinoth: slash teams, both marks, portals, Cave In, rain, Berserk, reset and full runs tested.');
+  console.log('Umbrinoth: shared slashes, two teams, both marks, portals, Cave In, rain, reset and full runs tested.');
 }
 
 if (failures.length) {

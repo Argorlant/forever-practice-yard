@@ -969,8 +969,7 @@ combat.on('damage', (hit) => {
   fight?.noteDamage(hit);
   const d = dummyOf(hit.target);
   if (!d) return;
-  if (!deepsDrill() || hit.amount <= 0) floaters.damage(hit, d.headPosition);
-  else if (hit.outcome === 'crit') floaters.note('Crit', d.headPosition, 'ft-crit');
+  floaters.damage(hit, d.headPosition);
   if (!hit.periodic && hit.amount > 0 && hit.school === 'physical') {
     d.hit(playerPos(), hit.outcome === 'crit' ? 1.6 : hit.white ? 0.6 : 1);
   }
@@ -1066,11 +1065,6 @@ combat.on('death', (u) => {
   if (d) floaters.note('Defeated!', d.headPosition, 'ft-buff');
 });
 
-// Keep hit feedback in the eight drills without printing damage amounts.
-function deepsDrill() {
-  return fight instanceof DeepsFight || fight instanceof TrialFight || fight instanceof PrisonFight;
-}
-
 // The attacking dummy: its swing, your avoidance and the damage you take.
 combat.on('incoming', (i) => {
   dummyOf(i.attacker)?.attack();
@@ -1078,11 +1072,6 @@ combat.on('incoming', (i) => {
   if (i.outcome === 'miss' || i.outcome === 'dodge' || i.outcome === 'parry') {
     floaters.note({ miss: UI.miss, dodge: UI.dodge, parry: UI.parry }[i.outcome], above, 'ft-avoid');
     if (i.outcome !== 'miss') avatar().play('block');
-    return;
-  }
-  if (deepsDrill()) {
-    if (i.outcome === 'block') floaters.note(UI.block, above, 'ft-avoid');
-    avatar().play(i.outcome === 'block' ? 'block' : 'hitReact');
     return;
   }
   const label = i.outcome === 'block' ? `${fmt(i.amount)} (${fmt(i.blocked)} ${UI.block.toLowerCase()})`

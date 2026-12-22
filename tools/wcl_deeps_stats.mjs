@@ -146,6 +146,118 @@ function measure(id, fights, boss) {
 }
 
 function details(id, f, done, add) {
+  if (id === 'dellynar') {
+    const turns = [];
+    for (const c of done('Arcane Orb')) {
+      const hits = f.hits.filter(h => h.name === c.name && h.t >= c.t - .1 && h.t < c.t + 7);
+      const soaks = hits.filter(h => h.spell === 1295764);
+      const eruption = hits.filter(h => h.spell === 1297881 && landed(h));
+      const team = new Set(soaks.map(h => h.onId));
+      if (!team.size) continue;
+      turns.push(team);
+      add('Soakers per orb', team.size);
+      add('Intercept', ...soaks.filter(landed).map(h => h.amount));
+      add('Intercept raw', ...soaks.filter(landed).map(h => h.raw));
+      add('Eruption delay', eruption[0]?.t - c.t);
+      add('Eruption with ' + team.size, ...eruption.map(h => h.amount));
+      add('Eruption raw with ' + team.size, ...eruption.map(h => h.raw));
+    }
+    const common = (a, b) => [...a].filter(x => b.has(x)).length;
+    add('No adjacent repeat count', Number(turns.every((team, i) => i === 0 || !common(team, turns[i - 1]))));
+    for (let i = 2; i < turns.length; i++) add('Returning two orbs later', common(turns[i], turns[i - 2]));
+    for (const name of ['Arcane Cascade', 'Runic Tempest', 'Overflowing Mana']) {
+      for (const hits of groups(f.hits.filter(h => h.name === name), h => h.onId).values())
+        add(name + ' short interval', ...gaps(hits).filter(g => g > 0 && g < 4));
+    }
+    const groupsOfFour = bursts(done('Inexorable Advance'));
+    for (let i = 0; i < groupsOfFour.length; i++) {
+      add('Advance +' + i % 4, groupsOfFour[i].t - groupsOfFour[i - i % 4].t);
+    }
+    // Where the five stand, in yards, for the three rows cast by all of them. The first is mixed with the call.
+    for (let i = 1; i < groupsOfFour.length; i++) {
+      if (i % 4 === 0) continue;
+      const row = k => done('Inexorable Advance').filter(c => c.x && c.t >= groupsOfFour[k].t && c.t <= groupsOfFour[k].end);
+      const mid = l => [l.reduce((n, c) => n + c.x, 0) / l.length / 100, l.reduce((n, c) => n + c.y, 0) / l.length / 100];
+      const here = row(i);
+      add('Images and boss in a row', here.length);
+      if (i % 4 > 1) {
+        const [a, b] = [mid(row(i - 1)), mid(here)];
+        const alongX = Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]);
+        add('Yards between rows', Math.abs(alongX ? a[0] - b[0] : a[1] - b[1]));
+        const line = here.map(c => (alongX ? c.y : c.x) / 100).sort((x, y) => x - y);
+        add('Yards between lanes', ...line.slice(1).map((v, k) => v - line[k]));
+      }
+    }
+    const freeze = done('Time Stop')[0].t, max = f.casts.find(c => c.by === f.name && c.maxHp).maxHp;
+    add('Time Stop at current HP', freeze * current[ids.indexOf(id)] / max);
+    // A second orb within 30 s. The raw amount hides it: only what landed shows the sixfold.
+    for (const list of groups(f.hits.filter(h => h.spell === 1295764), h => h.onId).values())
+      list.forEach((h, i) => { if (i && landed(h) && h.t - list[i - 1].t > 3 && h.t - list[i - 1].t < 30) add('Second orb within 30 s', h.amount); });
+    const blasts = done('Inexorable Advance');
+    for (const h of f.hits.filter(h => h.name === 'Overflowing Mana')) add('Mana after a blast', h.t - blasts.findLast(c => c.t <= h.t)?.t);
+  }
+  if (id === 'sonya') {
+    const born = done('Avatar of Vengeance')[0].t, calls = done('Enveloping Shadows'), beams = done('Mark of the Raven').filter(c => c.by === 'Environment');
+    const sets = { 'Shadow Barrage': done('Shadow Barrage'), 'Mark (3 s before the beams)': bursts(beams), 'Forceful Kick': done('Forceful Kick'), 'Fan of Knives': done('Fan of Knives') };
+    calls.forEach((call, k) => {
+      add('Enveloping Shadows #' + (k + 1), call.t);
+      const until = Math.min(calls[k + 1]?.t ?? born, born);
+      for (const [name, list] of Object.entries(sets))
+        list.filter(c => c.t > call.t && c.t < until).slice(0, 3).forEach((c, i) => add('Shadows to ' + name + ' #' + (i + 1), c.t - call.t));
+      // Untouchable: her health hardly moves until she is back.
+      const third = done('Shadow Barrage').filter(c => c.t > call.t)[2];
+      if (third?.hp !== undefined && call.hp !== undefined) add('HP % lost in the shadows (19 s)', call.hp - third.hp);
+      add('Her swings in the shadows count', f.hits.filter(h => h.name === 'Melee' && h.by === f.name && h.t > call.t && h.t < call.t + 19).length);
+    });
+    add('Shadows round', ...gaps(calls));
+    for (const [name, list] of Object.entries(sets)) {
+      const later = list.filter(c => c.t > born);
+      if (!later.length) continue;
+      add('Avatar to ' + name, later[0].t - born);
+      add(name + ' again after the Avatar', ...gaps(later));
+    }
+    for (const b of bursts(beams)) {
+      const seen = f.auras.filter(a => a.name === 'Mark of the Raven' && a.t > b.t && a.t < b.t + 22).map(a => a.t - b.t);
+      if (seen.length) { add('Beams open after', Math.min(...seen)); add('Beams last seen', Math.max(...seen)); }
+    }
+    const dead = done('Assimilate')[0].t;
+    add('Avatar life', dead - born);
+    add('Avatar dead to the end', f.duration - dead);
+    for (let k = 0; k < 11; k++) add('Spheres from ' + k * 5 + ' s', done('Shadow Sphere').filter(c => c.t >= born + k * 5 && c.t < born + k * 5 + 5).length);
+    const dark = f.hits.filter(h => h.name === 'Deepening Shadows');
+    add('Deepening Shadows after the call', dark[0].t - calls[0].t);
+  }
+  if (id === 'umbrinoth') {
+    const name = f.name, tears = bursts(done('Nether Tear'));
+    tears.forEach((b, i) => add('Portal ' + (i + 1), b.t));
+    add('Last fifth', f.duration - tears[3]?.t);
+    add('Might to Cave In', done('Cave In')[0].t - done('Might of the Legion')[0].t);
+    for (const b of bursts(f.hits.filter(h => h.name === 'Infernal Slash'))) {
+      const l = f.hits.filter(h => h.name === 'Infernal Slash' && h.t >= b.t && h.t <= b.end);
+      add('Players on a slash', new Set(l.map(h => h.onId)).size);
+      add('Slash total raw', l.reduce((n, h) => n + (h.raw ?? 0), 0));
+    }
+    // Twelve ticks on all ten, every time: nobody walks out of it.
+    for (const c of done('Rain of Chaos')) {
+      const l = f.hits.filter(h => h.name === 'Rain of Chaos' && h.t >= c.t - .1 && h.t < c.t + 7);
+      add('Players in the rain', new Set(l.map(h => h.onId)).size);
+      for (const player of groups(l.filter(h => h.tick), h => h.onId).values()) add('Rain ticks each', player.length);
+    }
+    const swings = groups(f.hits.filter(h => h.name === 'Melee' && h.by === name), h => h.onId);
+    const tank = [...swings].sort((a, b) => b[1].length - a[1].length)[0][0];
+    for (const h of f.hits.filter(h => h.name === 'Mark of Doom' && landed(h))) {
+      add('Doom on the tank count', Number(h.onId === tank));
+      add('Doom after its mark', h.t - done('Mark of Doom').findLast(c => c.t <= h.t).t);
+    }
+    for (const h of f.hits.filter(h => h.name === 'Mark of Chaos' && !h.tick)) add('Chaos on the tank count', Number(h.onId === tank));
+    const might = done('Might of the Legion')[0].t, his = f.hits.filter(h => h.name === 'Melee' && h.by === name);
+    add('Swing before Might', ...gaps(his.filter(h => h.t < might)).filter(n => n < 5));
+    add('Swing after Might', ...gaps(his.filter(h => h.t > might)).filter(n => n < 5));
+    for (const kind of ['Fel Imp', 'Enraged Felguard', 'Felhunter'])
+      for (const a of f.adds.filter(a => a.name === kind)) add(kind + ' first hit after its portal', a.first - tears.findLast(b => b.t <= a.first)?.t);
+    add('Imp explosions', ...done('Phase Explosion').map(c => c.t - tears.findLast(b => b.t <= c.t)?.t));
+    add('Felguard blows count', f.hits.filter(h => h.by === 'Enraged Felguard' && /Melee|Strike/.test(h.name)).length);
+  }
   if (id === 'ravus') {
     for (const by of ['Ravus', 'Darlissa']) {
       for (const name of ['Passion Nova', 'Ravish']) {

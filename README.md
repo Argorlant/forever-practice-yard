@@ -424,6 +424,34 @@ Both tanks can choose either side and should defend for Ravish.
 
 The raid takes about 3:37. See [the two clocks](research/prison.md#ravus-and-darlissa--20-kills).
 
+### Del'lynar Songwood
+
+Two teams take turns with the **Arcane Orbs**: stand in gold on yours and stay off the red line on theirs. A second orb
+within 30 seconds hits six times as hard. In **Inexorable Advance** he and his four images line up and sweep the room in
+four blasts. Stand between two lanes, or step behind the row that just went off. Keep away from the blue rings, and five
+yards from allies with the rune. At 10% Time Stop ends the fight. **Orb practice** starts on the first cast.
+
+The raid takes about 3:48. See [the teams and the sweep](research/prison.md#dellynar-songwood--20-kills).
+
+### Sonya Darkhallow
+
+Every 64 seconds she hides in the shadows for 22 and **nothing you do reaches her**. Use that time to drop the three
+Shadow Barrages near the edge. When an effigy marks you, get behind a pillar before the beams open and stay ten seconds.
+Leave the red circle when she jumps on you. At 20% switch to the **Avatar of Vengeance** and stack on it: each wave of
+spheres is bigger than the last. Tanks brace for the kick and the bleed after it. **Raven practice** starts with the
+beams and **Avatar practice** at 20%.
+
+The raid takes about 5:04. See [her clock](research/prison.md#sonya-darkhallow--17-kills).
+
+### Umbrinoth
+
+The optional ninth boss, also reachable after a win against Sonya. **Share every Infernal Slash** in front of him. With
+Doom, leave the group for the dispel. With Chaos, keep walking and drop the Infernal far from everyone. Rain of Chaos hits
+all ten and cannot be dodged, so save a defensive. Portals open at 80, 60, 40 and 20%: kill the twelve imps before they
+blow up. **Alternate slashes** trains two teams, and there are drills for each mark, the first portal and the last 20%.
+
+The raid takes about 8:15. See [what 15 kills show](research/umbrinoth.md).
+
 The engine is shared, so more specs plug in as data.
 
 ## Run it

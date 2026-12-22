@@ -42,11 +42,10 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
     if (r.legion) {
       const l = r.legion;
       const rows: Row[] = [
-        ['Slash turns handled', r.attempts ? r.good + ' / ' + r.attempts : '—',
-          r.good === r.attempts ? null : 'Stand in front for gold and away from the red sector.'],
+        [r.job === 'second' ? 'Slash turns handled' : 'Slashes shared', r.attempts ? r.good + ' / ' + r.attempts : '—',
+          r.good === r.attempts ? null : r.job === 'second' ? 'Stand in front for gold and away from the red sector.' : 'Stand in front of him in gold for every slash.'],
         ['Marks handled', l.marks ? l.cleared + ' / ' + l.marks : '—',
           l.marks === l.cleared ? null : 'Leave the group before the dispel or the Infernal lands.'],
-        ['Rain hits', String(l.rain), l.rain ? 'Move as soon as the orange warning appears.' : null],
         ['Time in flames', r.ground.toFixed(1) + 's', r.ground > 2 ? 'Keep walking while Chaos is active.' : null],
         ['Portal waves · adds defeated', l.waves + ' · ' + l.kills, null],
       ];
@@ -62,8 +61,8 @@ export function showFightReview(parent: HTMLElement, r: Review | KhalithReview |
         r.attempts ? r.good + ' / ' + r.attempts : '—', r.good === r.attempts ? null :
           duo ? 'Slow the gold target and hit it down to half health.' :
           orb ? 'Stand in gold on your turn and avoid the red line on the next.' : 'Get behind the pillar before the beam turns red.'],
-      [duo ? 'Marks near allies' : orb ? 'Teleport hits' : 'Knife and barrage hits', String(r.misses), r.misses ?
-        duo ? 'Move 15 yards from blue allies.' : 'Leave the red circles before impact.' : null],
+      [duo ? 'Marks near allies' : orb ? 'Hit by the sweep' : 'Knife and barrage hits', String(r.misses), r.misses ?
+        duo ? 'Move 15 yards from blue allies.' : orb ? 'Stand between the lanes, or behind the row that just went off.' : 'Leave the red circles before impact.' : null],
       ['Time in pools', r.ground.toFixed(1) + 's', r.ground > 2 ? 'Move out of purple.' : null],
     ];
     if (r.burst) rows.push(['Avatar defeated in', r.burst.toFixed(1) + 's', null]);
