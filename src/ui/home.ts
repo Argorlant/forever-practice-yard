@@ -5,7 +5,7 @@ import { RAIDS, type Boss } from '../encounters/catalog';
 import { SPECS } from '../specs';
 import { CLASSES, specTitle } from './talents-data';
 
-export const HOME_TITLE = 'WoW Forever Rotation and Raid Boss Practice · Forever Rotations';
+export const HOME_TITLE = 'WoW Forever Training Dummy: Rotation and Raid Boss Practice';
 export const HOME_DESCRIPTION = "Practise your WoW Forever rotation in the browser: a training dummy or the bosses of Onyxia's Lair, Barrow Deeps and Hyjal Summit. All nine classes, free.";
 export const HOME_INTRO = 'Practise WoW Forever alone: your rotation on a training dummy, or a raid boss and its mechanics.';
 
