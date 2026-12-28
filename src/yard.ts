@@ -46,7 +46,7 @@ import { SettingsDialog, claimKey, defaultPrefs, type Prefs } from './ui/setting
 import { raidPicker } from './ui/raid-picker';
 import { DISCLAIMER_SHORT_HTML } from './ui/disclaimer';
 import { parseTalents, treeVersion } from './ui/talent-rules';
-import { classKey, mainTree } from './ui/talents-data';
+import { classKey, mainTree, specTitle } from './ui/talents-data';
 import { bindingFor, load, save, wheelBinding } from './ui/storage';
 
 // The class comes from the URL (?class=warrior), else the last one played; ?build= picks a build.
@@ -54,7 +54,7 @@ const CLASS_KEY = 'fpy.class';
 const params = new URLSearchParams(location.search);
 const spec = specById(params.get('class') ?? load<string>(CLASS_KEY));
 save(CLASS_KEY, spec.id);
-document.title = `${spec.className} Rotations · WoW Forever`;
+document.title = `${specTitle(spec)} rotation practice · WoW Forever`;
 // v5: four action bar rows before the stance bar (v4: warriors got a stance bar; stats are gear only since v3).
 const PREFS_KEY = `fpy.${spec.id}.v5${spec.prefsRevision ? `.r${spec.prefsRevision}` : ''}`;
 const MODEL_URL = `${import.meta.env.BASE_URL}models/human.glb`;
@@ -110,7 +110,7 @@ function loadPrefs(): Prefs {
 let refillRows = !load(PREFS_KEY);
 let prefs = loadPrefs();
 const persist = () => save(PREFS_KEY, prefs);
-const PATCH = '2026-12-10.1';
+const PATCH = '2026-12-28.1';
 // The builds' gear follows WoWSims Forever: a sheet nobody edited moves to its build's new one, a sheet of your own stays.
 if (prefs.patch !== PATCH && isOldSheet(prefs.stats)) {
   const build = spec.builds?.find((b) => b.id === prefs.options.build);
@@ -118,8 +118,18 @@ if (prefs.patch !== PATCH && isOldSheet(prefs.stats)) {
 }
 // The boss's swing moved to WoWSims' raid target (0bc8bf0): a base swing still at the old default follows it.
 if (prefs.patch !== PATCH && prefs.tank.damage === 3000 && spec.tankDamage) prefs.tank.damage = spec.tankDamage;
-// Talents of your own saved for older trees would read as other talents now.
-if (prefs.options.talents && prefs.options.talentsTree !== treeVersion(classKey(spec.className))) prefs.options.talents = '';
+// The Dec 15 tuning gave these builds a new button; a bar saved before it has the old one there.
+const NEW_BUTTON: Record<string, [old: string, now: string]> = {
+  'fury-dw': ['pummel', 'spearingStrike'], 'fury-sunder': ['pummel', 'spearingStrike'],
+  'arms-2h': ['recklessness', 'recklessSwings'], 'prot-offensive': ['recklessSwings', 'concussionBlow'],
+};
+const swap = NEW_BUTTON[String(prefs.options.build)];
+if (prefs.patch !== PATCH && spec.id === 'warrior' && swap && !prefs.bar.some((b) => b.id === swap[1])) {
+  const slot = prefs.bar.find((b) => b.id === swap[0]);
+  if (slot) slot.id = swap[1];
+}
+// Talents of your own saved for older trees would read as other talents now. A build that is no longer legal goes too (Iron Will went from 5 points to 3).
+if (prefs.options.talents && (prefs.options.talentsTree !== treeVersion(classKey(spec.className)) || parseTalents(classKey(spec.className), String(prefs.options.talents)) === null)) prefs.options.talents = '';
 
 /** A build picked on the first screen (?build=): its talents, gear, options and action bar; your keys stay. */
 function applyBuild(id: string): boolean {

@@ -199,8 +199,8 @@ const abilities: Ability[] = [
     animation: 'slash',
     cost: () => D.mortalStrike.cost, cooldown: D.mortalStrike.cooldown, cooldownGroup: 'strike6',
     ...talent('mortalStrike', 'Mortal Strike'),
-    description: () => `Normalized weapon damage plus ${D.mortalStrike.bonus}; reduces healing on the target by 50%.`,
-    use: (c, t) => { strike(c, t!, 'mortalStrike', normalized(c) + D.mortalStrike.bonus); },
+    description: () => `${D.mortalStrike.percent * 100}% of normalized weapon damage plus ${D.mortalStrike.bonus}; reduces healing on the target by 50%.`,
+    use: (c, t) => { strike(c, t!, 'mortalStrike', (normalized(c) + D.mortalStrike.bonus) * D.mortalStrike.percent); },
   },
   {
     id: 'whirlwind', name: 'Whirlwind', icon: 'whirlwind', gcd: D.gcd, target: 'enemy', range: 'melee', needsFacing: false,
@@ -581,8 +581,12 @@ const abilities: Ability[] = [
     requirements: (c) => talent('spearingStrike', 'Spearing Strike').requirements(c) ?? needsStance(c, 'battle'),
     usable: (c) => T(c).spearingStrike > 0 && stanceOf(c) === 'battle',
     learned: (c) => T(c).spearingStrike > 0,
-    description: () => `${D.spearingStrike.percent * 100}% normalized weapon damage; more against Giants, Dragonkin and mounted enemies.`,
-    use: (c, t) => { strike(c, t!, 'spearingStrike', normalized(c) * D.spearingStrike.percent * (giantOrDragonkin(c) ? D.spearingStrike.versus : 1)); },
+    description: () => `${D.spearingStrike.percent * 100}% normalized weapon damage, double against Giants, Dragonkin and mounted enemies. Generates ${D.spearingStrike.rage} rage.`,
+    use: (c, t) => {
+      strike(c, t!, 'spearingStrike', normalized(c) * D.spearingStrike.percent * (giantOrDragonkin(c) ? D.spearingStrike.versus : 1), { refund: false });
+      gainRage(c, D.spearingStrike.rage);
+      c.count('spearingRage', D.spearingStrike.rage);
+    },
   },
 ];
 
@@ -753,8 +757,13 @@ function prepare(c: Combat): void {
       c.addResource(rage);
       c.count('incomingRage', rage);
       if (c.aura(c.player, 'berserkerRage')) c.addResource(D.berserkerRage.ragePerHit);
-      if (t.enrage && roll(c, D.enrage.chance)) {
-        c.applyAura(c.player, { id: 'enrage', name: 'Enrage', icon: 'enrage', duration: D.enrage.duration, damageDone: 1 + 0.02 * t.enrage });
+      const crit = i.outcome === 'crit';
+      if (t.enrage && (crit || roll(c, D.enrage.chance))) {
+        const damageDone = 1 + ((crit ? D.enrage.crit : D.enrage.hit) * t.enrage) / 100;
+        const had = c.aura(c.player, 'enrage');
+        if (!had || (had.damageDone ?? 1) <= damageDone || had.end - c.t < D.enrage.critHolds) {
+          c.applyAura(c.player, { id: 'enrage', name: 'Enrage', icon: 'enrage', duration: D.enrage.duration, damageDone });
+        }
       }
     }
     if (i.outcome === 'block' || i.outcome === 'dodge' || i.outcome === 'parry') {
@@ -859,28 +868,29 @@ function suggest(c: Combat): string | null {
     // Stance Dance (on by default since 4269136): from Berserker Stance, outside the execute phase, back to Battle
     // Stance for an Overpower or a Rend that is due.
     const swapBack = !exec && stance === 'berserker' && ready('battleStance');
-    if (swapBack && opWindow && opIn(0) && rage >= 5) return 'battleStance';
+    if (swapBack && opWindow && opIn(0) && rage >= 5 && rage <= 30) return 'battleStance';
     if (can('overpower')) return 'overpower';
-    if (whirlwindReady && rage >= 25 && rage <= 40 && stance !== 'berserker' && ready('berserkerStance')) return 'berserkerStance';
+    if (whirlwindReady && (targets >= 4 || (rage >= 15 && rage <= 40)) && stance !== 'berserker' && ready('berserkerStance')) return 'berserkerStance';
     if (targets >= 2 && can('whirlwind')) return 'whirlwind';
+    // Since the Dec 15 tuning: Improved Slam goes before Mortal Strike (from 30 rage in the execute phase), then Execute.
+    if (tl.improvedSlam && (!exec || rage >= 30) && can('slam')) return 'slam';
     if (can('mortalStrike')) return 'mortalStrike';
-    const slam = (c.ability('slam')!.castTime as (cc: Combat) => number)(c);
-    if (slam < D.gcd && can('slam')) return 'slam';
+    const spareArms = c.cooldownLeft('mortalStrike').left >= D.gcd && (targets < 2 || c.cooldownLeft('whirlwind').left >= D.gcd);
+    if (spareArms && bs && bs.end - c.t <= 10 && rage >= 10) return 'battleShout';
+    if (exec && can('execute')) return 'execute';
     if (swapBack && rendLeft <= D.gcd && rage >= 10) return 'battleStance';
     if (!exec && rendLeft <= D.gcd && can('rend')) return 'rend';
     const swing = c.swingLeft('main');
-    if (!exec && slam >= D.gcd && swing.total - swing.left <= 0.4 && can('slam')) return 'slam';
+    if (!exec && !tl.improvedSlam && swing.total - swing.left <= 0.4 && can('slam')) return 'slam';
     if (can('spearingStrike')) return 'spearingStrike';
     if (stance !== 'battle' && !whirlwindReady && ready('battleStance')) return 'battleStance';
     // Single target only since 161a620.
-    if (windfury && !exec && targets < 2 && can('hamstring')) return 'hamstring';
-    if (exec && can('execute')) return 'execute';
-    if (!hsQueued && targets > 1 && rage >= 40) return 'cleave';
-    if (!hsQueued && !exec && rage >= 90 && !tl.improvedSlam) return 'heroicStrike';
+    if (windfury && !exec && spareArms && targets < 2 && can('hamstring')) return 'hamstring';
+    if (!hsQueued && targets > 1 && rage >= 30) return 'cleave';
+    if (!hsQueued && !exec && rage >= 80) return 'heroicStrike';
     if (whirlwindReady && stance !== 'berserker' && ready('berserkerStance')) return 'berserkerStance';
-    if (p.inCombat && rage < 90 && ready('bloodrage')) return 'bloodrage';
-    if (p.inCombat && tl.recklessSwings && ready('recklessSwings') && c.swingLeft('main').left <= 1 && rage < 50) return 'recklessSwings';
-    if (bs && bs.end - c.t <= 10 && rage >= 10 && c.cooldownLeft('mortalStrike').left >= D.gcd) return 'battleShout';
+    if (p.inCombat && rage < 30 && ready('bloodrage')) return 'bloodrage';
+    if (p.inCombat && tl.recklessSwings && rage < 30 && ready('recklessSwings')) return 'recklessSwings';
     return null;
   }
 
@@ -893,30 +903,35 @@ function suggest(c: Combat): string | null {
   if (p.inCombat && tl.deathWish && can('deathWish')) return 'deathWish';
   if (targets > 1 && can('sweepingStrikes')) return 'sweepingStrikes';
   if (targets > 1 && can('whirlwind')) return 'whirlwind';
-  // The swap to Battle Stance waits for 40 rage or less (Tactical Mastery keeps 25); in Battle Stance there is no cap.
-  const overpowerDue = opWindow && opIn(0) && rage >= 5;
+  // The swap to Battle Stance waits for 35 rage or less (Tactical Mastery keeps 25); in Battle Stance there is no cap.
+  // On one target in the execute phase, Execute goes before Overpower and Spearing Strike.
+  const swapCap = twoHander ? 70 : 35;
+  const executeFirst = !twoHander && targets === 1 && exec && rage >= cost('execute');
+  const overpowerDue = opWindow && opIn(0) && rage >= 5 && !executeFirst;
   if (overpowerDue && stance === 'battle') return 'overpower';
-  if (overpowerDue && rage <= (twoHander ? 70 : 40) && ready('battleStance')) return 'battleStance';
-  // Spearing Strike (the Dragonkin/Giant build): a swap to Battle Stance for it against a Giant or Dragonkin, with
-  // Bloodthirst and Whirlwind a global cooldown away; in Battle Stance it goes on cooldown whatever the target.
+  if (overpowerDue && rage <= swapCap && ready('battleStance')) return 'battleStance';
+  // Spearing Strike, for its 15 rage: a swap to Battle Stance with Bloodthirst and Whirlwind a global cooldown away, on any
+  // target since the Dec 15 tuning (a two-hander swaps only for a Giant or Dragonkin); in Battle Stance it goes on cooldown.
   const delayCheck = c.cooldownLeft('bloodthirst').left >= D.gcd && c.cooldownLeft('whirlwind').left >= D.gcd;
-  if (tl.spearingStrike && stance !== 'battle' && c.cooldownLeft('spearingStrike').left === 0 && rage >= 15 && !exec && delayCheck
-    && giantOrDragonkin(c) && ready('battleStance')) return 'battleStance';
-  if (tl.spearingStrike && stance === 'battle' && can('spearingStrike')) return 'spearingStrike';
-  if (exec && can('execute')) return 'execute';
+  if (tl.spearingStrike && stance !== 'battle' && c.cooldownLeft('spearingStrike').left === 0 && rage <= swapCap && !exec && delayCheck
+    && (!twoHander || giantOrDragonkin(c)) && ready('battleStance')) return 'battleStance';
+  if (tl.spearingStrike && stance === 'battle' && !executeFirst && can('spearingStrike')) return 'spearingStrike';
   if (can('whirlwind')) return 'whirlwind';
+  if (!twoHander && delayCheck && bs && bs.end - c.t <= 10 && rage >= 10) return 'battleShout';
+  if (exec && can('execute')) return 'execute';
   if (!hsQueued && targets > 1 && rage >= (twoHander ? 30 : 25)) return 'cleave';
   if (can('bloodthirst')) return 'bloodthirst';
-  const spare = c.cooldownLeft('bloodthirst').left >= D.gcd && c.cooldownLeft('whirlwind').left >= D.gcd;
-  const hsFrom = twoHander ? [70, 70] : [40, 60];
+  const spare = delayCheck;
+  const hsFrom = twoHander ? [70, 70] : [35, 60];
   if (!hsQueued && ((targets === 1 && !exec && rage >= hsFrom[0]) || (spare && rage > hsFrom[1]))) return 'heroicStrike';
   // Rend is cast in Battle Stance whatever the number of targets; the dual-wield list swaps for it on one target only.
-  const rendDue = !exec && !rend && rage >= 10;
+  // Already in Battle Stance, the dual-wield list refreshes it at five ticks or less.
+  const rendDue = !exec && rendLeft <= (twoHander ? 0 : 15) && rage >= 10;
   if (rendDue && stance === 'battle') return 'rend';
-  if (rendDue && (twoHander ? rage <= 30 : targets === 1 && rage <= 40) && ready('battleStance')) return 'battleStance';
+  if (rendDue && !rend && (twoHander ? rage <= 30 : targets === 1 && rage <= swapCap) && ready('battleStance')) return 'battleStance';
   if (stance === 'battle' && !overpowerDue && !rendDue && ready('berserkerStance')) return 'berserkerStance';
   if (windfury && (twoHander ? targets < 3 : spare && targets < 2) && !exec && can('hamstring')) return 'hamstring';
-  if (p.inCombat && tl.recklessSwings && ready('recklessSwings')) return 'recklessSwings';
+  if (p.inCombat && tl.recklessSwings && (twoHander || targets > 1 || !exec) && ready('recklessSwings')) return 'recklessSwings';
   if (p.inCombat && rage < 90 && ready('bloodrage')) return 'bloodrage';
   if (spare && tl.improvedBerserkerRage && stance === 'berserker' && ready('berserkerRage')) return 'berserkerRage';
   if (spare && bs && bs.end - c.t <= 10 && rage >= 10) return 'battleShout';
@@ -937,7 +952,7 @@ function chances(c: Combat): { title: string; rows: [string, string][] }[] {
   if (tl.deepWounds) procs.push(['Deep Wounds: bleed after any crit', `${20 * tl.deepWounds}% of weapon damage over 12 s`]);
   if (tl.weaponmaster && [mh, oh].some((w) => w?.type === 'sword')) procs.push(['Weaponmaster: extra attack per sword hit', `${tl.weaponmaster}%`]);
   if (tl.bloodthrill) procs.push(['Bloodthrill: Overpower for 5 s from main-hand swings, Heroic Strike and Cleave on your Rend target', `${D.bloodthrill.chance * tl.bloodthrill}%`]);
-  if (tl.enrage) procs.push(['Enrage when the dummy hits you', `${D.enrage.chance}%: +${2 * tl.enrage}% damage`]);
+  if (tl.enrage) procs.push(['Enrage when the dummy hits you', `${D.enrage.chance}%: +${D.enrage.hit * tl.enrage}% damage; a crit: +${D.enrage.crit * tl.enrage}%`]);
   if (tl.shieldSpecialization) procs.push(['Shield Specialization: +5 rage on a block', `${20 * tl.shieldSpecialization}%`]);
   if (tl.masterOfDefense) procs.push(['Master of Defense: +5 rage on a dodge or parry', `${Math.min(100, 50 * tl.masterOfDefense)}%`]);
   const rage: [string, string][] = [

@@ -12,6 +12,12 @@ Critical Mass 3. Spells: Arcane Blast stacks give 12 % of Intellect (was 15 %), 
 18 s (was 15 s); Ice Lance has an 8 s cooldown and deals x4 to frozen targets (was x3, no cooldown); Winter's Chill +20 %
 a stack to Cone of Cold (was 5 %); Ice Barrier: Frigid Power +15 % Frost damage for 1 min, +5 % more while the shield holds.
 
+## Tuning of 22 December (WoWSims `c366002`, Blizzard's post "Mage Tuning Incoming")
+
+Direct damage only; coefficients, burns and Frost stay. Fireball 448-572 (+13 %), Pyroblast 577-717 (+11 %), Scorch 186-219 (+12 %),
+Fire Blast 454-533 (+9 %), Arcane Missiles 197 each (+13 %), Arcane Blast 249-289 (+14 %), Arcane Wrath 483-591 (+19 %).
+The tables below keep the values of October.
+
 ## The five things that matter most
 
 1. **Arcane Blast is the new core of Arcane.** It is the Arcane 11-point talent: a 2.5 s cast for 364-424 Arcane at 0.714, costing 15% of base mana (182) **+175% per stack**. Each cast adds a stack (max 4, 8 s) that gives **+10% damage to your *other* spells**. The next other damage spell spends every stack. The gs loop is Arcane Blast x3 (182 + 500 + 819 mana), then Frostbolt at +30%. **Missile Barrage** (16-point talent) procs 40% of the time from Arcane Blast and 20% from Fireball, Frostbolt and Frostfire Bolt (gs rolls on the landed hit, fs on cast completion). It makes the next Arcane Missiles free and twice as fast (5 missiles in 2.5 s). Clearcasting is 2% per point with a 1 s internal cooldown. The sims disagree on whether Missiles benefit from the stacks: gs says yes, while the client mask and fs say no.

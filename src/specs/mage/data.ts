@@ -46,17 +46,19 @@ export const DATA = {
   spellMiss: 17,
   // Trainer ranks since Oct 21 (gs): Frostbolt 11, Fireball 12 and Arcane Missiles 8 are Ahn'Qiraj books, and raids open on 9 December.
   frostbolt: { mana: 260, cast: 3, min: 382, max: 413, coeff: 0.814, speed: 28 },   // rank 10
-  fireball: { mana: 395, cast: 3.5, min: 397, max: 505, coeff: 1, dot: 14, dotTicks: 4, dotPeriod: 2, speed: 24 },   // rank 11
-  scorch: { mana: 150, cast: 1.5, min: 166, max: 197, coeff: 0.429 },
-  fireBlast: { mana: 340, cooldown: 8, min: 417, max: 489, coeff: 0.429, range: 20 },
-  pyroblast: { mana: 440, cast: 6, min: 520, max: 646, coeff: 1, dot: 53, dotCoeff: 0.15, dotTicks: 4, dotPeriod: 3, range: 35 },
-  arcaneMissiles: { mana: 595, duration: 5, missiles: 5, damage: 175, coeff: 0.286 },   // rank 7
+  // Dec 22 hotfix (WoWSims c366002): the direct damage of Fireball +13%, Pyroblast +11%, Scorch +12%, Fire Blast +9%, Arcane Missiles
+  // +13%, Arcane Blast +14% and Arcane Wrath +19%; coefficients and burns as they were.
+  fireball: { mana: 395, cast: 3.5, min: 448, max: 572, coeff: 1, dot: 14, dotTicks: 4, dotPeriod: 2, speed: 24 },   // rank 11
+  scorch: { mana: 150, cast: 1.5, min: 186, max: 219, coeff: 0.429 },
+  fireBlast: { mana: 340, cooldown: 8, min: 454, max: 533, coeff: 0.429, range: 20 },
+  pyroblast: { mana: 440, cast: 6, min: 577, max: 717, coeff: 1, dot: 53, dotCoeff: 0.15, dotTicks: 4, dotPeriod: 3, range: 35 },
+  arcaneMissiles: { mana: 595, duration: 5, missiles: 5, damage: 197, coeff: 0.286 },   // rank 7
   // Oct 15 redesign (gs arcane_blast.go): 1.5 s cast, damage and coefficient -40%; each cast adds a stack (4, 15 s from
   // the first, not refreshed, not spent) worth a share of your Intellect as spell damage. Live hotfix of Oct 30 (Wowhead): 12 % of
   // Intellect a stack (was 15 %), +100 % cost a stack (was 175 %), 18 s (was 15 s).
-  arcaneBlast: { manaPct: 0.15, perStack: 1, cast: 1.5, min: 218, max: 254, coeff: 0.429, stacks: 4, duration: 18, intPerStack: 0.12 },
+  arcaneBlast: { manaPct: 0.15, perStack: 1, cast: 1.5, min: 249, max: 289, coeff: 0.429, stacks: 4, duration: 18, intPerStack: 0.12 },
   // Oct 15, Arcane 16-point talent, rank 4 (gs): as if you had 5% of your maximum mana more spell damage; 6 s cooldown.
-  arcaneWrath: { mana: 395, cast: 3.5, cooldown: 6, min: 406, max: 496, coeff: 1, maxManaPct: 0.05 },
+  arcaneWrath: { mana: 395, cast: 3.5, cooldown: 6, min: 483, max: 591, coeff: 1, maxManaPct: 0.05 },
   // Ice Lance vs Frozen (Fingers of Frost): +300 % (x4) and an 8 s cooldown since the Oct 30 hotfix (x3 and none before).
   // Coefficient provisional: gs 0.10, fs 0.143.
   iceLance: { mana: 160, min: 136, max: 161, coeff: 0.115, frozen: 4, cooldown: 8 },  // coeff measured in game (WoWSims 4269136)

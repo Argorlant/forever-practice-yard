@@ -51,7 +51,8 @@ export const DATA = {
   heroicStrike: { cost: 15, bonus: 138, threat: 145 },  // Rank 8, the trainer's top rank: its flat threat (WoWSims 4269136)
   cleave: { cost: 20, bonus: 50, threat: 100, targets: 2 },  // rank 5's flat threat, split between the targets it lands on (WoWSims 933a712, EV-0050)
   bloodthirst: { cost: 30, cooldown: 6, apRatio: 0.45, bonus: 48, haste: 0.1, duration: 10 },
-  mortalStrike: { cost: 30, cooldown: 6, bonus: 160 },
+  // 150 % of weapon damage since the Dec 15 tuning; the share reaches the flat 160 too (WoWSims c366002).
+  mortalStrike: { cost: 30, cooldown: 6, bonus: 160, percent: 1.5 },
   whirlwind: { cost: 25, cooldown: 10, targets: 4, improvedCooldown: 1, improvedClosest: 0.15 },   // Improved Whirlwind, per point
   slam: { cost: 15, cooldown: 15, cast: 1.5, bonus: 87, threat: 81, improvedCooldown: 2.5 },   // Improved Slam, per point
   execute: { cost: 15, base: 600, perRage: 15, threshold: 0.2 },
@@ -78,14 +79,17 @@ export const DATA = {
   charge: { rage: 15, cooldown: 15, minRange: 8, maxRange: 25 },
   intercept: { cost: 10, cooldown: 30, damage: 65, minRange: 8, maxRange: 25 },
   // Double damage to Giants and Dragonkin (its third effect, +1).
-  spearingStrike: { cost: 15, cooldown: 20, percent: 0.75, versus: 2 },
+  // Since the Dec 15 tuning it costs nothing and gives 15 rage, on a miss too (EV-0305), every 15 s (was 15 rage, 20 s).
+  spearingStrike: { cost: 0, rage: 15, cooldown: 15, percent: 0.75, versus: 2 },
   // 25 % of base health (1689 at 60); each of the next 4 white swings adds 5 rage.
-  recklessSwings: { cooldown: 15, gcd: 1, duration: 8, charges: 4, rage: 5, health: 422 },
+  recklessSwings: { cooldown: 15, gcd: 1.5, duration: 8, charges: 4, rage: 5, health: 422 },
   stanceCooldown: 1,
   // Procs and passives.
   flurryCharges: 3,
   deepWounds: { ticks: 4, period: 3 },
-  enrage: { chance: 30, duration: 12 },
+  // Per point: 2 % after a hit, and since the Dec 15 tuning 5 % after a critical strike, always. A hit replaces the crit's only in
+  // its last 3 s (Blizzard's note; WoWSims EV-0304).
+  enrage: { chance: 30, duration: 12, hit: 2, crit: 5, critHolds: 3 },
   bloodthrill: { chance: 10, window: 5 },   // per point; the Overpower window is 5 s since a server hotfix (gs Oct 21)
   weaponmasterIcd: 0.2,
   threatPerRage: 5,         // rage from non-damage sources, times the stance's threat when the rage arrives (gs Oct 21)

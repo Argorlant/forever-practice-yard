@@ -8,7 +8,7 @@
 // Usage: node tools/wowsims_trees.mjs
 import fs from 'node:fs';
 
-const COMMIT = '4269136e8fb36bbcce0073e4ba0000f6c2813e7f';
+const COMMIT = 'c366002d4624a30a65e382428f613c72f3e62857';
 const TREES = `https://raw.githubusercontent.com/wowsims/forever/${COMMIT}/ui/sim/talents/trees`;
 const FILE = 'src/ui/talent-layout.json';
 
@@ -98,11 +98,19 @@ const REWORKED = {
     },
     ranks: {
       improvedTacticalMastery: [[5], [10], [15]],
-      spearingStrike: [[75, 75]],
+      spearingStrike: [[75, 75, 15]],
+      ironWill: [[5], [10], [15]],
+      enrage: [[2, 5], [4, 10], [6, 15], [8, 20], [10, 25]],
       twoHandedWeaponSpecialization: [[2], [4], [6]],
       bloodthrill: [[10, 1, 6], [20, 1, 6]],
       improvedSlam: [[0.25, 2.5], [0.5, 5]],
       flurry: [[10], [20], [30]],
+    },
+    // The Dec 15 tuning.
+    text: {
+      spearingStrike: 'A brutal attack that deals {0}% weapon damage and generates {2} Rage. Deals an additional {1}% weapon damage against Giants, Dragonkin, and mounted targets. Mounted targets are dismounted.',
+      mortalStrike: 'A vicious strike that deals 150% weapon damage plus {0} and wounds the target, reducing the effectiveness of any healing by {1}% for {2} sec.',
+      enrage: 'Gives you a 30% chance to deal {0}% increased Physical damage for 12 sec after being the victim of any damaging attack, and a 100% chance to deal {1}% increased Physical damage after being the victim of a critical strike.',
     },
   },
   shaman: {

@@ -174,12 +174,12 @@ for (const r of runs) {
 // Warrior: every build plays its own priority list for 5 minutes.
 console.log('Warrior builds (5 min, own gear, priority list):');
 const WARRIOR_MUST_USE: Record<string, string[]> = {
-  'fury-dw': ['bloodthirst', 'whirlwind', 'heroicStrike', 'battleShout', 'recklessSwings'],
+  'fury-dw': ['bloodthirst', 'whirlwind', 'heroicStrike', 'battleShout', 'recklessSwings', 'spearingStrike'],
   'fury-sunder': ['bloodthirst', 'sunderArmor'],
-  'arms-2h': ['mortalStrike', 'overpower', 'rend', 'slam'],
+  'arms-2h': ['mortalStrike', 'overpower', 'rend', 'slam', 'spearingStrike', 'recklessSwings'],
   'fury-2h': ['bloodthirst', 'whirlwind', 'heroicStrike', 'overpower'],
   prot: ['shieldSlam', 'revenge', 'shieldBlock', 'sunderArmor', 'thunderClap'],
-  'prot-offensive': ['shieldSlam', 'revenge', 'shieldBlock', 'sunderArmor', 'recklessSwings'],
+  'prot-offensive': ['shieldSlam', 'revenge', 'shieldBlock', 'sunderArmor'],
   'prot-deep': ['shieldSlam', 'revenge', 'shieldBlock'],
 };
 for (const b of warrior.builds ?? []) {
@@ -1166,18 +1166,35 @@ for (const sp of [shamanElemental, shamanEnhancement, shamanTank]) {
   c.deal({ target: dummy, source: 'bloodthirst', outcome: 'hit', school: 'physical', amount: 100, white: false, hand: 'main', weaponStrike: true });
   if (c.counters.unbridledWrath !== 1) failures.push(`Unbridled Wrath from Heroic Strike and Bloodthirst: ${c.counters.unbridledWrath ?? 0}, expected 1`);
 
-  // Fury goes to Battle Stance for Overpower or Rend only at 40 rage or less.
+  // Fury goes to Battle Stance for Overpower, Rend or Spearing Strike only at 35 rage or less.
   let high = 0;
-  play(warrior, { build: 'fury-dw', onSuggest: (id, cc) => { if (id === 'battleStance' && cc.player.resource > 40) high++; } });
-  if (high) failures.push(`Fury went to Battle Stance above 40 rage ${high} times`);
+  play(warrior, { build: 'fury-dw', onSuggest: (id, cc) => { if (id === 'battleStance' && cc.player.resource > 35) high++; } });
+  if (high) failures.push(`Fury went to Battle Stance above 35 rage ${high} times`);
 
-  // The Dragonkin/Giant build: Spearing Strike deals double to a Dragonkin, and Fury swaps to Battle Stance for it.
-  const dragon = play(warrior, { build: 'fury-dragonkin' });
-  const plain = play(warrior, { build: 'fury-dragonkin', options: { giantDummy: false } });
+  // Spearing Strike: 15 rage on any target since the Dec 15 tuning, and double damage to a Dragonkin or Giant.
+  const dragon = play(warrior, { build: 'fury-dw', options: { giantDummy: true } });
+  const plain = play(warrior, { build: 'fury-dw', options: { giantDummy: false } });
   const perHit = (r: typeof dragon) => { const row = r.c.meter.rows.get('spearingStrike'); return row && row.hits ? row.total / row.hits : 0; };
-  console.log(`Fury Dragonkin/Giant: ${dragon.c.dps().toFixed(0)} DPS, ${dragon.used.spearingStrike ?? 0} Spearing Strikes (${(dragon.used.spearingStrike ?? 0) > 0 ? Math.round(perHit(dragon)) : '-'} each) | not a Dragonkin: ${plain.c.dps().toFixed(0)} DPS, ${plain.used.spearingStrike ?? 0} (${Math.round(perHit(plain))} each)`);
-  if (!((dragon.used.spearingStrike ?? 0) > 5)) failures.push('the Dragonkin/Giant build barely used Spearing Strike');
-  if ((plain.used.spearingStrike ?? 0) && !(perHit(dragon) > perHit(plain) * 1.6)) failures.push('Spearing Strike did not deal double to a Dragonkin');
+  console.log(`Fury's Spearing Strike: ${dragon.used.spearingStrike ?? 0} on a Dragonkin (${Math.round(perHit(dragon))} each), ${plain.used.spearingStrike ?? 0} on another dummy (${Math.round(perHit(plain))} each)`);
+  for (const r of [dragon, plain]) {
+    if (!((r.used.spearingStrike ?? 0) > 5)) failures.push('Fury barely used Spearing Strike');
+    if (r.c.counters.spearingRage !== 15 * (r.used.spearingStrike ?? 0)) failures.push(`Spearing Strike gave ${r.c.counters.spearingRage} rage in ${r.used.spearingStrike} uses, expected 15 each`);
+  }
+  if (!(perHit(dragon) > perHit(plain) * 1.6)) failures.push('Spearing Strike did not deal double to a Dragonkin');
+
+  // Enrage: 2 % a point after a hit, 5 % after a critical strike, which a hit replaces only in its last 3 seconds.
+  {
+    const e = new Combat(warrior, { ...(warrior.defaultOptions ?? {}), build: 'fury-dw' });
+    e.reset();
+    e.random = () => 0.01;
+    const taken = (outcome: 'hit' | 'crit') => { e.onIncoming.forEach((f) => f({ attacker: dummy, outcome, raw: 100, amount: 100, blocked: 0, absorbed: 0 })); return Math.round(((e.aura(e.player, 'enrage')?.damageDone ?? 1) - 1) * 100); };
+    const points = 3;   // fury-dw's Enrage
+    const seen = [taken('hit'), taken('crit'), taken('hit')];
+    e.t += 10;
+    seen.push(taken('hit'));
+    const want = [2 * points, 5 * points, 5 * points, 2 * points];
+    if (seen.join() !== want.join()) failures.push(`Enrage after hit, crit, hit, late hit: ${seen}, expected ${want}`);
+  }
 
   // Shank strikes with the off hand: the off hand's poison rolls on it.
   const r = new Combat(rogue, { ...(rogue.defaultOptions ?? {}), build: 'combat-gs', poisonMH: 'none', poisonOH: 'instant' });

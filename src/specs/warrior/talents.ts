@@ -67,36 +67,31 @@ const STANCE_BAR = ['battleStance', 'defensiveStance', 'berserkerStance'];
 const bar = (ids: string[]): Binding[] => [...ids, ...STANCE_BAR].map((id, i) => ({ id, key: KEYS[i] }));
 
 const FURY_BAR = bar(['bloodthirst', 'whirlwind', 'heroicStrike', 'execute', 'overpower', 'recklessSwings', 'sunderArmor', 'cleave',
-  'attack', 'berserkerRage', 'bloodrage', 'battleShout', 'pummel', 'hamstring', 'deathWish', 'recklessness']);
-// The Dragonkin/Giant build presses Spearing Strike where the others have Pummel.
-const FURY_DRAGON_BAR = bar(['bloodthirst', 'whirlwind', 'heroicStrike', 'execute', 'overpower', 'recklessSwings', 'sunderArmor', 'cleave',
   'attack', 'berserkerRage', 'bloodrage', 'battleShout', 'spearingStrike', 'hamstring', 'deathWish', 'recklessness']);
+// The two-hander has no Spearing Strike, and Pummel in its place.
+const FURY_2H_BAR = bar(['bloodthirst', 'whirlwind', 'heroicStrike', 'execute', 'overpower', 'recklessSwings', 'sunderArmor', 'cleave',
+  'attack', 'berserkerRage', 'bloodrage', 'battleShout', 'pummel', 'hamstring', 'deathWish', 'recklessness']);
 const ARMS_BAR = bar(['mortalStrike', 'overpower', 'heroicStrike', 'execute', 'rend', 'slam', 'sunderArmor', 'spearingStrike',
-  'attack', 'charge', 'bloodrage', 'battleShout', 'sweepingStrikes', 'whirlwind', 'hamstring', 'recklessness']);
+  'attack', 'charge', 'bloodrage', 'battleShout', 'sweepingStrikes', 'whirlwind', 'hamstring', 'recklessSwings']);
 const PROT_BAR = bar(['shieldSlam', 'revenge', 'sunderArmor', 'heroicStrike', 'shieldBlock', 'thunderClap', 'demoralizingShout', 'battleShout',
   'attack', 'shieldBash', 'bloodrage', 'lastStand', 'shieldWall', 'cleave', 'concussionBlow', 'charge']);
-// The Offensive build presses Reckless Swings where the others have Concussion Blow.
-const PROT_OFFENSIVE_BAR = bar(['shieldSlam', 'revenge', 'sunderArmor', 'heroicStrike', 'shieldBlock', 'thunderClap', 'demoralizingShout', 'battleShout',
-  'attack', 'shieldBash', 'bloodrage', 'lastStand', 'shieldWall', 'cleave', 'recklessSwings', 'charge']);
 
 const WS = 'wowsims/forever';
 /** Builds with no equivalent in WoWSims Forever: they stay, for whoever practises them. */
 const COMMUNITY = 'community, from gunba/wow-forever-sim';
 export const BUILDS: Build[] = [
-  // WoWSims c5b3805's Fury talents: Enrage instead of Booming Voice and Improved Bloodrage.
-  { id: 'fury-dw', name: 'Fury, dual wield', talentString: '30303213002-050530045122100231', source: WS, rotation: 'fury', stance: 'berserker', stats: FURY_STATS, bar: FURY_BAR },
-  { id: 'fury-sunder', name: 'Fury, keeps Sunder Armor up', talentString: '30303213002-050530045122100231', source: WS, rotation: 'fury', stance: 'berserker', stats: FURY_STATS, bar: FURY_BAR, options: { sunderDuty: true } },
-  // Against a Giant or Dragonkin boss (Onyxia): an Enrage point goes to Spearing Strike, which deals double to both, and
-  // the rotation swaps to Battle Stance for it. The dummy starts as one; on another kind it does less than Fury.
-  { id: 'fury-dragonkin', name: 'Fury, Dragonkin or Giant boss', talentString: '30303213102-050530035122100231', source: WS, rotation: 'fury', stance: 'berserker', stats: FURY_STATS, bar: FURY_DRAGON_BAR, options: { giantDummy: true } },
-  { id: 'arms-2h', name: 'Arms, two-hander', talentString: '30303213132215201-55050000002-2', source: WS, rotation: 'arms', stance: 'battle', stats: ARMS_STATS, bar: ARMS_BAR },
+  // WoWSims c366002 has one dual-wield Fury build since the Dec 15 tuning: an Enrage point goes to Spearing Strike, whose
+  // 15 rage pays on every target (it was a build of its own for Giant and Dragonkin bosses).
+  { id: 'fury-dw', name: 'Fury, dual wield', talentString: '30303213102-050530035122100231', source: WS, rotation: 'fury', stance: 'berserker', stats: FURY_STATS, bar: FURY_BAR },
+  { id: 'fury-sunder', name: 'Fury, keeps Sunder Armor up', talentString: '30303213102-050530035122100231', source: WS, rotation: 'fury', stance: 'berserker', stats: FURY_STATS, bar: FURY_BAR, options: { sunderDuty: true } },
+  { id: 'arms-2h', name: 'Arms, two-hander', talentString: '30303213132215201-05050005012-1', source: WS, rotation: 'arms', stance: 'battle', stats: ARMS_STATS, bar: ARMS_BAR },
   // WoWSims 4269136's Fury 2H: Two-Handed Weapon Specialization, Blood Craze, a Gore Drinker point and a fifth Enrage
   // point in place of Dual Wield Specialization and Furious Precision; the Fury list with a two-hander's thresholds.
-  { id: 'fury-2h', name: 'Fury, two-hander', talentString: '30303213032-050500350122110231', source: WS, rotation: 'fury', stance: 'berserker', stats: FURY_2H_STATS, bar: FURY_BAR },
+  { id: 'fury-2h', name: 'Fury, two-hander', talentString: '30303213032-050500350122110231', source: WS, rotation: 'fury', stance: 'berserker', stats: FURY_2H_STATS, bar: FURY_2H_BAR },
   // Protection comes in two groups since 4269136: Balanced, which takes less damage, and Offensive, for threat.
-  { id: 'prot', name: 'Protection, balanced', talentString: '05-05050005-150531120300001351', source: WS, rotation: 'protection', stance: 'defensive', stats: PROT_STATS, bar: PROT_BAR, tank: true },
-  { id: 'prot-offensive', name: 'Protection, offensive', talentString: '3-0505000501-050032120331021351', source: WS, rotation: 'protection', stance: 'defensive', stats: PROT_OFFENSIVE_STATS, bar: PROT_OFFENSIVE_BAR, tank: true },
-  { id: 'prot-deep', name: 'Protection, deeper', talentString: '31-0501-255333120230021351', source: COMMUNITY, rotation: 'protection', stance: 'defensive', stats: GS_PROT_STATS, bar: PROT_BAR, tank: true },
+  { id: 'prot', name: 'Protection, balanced', talentString: '04-05050005-050530120301021351', source: WS, rotation: 'protection', stance: 'defensive', stats: PROT_STATS, bar: PROT_BAR, tank: true },
+  { id: 'prot-offensive', name: 'Protection, offensive', talentString: '103-0505000500-050032120331021351', source: WS, rotation: 'protection', stance: 'defensive', stats: PROT_OFFENSIVE_STATS, bar: PROT_BAR, tank: true },
+  { id: 'prot-deep', name: 'Protection, deeper', talentString: '31-0501-253533120230021351', source: COMMUNITY, rotation: 'protection', stance: 'defensive', stats: GS_PROT_STATS, bar: PROT_BAR, tank: true },
 ];
 
 export const buildLabel = (b: Build) => `${b.name} ${talentSplit(b.talentString)} (${b.source})`;

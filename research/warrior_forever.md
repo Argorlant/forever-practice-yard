@@ -2,6 +2,25 @@
 
 Research date: 10 Oct 2026. The machine-readable version is `warrior_forever.json` in this folder. Every number there has a source link and a confidence label. Covers Fury (dual wield), Arms (two-hand) and Protection (tank).
 
+## Tuning of 15 to 18 December (WoWSims `c366002`)
+
+The tables below keep the values of October. What changed since:
+
+| | Now | Before |
+|---|---|---|
+| Mortal Strike | 150 % weapon damage, and the flat 160 grows with it | 100 % + 160 |
+| Spearing Strike | Free, gives 15 rage (on a miss too), every 15 s | 15 rage, every 20 s |
+| Enrage | A critical strike on you always gives 5 % a point (25 %); any other hit 30 % of the time 2 % a point, and it replaces the critical one only in its last 3 s | 2 % a point |
+| Reckless Swings | 1.5 s global cooldown | 1 s |
+| Iron Will | 3 points of 5 % | 5 points of 3 % |
+
+- **Fury, dual wield:** one build, with Spearing Strike on every target for its rage. It swaps to Battle Stance at 35 rage or less.
+  Whirlwind goes before Execute; on one target Execute goes before Overpower and Spearing Strike. Heroic Strike from 35 rage.
+- **Arms:** Slam (with Improved Slam) before Mortal Strike, Execute after it. Whirlwind at 40 rage or less, or on four targets.
+  Cleave from 30 rage, Heroic Strike from 80, Bloodrage and Reckless Swings under 30.
+- **Protection:** new talents; Offensive has no Reckless Swings any more. The "deeper" community build had five points in Iron Will: two went to
+  Anticipation (ours).
+
 ## Rage in Forever
 
 Blizzard: "We have fully-normalized this Rage. Rage gained is now based on the speed of the weapon that dealt the damage" (class deep dive, 30 Sep). Critical strikes were re-added at +75% on 30 Sep and raised to **+100%** on 1 Oct.
