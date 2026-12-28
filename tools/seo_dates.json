@@ -1,0 +1,198 @@
+{
+ "": {
+  "text": "ff8a89512225",
+  "day": "2026-12-28"
+ },
+ "rogue/": {
+  "text": "5993987a5071",
+  "day": "2026-12-28"
+ },
+ "warrior/": {
+  "text": "9b42e0e779ff",
+  "day": "2026-12-28"
+ },
+ "druid-cat/": {
+  "text": "fa5bf9f92645",
+  "day": "2026-12-28"
+ },
+ "druid-bear/": {
+  "text": "08209e121f6e",
+  "day": "2026-12-28"
+ },
+ "druid-balance/": {
+  "text": "6c0840553b76",
+  "day": "2026-12-28"
+ },
+ "paladin-ret/": {
+  "text": "a37e2c24eea8",
+  "day": "2026-12-28"
+ },
+ "paladin-prot/": {
+  "text": "3098b00db7c3",
+  "day": "2026-12-28"
+ },
+ "paladin-shock/": {
+  "text": "22808a6bdb8f",
+  "day": "2026-12-28"
+ },
+ "hunter-bm/": {
+  "text": "3cf1ab2af34c",
+  "day": "2026-12-28"
+ },
+ "hunter-mm/": {
+  "text": "ce1920906764",
+  "day": "2026-12-28"
+ },
+ "hunter-sv/": {
+  "text": "a98ddeebe7a2",
+  "day": "2026-12-28"
+ },
+ "priest-shadow/": {
+  "text": "34d80048aff2",
+  "day": "2026-12-28"
+ },
+ "priest-smite/": {
+  "text": "73dc260b87c4",
+  "day": "2026-12-28"
+ },
+ "mage-arcane/": {
+  "text": "ff0888f7818f",
+  "day": "2026-12-28"
+ },
+ "mage-fire/": {
+  "text": "72436f89db36",
+  "day": "2026-12-28"
+ },
+ "mage-frost/": {
+  "text": "4ad1823ac498",
+  "day": "2026-12-28"
+ },
+ "warlock-affliction/": {
+  "text": "02398ad0969a",
+  "day": "2026-12-28"
+ },
+ "warlock-demonology/": {
+  "text": "caca35d44a05",
+  "day": "2026-12-28"
+ },
+ "warlock-destruction/": {
+  "text": "0694728292d1",
+  "day": "2026-12-28"
+ },
+ "shaman-elemental/": {
+  "text": "6496347b2475",
+  "day": "2026-12-28"
+ },
+ "shaman-enhancement/": {
+  "text": "8f5b487d774f",
+  "day": "2026-12-28"
+ },
+ "shaman-tank/": {
+  "text": "f8db74cb610c",
+  "day": "2026-12-28"
+ },
+ "raids/onyxias-lair/": {
+  "text": "cd890997bb07",
+  "day": "2026-12-28"
+ },
+ "raids/onyxias-lair/onyxia/": {
+  "text": "8f89b2e5a4eb",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/": {
+  "text": "de2a04c217b1",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/chillhowl/": {
+  "text": "cdfa31e7a809",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/elder-tangleclaw/": {
+  "text": "66f1169a3958",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/khalith-the-dreadspinner/": {
+  "text": "bbbe2b7b046c",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/well-of-sorrow/": {
+  "text": "ee9947555d5d",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/amethrax/": {
+  "text": "a941d34cab48",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/dellynar-songwood/": {
+  "text": "b29b2584727e",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/ravus-and-darlissa/": {
+  "text": "580f116657a4",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/sonya-darkhallow/": {
+  "text": "19ec38ebe717",
+  "day": "2026-12-28"
+ },
+ "raids/barrow-deeps/umbrinoth/": {
+  "text": "2c1dddf1ecbe",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/": {
+  "text": "58c55c471a0c",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/bandalar/": {
+  "text": "c800ac77859a",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/old-gloomlurker/": {
+  "text": "59435d85bb70",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/gharalis-the-abyssal/": {
+  "text": "2f893b2cfef4",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/kathris-the-haunted/": {
+  "text": "ee109ff7bcdb",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/ancient-of-decay/": {
+  "text": "39ed48d6a8cc",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/time-lost-battalion/": {
+  "text": "a1c0bfbb3571",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/sylvestris-dusksong/": {
+  "text": "dc5810025f3d",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/anara-chillwind/": {
+  "text": "0f95d4371df4",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/elder-minderel/": {
+  "text": "d12bc9178130",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/tracker-stillwind/": {
+  "text": "07e254327e7c",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/council-of-thorns/": {
+  "text": "781f4671e2cc",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/nythus-the-dreambound/": {
+  "text": "fec1a2047b98",
+  "day": "2026-12-28"
+ },
+ "raids/hyjal-summit/the-wild-king/": {
+  "text": "67329e8efb76",
+  "day": "2026-12-28"
+ }
+}

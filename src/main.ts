@@ -6,6 +6,8 @@ import './style.css';
 
 const app = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
+// The start menu as plain text, for where no script runs: the menu replaces it when it is ready.
+if (params.has('class') || params.has('planner')) document.getElementById('home')?.remove();
 if (params.has('class')) {
   void import('./yard');
 } else if (params.has('planner')) {

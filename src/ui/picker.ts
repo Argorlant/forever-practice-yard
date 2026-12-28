@@ -9,6 +9,7 @@ import { RAIDS, bossById, type Boss } from '../encounters/catalog';
 import { localRaces, raceKey, raceLabel } from '../model-map';
 import { SPECS } from '../specs';
 import { DISCLAIMER_HTML, INSPIRATION_HTML, SUPPORT_HTML } from './disclaimer';
+import { HOME_INTRO, HOME_TITLE, homeHtml } from './home';
 import { iconHtml } from './icon';
 import { load, save } from './storage';
 import { talentTreesHtml } from './talent-tree';
@@ -57,7 +58,8 @@ const lastPlayed = (spec: Spec) => {
 
 export function showPicker(app: HTMLElement): void {
   app.querySelector('.loading')?.remove();
-  document.title = 'Forever Rotations · WoW Forever';
+  app.querySelector('#home')?.remove();
+  document.title = HOME_TITLE;
   const root = h('div', 'picker');
   app.append(root);
   const lastSpec = SPECS.find((s) => s.id === load<string>('fpy.class'));
@@ -79,8 +81,7 @@ export function showPicker(app: HTMLElement): void {
   // ---------------------------------------------------------------- 1. class
   const showClasses = () => {
     root.append(h('h1', 'picker-title', 'Forever Rotations'),
-      h('p', 'picker-sub', wanted() ? `Choose your class to practise ${wanted()!.boss.name}.` : 'Practise WoW Forever alone: your rotation on a training dummy, or a raid boss and its mechanics. Choose your class.'),
-      h('div', 'disclaimer-box', DISCLAIMER_HTML));
+      h('p', 'picker-sub', wanted() ? `Choose your class to practise ${wanted()!.boss.name}.` : `${HOME_INTRO} Choose your class.`));
     if (lastSpec) {
       const { build, fight } = lastPlayed(lastSpec);
       const spec = ['WoW Forever', lastSpec.className].includes(lastSpec.specName) ? '' : ` ${lastSpec.specName}`;
@@ -99,21 +100,8 @@ export function showPicker(app: HTMLElement): void {
     root.append(grid);
     root.append(link('hud-btn picker-last', 'Talent planner', `?planner=${load<string>('fpy.planner') ?? classKey(lastSpec?.className ?? 'warrior')}`));
     (root.lastElementChild as HTMLElement).title = "Any class's talent trees, with the level each point comes at and what WoW Forever changed";
-    // Each spec's page (built by tools/seo_pages.ts): what its rotation is about, its builds, and a way in for search engines.
-    const guides = h('nav', 'picker-guides', '<h2>Rotation guides</h2>');
-    const list = h('div', 'picker-guide-list');
-    for (const c of CLASSES) {
-      for (const s of SPECS.filter((x) => x.className === c.name)) {
-        const a = link('', specTitle(s), `${s.id}/`);
-        a.style.color = c.color;
-        list.append(a);
-      }
-    }
-    guides.append(list, h('h2', '', 'Raid boss practice'));
-    const raids = h('div', 'picker-guide-list');
-    for (const r of RAIDS) raids.append(link('', r.name, `raids/${r.id}/`));
-    guides.append(raids);
-    root.append(guides);
+    // Each spec's, raid's and boss's page (built by tools/seo_pages.ts), and what people ask first.
+    root.append(h('section', 'picker-guides', homeHtml()), h('div', 'disclaimer-box', DISCLAIMER_HTML));
     root.append(h('p', 'picker-note', INSPIRATION_HTML));
     root.append(h('p', 'picker-note', `${SUPPORT_HTML}<br>Not affiliated with or endorsed by Blizzard Entertainment.`));
   };

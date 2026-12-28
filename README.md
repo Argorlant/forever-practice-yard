@@ -17,9 +17,9 @@ and Paladin trees (and moved or renamed a Hunter and a Priest talent); the site'
 from Wowhead's WoW Forever calculator (`tools/wowhead_trees.mjs`, data in `research/wowhead/`), and they match WoWSims
 Forever's talent order. The hotfixes of early November changed the Warrior, Shaman and Rogue trees again; those follow WoWSims
 Forever (`tools/wowsims_trees.mjs`), with its numbers and rotations for Warrior, Shaman, Hunter, Rogue and Warlock, and
-Druid's new numbers, its attack power scaling and the bear's threat (WoWSims at `0bc8bf0`, with its measurements from Forever combat logs). The Balance tree follows hotfix push 114344 of 25 November (Starlight Wrath, Moon and Stars, Dreamstate; Moonfury went into Moonkin Form). Builds marked **community** have no equivalent there: they come from older sims, re-spent where the
+Druid's new numbers, its attack power scaling and the bear's threat (WoWSims at `0bc8bf0`, with its measurements from Forever combat logs). The Balance tree follows hotfix push 114344 of 25 November (Starlight Wrath, Moon and Stars, Dreamstate; Moonfury went into Moonkin Form). The class tuning of December follows WoWSims at `c366002`: the Warrior's (December 15 to 18: Mortal Strike at 150 %, Spearing Strike free and giving 15 rage, Enrage at 25 % after a critical strike, Iron Will in 3 points) with its Fury and Arms rotations and talents, and the Mage's damage (December 22). Gear and the other classes stay at `0bc8bf0`. Builds marked **community** have no equivalent there: they come from older sims, re-spent where the
 trees changed, and stay for whoever practises them.
-> **Speculative, built on the sims.** This site was made before WoW Forever's launch on 4 November 2026. The talents,
+> **Speculative, built on the sims.** The talents,
 > builds, rotations and numbers here follow the community sims ([WoWSims Forever](https://www.wowsims.com/forever/), our main source; the
 > builds marked community and some older numbers come from [foreversim](https://github.com/laurencestokes/foreversim) and gunba's retired
 > [wow-forever-sim](https://github.com/gunba/wow-forever-sim)) and our own reading of the beta, so they
@@ -496,8 +496,10 @@ npm run dev
 Then open http://127.0.0.1:5180.
 
 - `npm run build`: type-checks and builds the static site into `dist/`, then `npm run seo` (`tools/seo_pages.ts`) writes
-  one page per spec (`dist/<spec>/`: its rotation, builds and a link into the practice), one per raid (`dist/raids/<raid>/`:
-  its bosses and the jobs of each fight) and `dist/sitemap.xml` for search engines.
+  one page per spec (`dist/<spec>/`: its rotation, builds and a link into the practice), one per raid (`dist/raids/<raid>/`),
+  one per boss (`dist/raids/<raid>/<boss>/`: its abilities with their timers, from `tools/boss_guides.ts`, and the jobs of the fight), the
+  first screen as text inside `dist/index.html` (`src/ui/home.ts`) and `dist/sitemap.xml` for search engines. `tools/seo_dates.json` keeps the
+  day each page last changed: commit it with the change.
 - `npm run export:wow`: prepares the owner's `~/wow.export/yard-models.json` selection in `public/wow/` for publication.
 - `npm test`: plays the suggested rotation headless for 5 minutes and prints DPS and a breakdown.
 - `npm run model -- <folder>`: rebuilds `public/models/human.glb` from the Quaternius downloads (or set `QUATERNIUS_DIR`; default `./downloads`).

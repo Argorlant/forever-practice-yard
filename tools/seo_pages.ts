@@ -1,14 +1,16 @@
-// Builds, after `vite build`, one static page per spec (dist/<spec>/index.html),
-// one per raid (dist/raids/<raid>/index.html) and dist/sitemap.xml, so search engines find the yard by class and spec:
+// Builds, after `vite build`, one static page per spec (dist/<spec>/index.html), one per raid
+// (dist/raids/<raid>/), one per boss (dist/raids/<raid>/<boss>/), the first screen's text inside
+// dist/index.html and dist/sitemap.xml, so search engines find the yard by class, spec and boss:
 // "WoW Forever fury warrior rotation" lands on a page that says what the
-// rotation is about, lists the builds and opens the yard on it. Everything on
-// the pages comes from the specs themselves (their welcome and help texts,
-// builds and sources), so the pages follow every update.
+// rotation is about, lists the builds and opens the yard on it. The spec pages
+// come from the specs themselves (their welcome and help texts, builds and
+// sources), so they follow every update; what a boss does is in boss_guides.ts.
 //
 // Usage: npm run seo (part of npm run build)
 import fs from 'node:fs';
 import type { Spec } from '../src/engine/types';
-import { RAIDS, type Raid } from '../src/encounters/catalog';
+import { createHash } from 'node:crypto';
+import { RAIDS, type Boss, type Raid } from '../src/encounters/catalog';
 import { deepsJobs } from '../src/encounters/deeps';
 import { isSummit, summitJobs } from '../src/encounters/hyjal-jobs';
 import { khalithJobs } from '../src/encounters/khalith-jobs';
@@ -17,7 +19,9 @@ import { prisonJobs, type PrisonId } from '../src/encounters/prison';
 import { trialJobs } from '../src/encounters/trials';
 import { SPECS } from '../src/specs';
 import { CONTROLS } from '../src/specs/common';
+import { HOME_INTRO, bossSlug, homeHtml } from '../src/ui/home';
 import { CLASSES, classKey, pointsPerTree, specTitle } from '../src/ui/talents-data';
+import { BOSS_GUIDES } from './boss_guides';
 
 const SITE = 'https://argorlant.github.io/forever-practice-yard/';
 const OUT = 'dist';
@@ -36,22 +40,26 @@ const paragraphs = (text: string) => text.split(/\n\s*/).map((p) => p.trim())
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, s.lastIndexOf(' ', n - 1))}…`);
 
 /** The frame every page shares. */
-function shell(o: { title: string; description: string; url: string; color?: string; main: string }): string {
-  const { title, description, url, color = '#d8b25a' } = o;
+function shell(o: { title: string; description: string; url: string; color?: string; image?: string; trail: [name: string, url: string][]; main: string }): string {
+  const { title, description, url, color = '#d8b25a', image = IMAGE, trail } = o;
+  // The path to the page, for the line Google shows above its title.
+  const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [['Forever Rotations', SITE], ...trail].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${esc(title)} · WoW Forever · Forever Rotations</title>
+  <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   <link rel="canonical" href="${url}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Forever Rotations">
-  <meta property="og:title" content="${esc(title)} · WoW Forever">
+  <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
   <meta property="og:url" content="${url}">
-  <meta property="og:image" content="${IMAGE}">
+  <meta property="og:image" content="${image}">
+  <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0b0908">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2315110e'/%3E%3Cpath d='M18 46 46 18M22 18l24 28' stroke='%23d8b25a' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -89,6 +97,17 @@ function shell(o: { title: string; description: string; url: string; color?: str
     .bosses ul b { color: var(--ink); }
     .bosses .acts a { margin: 0 10px 0 0; }
     @media (max-width: 520px) { .bosses > li { grid-template-columns: 64px 1fr; } .bosses img { width: 64px; height: 64px; } }
+    .abilities { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .abilities th, .abilities td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid rgba(138, 109, 51, .4); }
+    .abilities thead th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .abilities tbody th { color: var(--gold); min-width: 130px; }
+    .abilities td:nth-child(2) { color: var(--muted); min-width: 140px; }
+    .lead { display: flex; gap: 18px; align-items: flex-start; }
+    .lead img { width: 128px; height: 128px; border-radius: 10px; flex: none; }
+    .lead p { margin: 0 0 10px; }
+    .turn { display: flex; justify-content: space-between; gap: 16px; margin-top: 28px; }
+    @media (max-width: 520px) { .lead img { width: 80px; height: 80px; } .abilities, .abilities tbody, .abilities tr, .abilities th, .abilities td { display: block; padding: 2px 0; border: 0; }
+      .abilities thead { display: none; } .abilities tr { padding: 10px 0; border-bottom: 1px solid rgba(138, 109, 51, .4); } }
     .note { color: var(--muted); font-size: 13px; border: 1px solid var(--gold-dim); border-radius: 8px; padding: 10px 14px; margin-top: 28px; }
     footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 32px; }
   </style>
@@ -107,7 +126,7 @@ function page(spec: Spec): string {
   const cls = classKey(spec.className);
   const builds = spec.builds ?? [];
   const url = `${SITE}${spec.id}/`;
-  const description = clip(`Practise the ${title} rotation for WoW Forever on a training dummy in your browser: ${builds.length} build${builds.length === 1 ? '' : 's'} from the community sims, the priority list as a glow on your action bar, and the talent trees.`, 160);
+  const description = clip(`${title} rotation for WoW Forever at level 60: the priority list, ${builds.length} talent build${builds.length === 1 ? '' : 's'} from the sims, and a training dummy in your browser to practise it. Free.`, 160);
   const help = paragraphs(spec.help).map((p) => `<p>${esc(p)}</p>`).join('\n      ');
   const buildRows = builds.map((b) => {
     const pts = b.talentString ? pointsPerTree(cls, b.talentString).join('/') : '';
@@ -120,19 +139,19 @@ function page(spec: Spec): string {
       .map((s) => (s === spec ? `<b>${esc(specTitle(s))}</b>` : `<a href="../${s.id}/" style="color:${c.color}">${esc(specTitle(s))}</a>`));
     return links.length ? `<li>${links.join(' · ')}</li>` : '';
   }).join('');
-  return shell({ title: `${title} rotation practice`, description, url, color: colorOf(spec.className), main: `    <div class="crumb"><a href="../">Forever Rotations</a> › ${esc(spec.className)}</div>
-    <h1><span>${esc(title)}</span> rotation practice</h1>
-    <p class="sub">WoW Forever, level 60, against a training dummy, in your browser or on a phone. Free.</p>
+  return shell({ title: `${title} Rotation and Builds · WoW Forever`, description, url, color: colorOf(spec.className), trail: [[title, url]], main: `    <div class="crumb"><a href="../">Forever Rotations</a> › ${esc(spec.className)}</div>
+    <h1><span>${esc(title)}</span> rotation in WoW Forever</h1>
+    <p class="sub">Level 60: the priority list, the builds, and a training dummy to practise on, in your browser or on a phone. Free.</p>
     <p>${esc(spec.welcome)}</p>
     <a class="cta" href="../?class=${spec.id}">Practise it now ›</a>
-    <h2>How the rotation works</h2>
+    <h2>How the ${esc(title)} rotation works</h2>
       ${help}
-    <h2>Builds</h2>
+    <h2>${esc(title)} talent builds</h2>
     <ul class="builds">
         ${buildRows}
     </ul>
     <p class="note"><b>Speculative, built on the sims.</b> The talents, builds, rotations and numbers follow the community sims (<a href="https://www.wowsims.com/forever/">WoWSims Forever</a>,
-      our main source; the builds marked community and some older numbers come from foreversim and gunba's retired wow-forever-sim) and our reading of the beta, made before WoW Forever's launch, so they may not match the live game. A practice tool for a
+      our main source; the builds marked community and some older numbers come from foreversim and gunba's retired wow-forever-sim) and our reading of the beta and of raid logs, so they may not match the live game. A practice tool for a
       rotation's rhythm: it shows no DPS. Spotted something wrong? <a href="${ISSUES}">Tell us on GitHub</a>.</p>
     <h2>Raid bosses</h2>
     <p>Play the same builds against raid bosses, mechanics included: ${RAIDS.map((r) => `<a href="../raids/${r.id}/">${esc(r.name)}</a>`).join(' · ')}.</p>
@@ -157,13 +176,14 @@ function raidPage(raid: Raid): string {
   const one = raid.bosses.length === 1;
   const description = clip(`Practise ${one ? names[0] : `all ${names.length} ${raid.name} bosses`} for WoW Forever alone, in your browser: a simulated raid, the mechanics with timers from first kills, and a job for your class.`, 160);
   const rows = raid.bosses.map((b) => `<li id="${b.id}"><img src="../../bosses/${b.id}.webp" alt="${esc(b.name)}, as drawn in Forever Rotations" width="96" height="96" loading="lazy">
-        <div><h3>${esc(b.name)}<small>${b.time} with the raid alone</small></h3><p>${esc(b.blurb)}</p></div>
-        <div><ul>${jobsOf(b.id).map((j) => `<li><b>${esc(j.name)}.</b> ${esc(j.description)}</li>`).join('')}</ul>
-        <span class="acts"><a class="play" href="../../?boss=${b.id}">Practise ${esc(b.name)}</a>${(b.starts ?? []).map((s) => `<a href="../../?boss=${s.id}">${esc(s.name)}</a>`).join('')}</span></div></li>`).join('\n      ');
+        <div><h3><a href="${bossSlug(b)}/">${esc(b.name)}</a><small>${b.time} with the raid alone</small></h3><p>${esc(BOSS_GUIDES[b.id].intro)}</p></div>
+        <div><ul><li><b>Learn:</b> ${esc(BOSS_GUIDES[b.id].abilities.map(([name]) => name).join(', '))}.</li>
+          <li><b>Jobs:</b> ${esc(jobsOf(b.id).map((j) => j.name).join(', '))}.</li></ul>
+        <span class="acts"><a class="play" href="../../?boss=${b.id}">Practise ${esc(b.name)}</a><a href="${bossSlug(b)}/">Guide</a>${(b.starts ?? []).map((s) => `<a href="../../?boss=${s.id}">${esc(s.name)}</a>`).join('')}</span></div></li>`).join('\n      ');
   const others = RAIDS.map((r) => (r === raid ? `<b>${esc(r.name)}</b>` : `<a href="../${r.id}/">${esc(r.name)}</a>`)).join(' · ');
   const specs = CLASSES.map((c) => SPECS.filter((s) => s.className === c.name).map((s) => `<a href="../../${s.id}/" style="color:${c.color}">${esc(specTitle(s))}</a>`).join(' · ')).filter(Boolean).map((l) => `<li>${l}</li>`).join('');
-  return shell({ title: one ? `${raid.name}: ${names[0]} practice` : `${raid.name} boss practice`, description, url, main: `    <div class="crumb"><a href="../../">Forever Rotations</a> › Raids</div>
-    <h1>${esc(raid.name)} boss practice</h1>
+  return shell({ title: `${raid.name} ${one ? 'Guide' : 'Boss Guides'} and Practice · WoW Forever`, description, url, trail: [[raid.name, url]], main: `    <div class="crumb"><a href="../../">Forever Rotations</a> › Raids</div>
+    <h1>${esc(raid.name)} ${one ? 'guide' : 'boss guides'} and practice</h1>
     <p class="sub">WoW Forever, ${raid.players} players, level 60, in your browser or on a phone. Free.</p>
     <p>Learn ${one ? 'the fight' : 'each fight'} before raid night, alone and with your own rotation. A simulated raid heals, tanks and brings the boss down at the pace of real first kills,
       while you do your part: stand where you should, carry your marks away, switch targets and interrupt. Afterwards a review says what you did well and what hit you.</p>
@@ -181,22 +201,74 @@ function raidPage(raid: Raid): string {
 ` });
 }
 
+function bossPage(raid: Raid, boss: Boss): string {
+  const guide = BOSS_GUIDES[boss.id], url = `${SITE}raids/${raid.id}/${bossSlug(boss)}/`, up = '../../../';
+  const name = esc(boss.name), at = raid.bosses.indexOf(boss);
+  const description = clip(`${boss.name} in ${raid.name}, WoW Forever: every ability with its timer, what to do about it, and the fight in your browser to practise alone. ${boss.blurb}`, 160);
+  const rows = guide.abilities.map(([ability, when, what]) => `<tr><th scope="row">${esc(ability)}</th><td>${esc(when)}</td><td>${esc(what)}</td></tr>`).join('\n        ');
+  const jobs = jobsOf(boss.id).map((j) => `<li><b>${esc(j.name)}.</b> ${esc(j.description)}</li>`).join('\n      ');
+  const link = (b: Boss | undefined, text: (n: string) => string) => (b ? `<a href="../${bossSlug(b)}/">${text(esc(b.name))}</a>` : '<span></span>');
+  const specs = CLASSES.map((c) => SPECS.filter((s) => s.className === c.name).map((s) => `<a href="${up}${s.id}/" style="color:${c.color}">${esc(specTitle(s))}</a>`).join(' · ')).filter(Boolean).map((l) => `<li>${l}</li>`).join('');
+  return shell({ title: `${boss.name} Guide and Practice · ${raid.name} · WoW Forever`, description, url, image: IMAGE,
+    trail: [[raid.name, `${SITE}raids/${raid.id}/`], [boss.name, url]], main: `    <div class="crumb"><a href="${up}">Forever Rotations</a> › <a href="../">${esc(raid.name)}</a> › ${name}</div>
+    <h1>${name} guide and practice</h1>
+    <p class="sub">${esc(raid.name)}, WoW Forever, ${raid.players} players${raid.bosses.length > 1 ? `, boss ${at + 1} of ${raid.bosses.length}` : ''}.</p>
+    <div class="lead"><img src="${up}bosses/${boss.id}.webp" alt="${name}, as drawn in Forever Rotations" width="128" height="128">
+      <div><p>${esc(guide.intro)}</p>
+      <p><b>Health:</b> ${esc(guide.health)}. <b>A first kill</b> takes about ${boss.time}.</p>
+      <a class="cta" href="${up}?boss=${boss.id}">Practise ${name} ›</a></div></div>
+    <h2>${name}'s abilities and timers</h2>
+    <table class="abilities">
+      <thead><tr><th scope="col">Ability</th><th scope="col">When</th><th scope="col">What to do</th></tr></thead>
+      <tbody>
+        ${rows}
+      </tbody>
+    </table>
+    <h2>What you can practise</h2>
+    <p>Choose your class and a build, then a job. A simulated raid does the rest, and a review at the end says what you did well and what hit you.</p>
+    <ul>
+      ${jobs}
+    </ul>
+    <p class="note"><b>Where the numbers come from.</b> Times and hits are medians of real first kills on Warcraft Logs, after armor and resistances, so yours will differ a little. Blizzard changes
+      these fights with hotfixes, so a number can be behind. Spotted something wrong? <a href="${ISSUES}">Tell us on GitHub</a>.</p>
+    <div class="turn">${link(raid.bosses[at - 1], (n) => `‹ ${n}`)}${link(raid.bosses[at + 1], (n) => `${n} ›`)}</div>
+    <h2>Rotation guides by class</h2>
+    <ul class="others">${specs}</ul>
+` });
+}
+
 if (!fs.existsSync(`${OUT}/index.html`)) throw new Error('Run vite build first: dist/index.html is missing');
 const today = new Date().toISOString().slice(0, 10);
-const urls = [SITE];
-for (const spec of SPECS) {
-  fs.mkdirSync(`${OUT}/${spec.id}`, { recursive: true });
-  fs.writeFileSync(`${OUT}/${spec.id}/index.html`, page(spec));
-  urls.push(`${SITE}${spec.id}/`);
+/** The day each page's text last changed, kept in the repo: a sitemap that says "today" for all of them says nothing. */
+const DATES = 'tools/seo_dates.json';
+const dates: Record<string, { text: string; day: string }> = fs.existsSync(DATES) ? JSON.parse(fs.readFileSync(DATES, 'utf8')) : {};
+const kept: typeof dates = {};
+function publish(path: string, html: string): void {
+  if (path) { fs.mkdirSync(`${OUT}/${path}`, { recursive: true }); fs.writeFileSync(`${OUT}/${path}index.html`, html); }
+  const words = html.slice(html.indexOf('<main')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const text = createHash('sha256').update(words).digest('hex').slice(0, 12);
+  kept[path] = dates[path]?.text === text ? dates[path] : { text, day: today };
 }
+
+// The first screen as text: the start menu replaces it as soon as its script runs.
+const start = `<main class="picker" id="home">
+  <h1 class="picker-title">Forever Rotations</h1>
+  <p class="picker-sub">${HOME_INTRO}</p>
+  <section class="picker-guides">${homeHtml()}</section>
+</main>`;
+const home = fs.readFileSync(`${OUT}/index.html`, 'utf8');
+if (!home.includes('<div id="app">')) throw new Error('dist/index.html has no #app to write the first screen into');
+if (!home.includes('id="home"')) fs.writeFileSync(`${OUT}/index.html`, home.replace('<div id="app">', () => `<div id="app">${start}`));
+publish('', start);
+for (const spec of SPECS) publish(`${spec.id}/`, page(spec));
 for (const raid of RAIDS) {
-  fs.mkdirSync(`${OUT}/raids/${raid.id}`, { recursive: true });
-  fs.writeFileSync(`${OUT}/raids/${raid.id}/index.html`, raidPage(raid));
-  urls.push(`${SITE}raids/${raid.id}/`);
+  publish(`raids/${raid.id}/`, raidPage(raid));
+  for (const boss of raid.bosses) publish(`raids/${raid.id}/${bossSlug(boss)}/`, bossPage(raid, boss));
 }
+fs.writeFileSync(DATES, `${JSON.stringify(kept, null, 1)}\n`);
 fs.writeFileSync(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
+${Object.entries(kept).map(([path, { day }]) => `  <url><loc>${SITE}${path}</loc><lastmod>${day}</lastmod></url>`).join('\n')}
 </urlset>
 `);
-console.log(`SEO: ${SPECS.length} spec pages, ${RAIDS.length} raid pages and a sitemap with ${urls.length} URLs`);
+console.log(`SEO: ${SPECS.length} spec pages, ${RAIDS.length} raid pages, ${RAIDS.reduce((n, r) => n + r.bosses.length, 0)} boss pages and a sitemap with ${Object.keys(kept).length} URLs`);
