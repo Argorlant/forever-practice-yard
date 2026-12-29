@@ -8,7 +8,7 @@ import type { Spec, SpecBuild } from '../engine/types';
 import { RAIDS, bossById, type Boss } from '../encounters/catalog';
 import { localRaces, raceKey, raceLabel } from '../model-map';
 import { SPECS } from '../specs';
-import { DISCLAIMER_HTML, INSPIRATION_HTML, SUPPORT_HTML } from './disclaimer';
+import { DISCLAIMER_HTML, INSPIRATION_HTML, SUPPORT_URL } from './disclaimer';
 import { HOME_INTRO, HOME_TITLE, homeHtml } from './home';
 import { iconHtml } from './icon';
 import { load, save } from './storage';
@@ -98,12 +98,19 @@ export function showPicker(app: HTMLElement): void {
       grid.append(btn);
     }
     root.append(grid);
-    root.append(link('hud-btn picker-last', 'Talent planner', `?planner=${load<string>('fpy.planner') ?? classKey(lastSpec?.className ?? 'warrior')}`));
-    (root.lastElementChild as HTMLElement).title = "Any class's talent trees, with the level each point comes at and what WoW Forever changed";
+    const planner = link('hud-btn', 'Talent planner', `?planner=${load<string>('fpy.planner') ?? classKey(lastSpec?.className ?? 'warrior')}`);
+    planner.title = "Any class's talent trees, with the level each point comes at and what WoW Forever changed";
+    const coffee = link('hud-btn', '☕ Buy me a coffee', SUPPORT_URL);
+    coffee.title = 'The site is free and fan-made: support is welcome, never needed (Ko-fi, in a new tab)';
+    coffee.target = '_blank';
+    coffee.rel = 'noopener';
+    const row = h('div', 'picker-row');
+    row.append(planner, coffee);
+    root.append(row);
     // Each spec's, raid's and boss's page (built by tools/seo_pages.ts), and what people ask first.
     root.append(h('section', 'picker-guides', homeHtml()), h('div', 'disclaimer-box', DISCLAIMER_HTML));
     root.append(h('p', 'picker-note', INSPIRATION_HTML));
-    root.append(h('p', 'picker-note', `${SUPPORT_HTML}<br>Not affiliated with or endorsed by Blizzard Entertainment.`));
+    root.append(h('p', 'picker-note', `Free and fan-made. Not affiliated with or endorsed by Blizzard Entertainment.`));
   };
 
   // -------------------------------------------------------- 2. race and build

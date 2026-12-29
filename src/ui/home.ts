@@ -1,6 +1,8 @@
 // The first screen's words and links: what the site is, a way to every rotation guide and raid boss, and the
-// common questions. The start menu draws it under the classes, and tools/seo_pages.ts writes the same text into
-// dist/index.html, so the page also reads whole where no script runs (Bing and most AI crawlers).
+// common questions. The start menu draws it folded under the classes, which come first (the bosses show with
+// their pictures once a class and build are chosen); folded, search engines still find every page from here.
+// tools/seo_pages.ts writes the same text into dist/index.html, so the page also reads whole where no script
+// runs (Bing and most AI crawlers).
 import { RAIDS, type Boss } from '../encounters/catalog';
 import { SPECS } from '../specs';
 import { CLASSES, specTitle } from './talents-data';
@@ -26,10 +28,11 @@ export function homeHtml(base = ''): string {
     .map((s) => `<a href="${base}${s.id}/" style="color:${c.color}">${specTitle(s)}</a>`).join('')).join('');
   const raids = RAIDS.map((r) => `<h3><a href="${base}raids/${r.id}/">${r.name}</a></h3>
     <div class="picker-guide-list">${r.bosses.map((b) => `<a href="${base}raids/${r.id}/${bossSlug(b)}/">${b.name}</a>`).join('')}</div>`).join('');
-  return `<h2>Rotation guides for every class</h2>
+  return `<details><summary>All rotation guides and raid bosses</summary>
+    <h2>Rotation guides for every class</h2>
     <div class="picker-guide-list">${guides}</div>
     <h2>Raid boss guides and practice</h2>
-    ${raids}
-    <h2>Questions</h2>
-    <div class="picker-faq">${QUESTIONS.map(([q, a]) => `<h3>${q}</h3><p>${a}</p>`).join('')}</div>`;
+    ${raids}</details>
+    <details><summary>Questions</summary>
+    <div class="picker-faq">${QUESTIONS.map(([q, a]) => `<h3>${q}</h3><p>${a}</p>`).join('')}</div></details>`;
 }
